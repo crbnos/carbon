@@ -52,6 +52,8 @@ import {
   type AccessRequirement,
   type AnyOfGate,
   admits,
+  anyOf,
+  ITEM_PAGES,
   ITEM_TYPE_PAGES,
   type PageGate,
   pageById,
@@ -23074,9 +23076,12 @@ export async function resolveMigrationExternalIds(
       )
   });
 
-  for (const [externalId, list] of mappings.entries()) {
-    const live = list.find((m) => m.entityExists);
-    if (live) resolved.set(externalId, live.entityId);
+  for (const [externalId, list] of mappings) {
+    // A source ID without its crosswalk key cannot choose between live targets.
+    const targets = new Set(
+      list.filter((m) => m.entityExists).map((m) => m.entityId)
+    );
+    if (targets.size === 1) resolved.set(externalId, [...targets][0]!);
   }
   return resolved;
 }
@@ -23577,12 +23582,11 @@ export async function prepareMigrationBatch<T extends PlannedMigrationBatch>(
 /**
  * Resolve the page permission gate required for a master data batch.
  * Matches every supported master entity type to its owning page(s) at `Edit`
- * (which holds `view`, `create`, and `update`), and inspects each row's `type`
- * for `item` batches via `ITEM_TYPE_PAGES`.
+ * (which holds `view`, `create`, and `update`). Planning checks each item's
+ * page once its source ID resolves to a stored item.
  */
 export function masterDataBatchPermissionGate(
-  entityType: MigrationMasterDataEntityType,
-  rows: readonly MigrationMasterDataRowInput[]
+  entityType: MigrationMasterDataEntityType
 ): PageGate | AnyOfGate | readonly PageGate[] {
   switch (entityType) {
     case "dimension":
@@ -23610,23 +23614,8 @@ export function masterDataBatchPermissionGate(
       return Permissions.Sales.Customers.Edit;
     case "supplier":
       return Permissions.Purchasing.Suppliers.Edit;
-    case "item": {
-      const gate: Partial<
-        Record<(typeof ITEM_TYPE_PAGES)[keyof typeof ITEM_TYPE_PAGES], "Edit">
-      > = {};
-      for (const row of rows) {
-        const rawType = row.data?.type;
-        const normalizedType =
-          typeof rawType === "string" && rawType in ITEM_TYPE_PAGES
-            ? (rawType as keyof typeof ITEM_TYPE_PAGES)
-            : "Part";
-        gate[ITEM_TYPE_PAGES[normalizedType]] = "Edit";
-      }
-      if (Object.keys(gate).length === 0) {
-        return Permissions.Parts.Parts.Edit;
-      }
-      return gate as PageGate;
-    }
+    case "item":
+      return anyOf(ITEM_PAGES, "Edit");
   }
 }
 
@@ -23716,6 +23705,7 @@ function defaultPartnerReadableId(row: NormalizedMasterDataRow): string {
 async function loadAndPlanMasterDataBatch(
   db: Kysely<KyselyDatabase>,
   args: {
+    ctx: ServiceContext;
     companyId: string;
     companyGroupId: string;
     integration: string;
@@ -23735,19 +23725,37 @@ async function loadAndPlanMasterDataBatch(
     updateOnNewRevision
   } = args;
 
+  const mappedItemTypes = new Map<string, string>();
   const existingByExternalId = await loadMigrationMappingsByExternalIds(db, {
     companyId,
     integration,
     entityType,
     externalIds: normalizedRows.map((r) => r.externalId),
-    checkLiveEntityIds: (entityIds) =>
-      fetchLiveMasterEntityIds(
-        db,
-        entityType,
-        companyId,
-        companyGroupId,
-        entityIds
-      )
+    checkLiveEntityIds: async (entityIds) => {
+      if (entityType !== "item") {
+        return fetchLiveMasterEntityIds(
+          db,
+          entityType,
+          companyId,
+          companyGroupId,
+          entityIds
+        );
+      }
+      // A renumbered item still belongs to its stored page. Hold its type
+      // through the system write, even if another editor changes the item.
+      const items = await inChunks([...entityIds].sort(), (ids) =>
+        db
+          .selectFrom("item")
+          .select(["id", "type"])
+          .where("companyId", "=", companyId)
+          .where("id", "in", ids)
+          .orderBy("id")
+          .$if(db.isTransaction, (query) => query.forUpdate())
+          .execute()
+      );
+      for (const item of items) mappedItemTypes.set(item.id, item.type);
+      return new Set(mappedItemTypes.keys());
+    }
   });
 
   // Track which live entityId a mapped row already owns so natural-key checks
@@ -24708,6 +24716,27 @@ async function loadAndPlanMasterDataBatch(
     }
 
     case "item": {
+      const gate: PageGate = {};
+      for (const row of validRows) {
+        const owned = ownedEntityIdByIndex.get(row.index);
+        const stored = owned ? mappedItemTypes.get(owned) : undefined;
+        const supplied = row.parsedData!.type;
+        const type = stored ?? String(supplied ?? "Part");
+        const page = ITEM_TYPE_PAGES[type];
+        if (!page)
+          throw new MigrationBatchInvalid({ message: "Unknown item type." });
+        gate[page] = "Edit";
+        if (stored && supplied && stored !== supplied) {
+          domainIssues.set(row.index, {
+            code: "MigrationBatchInvalid",
+            reason: `Cannot change the type of mapped item "${row.externalId}".`
+          });
+        }
+      }
+      if (validRows.length) {
+        const denied = args.ctx.lacks(gate);
+        if (denied) throw denied;
+      }
       const uomCodes = [
         ...new Set(
           validRows
@@ -24879,10 +24908,11 @@ async function loadAndPlanMasterDataBatch(
 
         const readableId = String(data.readableId);
         const revision = (data.revision as string | undefined) ?? "0";
-        const type = (data.type as string | undefined) ?? "Part";
+        const ownedId = ownedEntityIdByIndex.get(row.index);
+        const type =
+          (ownedId && mappedItemTypes.get(ownedId)) ?? data.type ?? "Part";
         const key = `${readableId}\0${revision}\0${type}`;
         const existingId = idByKey.get(key);
-        const ownedId = ownedEntityIdByIndex.get(row.index);
         if (existingId && existingId !== ownedId) {
           naturalKeyConflicts.set(row.index, {
             existingEntityId: existingId,
@@ -26196,6 +26226,7 @@ export async function stageMasterDataBatch(
   const prepare = (pg: Kysely<KyselyDatabase>) =>
     prepareMigrationBatch(pg, scope, input, () =>
       loadAndPlanMasterDataBatch(pg, {
+        ctx,
         companyId: ctx.company.id,
         companyGroupId: ctx.company.groupId,
         integration,
@@ -26238,44 +26269,37 @@ export async function stageMasterDataBatch(
     const trx = tx.asSystem.pg;
     const { planned, batchId } = await prepare(trx);
 
-    if (planned.plan.allSkipped) {
-      const { entityIdByExternalId } = migrationWrittenIds(planned.plan.rows);
-      return {
-        status: "unchanged" as const,
-        integration,
-        entityType: input.entityType,
-        snapshotId: input.snapshotId,
-        batchId,
-        createdIds: [] as string[],
-        updatedIds: [] as string[],
-        skippedExternalIds: planned.plan.skippedExternalIds,
-        entityIdByExternalId,
-        summary: planned.plan.summary,
-        rows: planned.plan.rows
-      };
-    }
-
+    // A new revision can repeat the current values. Retain its identity so a
+    // delayed replay cannot revert a later change. Only the mapping changes.
+    const mappingsToWrite = planned.plan.rows.filter((row) => {
+      if (row.disposition !== "skip") return true;
+      const previous = planned.existingMappingByIndex.get(row.index);
+      return (
+        previous &&
+        previous.sourceRevision !== row.sourceRevision &&
+        !previous.supersededRevisions?.includes(row.sourceRevision)
+      );
+    });
     const now = datetime.timestamp();
     const rowByIndex = new Map(normalizedRows.map((r) => [r.index, r]));
 
-    const finalRows = await withMigrationSyncSuppression(trx, async () => {
-      const writtenIds = await applyMasterDataBatchWrites(trx, {
-        companyId: tx.company.id,
-        companyGroupId: tx.company.groupId,
-        userId: tx.auditUserId,
-        now,
-        entityType: input.entityType,
-        normalizedRows,
-        planRows: planned.plan.rows,
-        resolvedByIndex: planned.resolvedByIndex
-      });
+    const apply = async () => {
+      const writtenIds = planned.plan.allSkipped
+        ? new Map<number, string>()
+        : await applyMasterDataBatchWrites(trx, {
+            companyId: tx.company.id,
+            companyGroupId: tx.company.groupId,
+            userId: tx.auditUserId,
+            now,
+            entityType: input.entityType,
+            normalizedRows,
+            planRows: planned.plan.rows,
+            resolvedByIndex: planned.resolvedByIndex
+          });
 
       const mappingEntries: MigrationMappingWriteEntry[] = [];
-      for (const p of planned.plan.rows) {
-        if (p.disposition !== "create" && p.disposition !== "update") {
-          continue;
-        }
-        const entityId = writtenIds.get(p.index)!;
+      for (const p of mappingsToWrite) {
+        const entityId = writtenIds.get(p.index) ?? p.entityId!;
         const norm = rowByIndex.get(p.index)!;
         const resolved = planned.resolvedByIndex.get(p.index);
         const previous = planned.existingMappingByIndex.get(p.index);
@@ -26284,7 +26308,7 @@ export async function stageMasterDataBatch(
           provenance.inventoryAccountId = resolved.inventoryAccountId;
         }
         mappingEntries.push({
-          mode: p.disposition,
+          mode: p.disposition === "create" ? "create" : "update",
           existingMappingId: previous?.id,
           entityId,
           externalId: norm.externalId,
@@ -26314,15 +26338,28 @@ export async function stageMasterDataBatch(
         });
       }
 
-      const finalRows = await finishMigrationBatch(trx, scope, input, planned, {
+      if (planned.plan.allSkipped) {
+        await writeMigrationMappings(trx, {
+          companyId: tx.company.id,
+          integration,
+          entityType: input.entityType,
+          userId: tx.auditUserId,
+          now,
+          entries: mappingEntries
+        });
+        return planned.plan.rows;
+      }
+      return finishMigrationBatch(trx, scope, input, planned, {
         batchId,
         now,
         mappingEntries,
         writtenIds
       });
-
-      return finalRows;
-    });
+    };
+    const finalRows =
+      mappingsToWrite.length === 0
+        ? planned.plan.rows
+        : await withMigrationSyncSuppression(trx, apply);
     const { createdIds, entityIdByExternalId, updatedIds } =
       migrationWrittenIds(finalRows);
 
@@ -26338,7 +26375,9 @@ export async function stageMasterDataBatch(
     });
 
     return {
-      status: "applied" as const,
+      status: planned.plan.allSkipped
+        ? ("unchanged" as const)
+        : ("applied" as const),
       integration,
       entityType: input.entityType,
       snapshotId: input.snapshotId,

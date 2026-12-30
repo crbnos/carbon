@@ -5821,6 +5821,8 @@ export const linkPaymentRequestPayment = defineServiceFn({
  * batch, up to 1 MiB) creating posted open AR invoices (each with a newly
  * minted `opportunityId`), credit/debit memos, unapplied customer payments,
  * customer deposits, and optional dated pre-cutover partial settlements.
+ * Preview and commit require Sales Invoices Edit. Cash and partial settlements
+ * also require Payments Edit. Both memo directions require Credit Memos Edit.
  *
  * Set `dryRun: true` for a side-effect-free preview returning row dispositions,
  * projected base totals, and an HMAC `confirmationToken`. Set `dryRun: false`
@@ -5860,6 +5862,8 @@ export const importOpenReceivables = defineServiceFn({
  * batch, up to 1 MiB) creating posted open AP invoices, credit/debit memos,
  * unapplied supplier payments, supplier prepayments, and optional dated
  * pre-cutover partial settlements.
+ * Preview and commit require Purchase Invoices Edit. Cash and partial settlements
+ * also require Payments Edit. Both memo directions require Supplier Credits Edit.
  *
  * Set `dryRun: true` for a side-effect-free preview returning row dispositions,
  * projected base totals, and an HMAC `confirmationToken`. Set `dryRun: false`

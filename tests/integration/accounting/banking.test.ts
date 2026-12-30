@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { saveOpeningTrialBalance } from "@carbon/database/accounting-cutover-reads";
+import { parseDate } from "@internationalized/date";
 import { createUnbookedCompany } from "@tests/helpers/accounting-activation";
 import { callersOf } from "@tests/helpers/callers";
 import { seedBatch, USER, unwrap } from "@tests/helpers/company";
@@ -18,6 +19,8 @@ import {
   getBankAccounts,
   getBankReconciliation,
   getBankReconciliations,
+  getCutoverReadiness,
+  getMigrationClearing,
   getRemovableBankStatementImports,
   importBankStatementFile,
   importBankStatementLines,
@@ -763,6 +766,57 @@ test("501 checks carry forward in one selection when the ledger agrees at curren
   });
 });
 
+test("a feed cannot lock an ineligible opening date before cutover", async ({
+  db
+}) => {
+  const { ctx, account, beforeCutover, line } = await fixture(db);
+  const { id } = (
+    await upsertBankAccount(ctx, {
+      ...account,
+      openingStatementDate: beforeCutover.slice(0, 8) + "15"
+    })
+  ).unwrap();
+  const batch = { bankAccountId: id, lines: [line], dryRun: false };
+  expect(await importBankStatementLines(ctx, batch)).toBeRefused({
+    category: "validation"
+  });
+  (await upsertBankAccount(ctx, { ...account, id })).unwrap();
+  expect((await importBankStatementLines(ctx, batch)).unwrap().imported).toBe(
+    1
+  );
+});
+
+test("a stranded register can correct the opening date without losing or covering feed lines", async ({
+  db
+}) => {
+  const { ctx, companyId, account, beforeCutover, line } = await fixture(db);
+  const openingStatementDate = parseDate(beforeCutover)
+    .set({ day: 1 })
+    .subtract({ days: 1 })
+    .toString();
+  const { id } = (
+    await upsertBankAccount(ctx, { ...account, openingStatementDate })
+  ).unwrap();
+  const batch = {
+    bankAccountId: id,
+    lines: [{ ...line, transactionDate: beforeCutover }],
+    dryRun: false
+  };
+  (await importBankStatementLines(ctx, batch)).unwrap();
+  // A feed accepted before the eligibility check locked this mid-month opening.
+  await db
+    .updateTable("bankAccount")
+    .set({ openingStatementDate: openingStatementDate.slice(0, 8) + "15" })
+    .where("companyId", "=", companyId)
+    .where("id", "=", id)
+    .execute();
+  expect(await upsertBankAccount(ctx, { ...account, id })).toBeRefused("Rule");
+  (
+    await upsertBankAccount(ctx, { ...account, id, openingStatementDate })
+  ).unwrap();
+  expect((await importBankStatementLines(ctx, batch)).unwrap().skipped).toBe(1);
+});
+
 test("opening items cannot lock an impossible cutover and can be reset before activation", async ({
   db
 }) => {
@@ -1100,6 +1154,44 @@ test("cutover splits the trial balance into the statement and outstanding lines 
   expect((await importOpeningUnclearedBankItems(ctx, input)).isErr()).toBe(
     true
   );
+});
+
+test("only bank readers see a register and its variance in cutover previews", async ({
+  db,
+  client
+}) => {
+  const f = await fixture(db);
+  const { id } = (await upsertBankAccount(f.ctx, f.account)).unwrap();
+  const callers = callersOf(f, client);
+  const input = { cutoverDate: f.cutoverDate };
+  const reader = callers.apiKey({
+    "accounting.reporting": ["view"],
+    "accounting.companyBankAccounts": ["view"],
+    "accounting.bankReconciliation": ["view"]
+  });
+  const full = (await getMigrationClearing(reader, input)).unwrap();
+  expect(full.bankOpening.blockers).toMatchObject([
+    { bankAccountId: id, bankAccountName: "Operating" }
+  ]);
+  for (const restricted of [
+    callers.apiKey({ "accounting.reporting": ["view"] }),
+    callers.apiKey({
+      "accounting.reporting": ["view"],
+      "accounting.companyBankAccounts": ["view"]
+    }),
+    callers.employee({ "settings.accounting": ["view"] })
+  ]) {
+    const readiness = (await getCutoverReadiness(restricted, input)).unwrap();
+    const preview = (await getMigrationClearing(restricted, input)).unwrap();
+    expect(
+      readiness.checks.find((c) => c.key === "bank-opening-tieout")
+    ).toMatchObject({ passed: false, items: [] });
+    for (const report of [readiness, preview]) {
+      expect(report.bankOpening).toMatchObject({ passed: false, blockers: [] });
+      expect(JSON.stringify(report)).not.toContain(id);
+      expect(JSON.stringify(report)).not.toContain(f.account.name);
+    }
+  }
 });
 
 test("cutover validates a bank register with zero outstanding items against its trial balance", async ({

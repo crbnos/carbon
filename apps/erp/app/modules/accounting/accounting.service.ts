@@ -6269,30 +6269,41 @@ function requireExactCount(
 /**
  * Count each unbalanced journal once. If no journal exceeds the tolerance
  * but their combined drift does, report one period-level exception.
+ * Historical promotion closes one period per calendar month in one pass.
  */
 export async function countUnbalancedJournals(
   db: Db,
   companyId: string,
   startDate: string,
-  endDate: string
+  endDate: string,
+  scope: "ledger" | "historical" = "ledger"
 ): Promise<number> {
+  const filter =
+    scope === "historical"
+      ? sql`j.status = 'Provisional' AND j."sourceType" = 'Historical'`
+      : sql`j.status IN (${sql.join(GL_JOURNAL_STATUSES)})`;
+  const period =
+    scope === "historical"
+      ? sql`date_trunc('month', j."postingDate")`
+      : sql`NULL::date`;
   const result = await sql<{ exceptions: number | null }>`
-    SELECT GREATEST(
-      COUNT(*) FILTER (WHERE ABS(delta) > ${JOURNAL_BALANCE_TOLERANCE}::numeric),
-      CASE WHEN ABS(SUM(delta)) > ${JOURNAL_BALANCE_TOLERANCE}::numeric THEN 1 ELSE 0 END
-    )::int AS exceptions
+    SELECT COALESCE(SUM(exceptions), 0)::int AS exceptions
     FROM (
-      SELECT j."totalDebits" - j."totalCredits" AS delta
-      FROM "journalEntries" j
-      WHERE j."companyId" = ${companyId}
-        AND j.status IN (${sql.join(GL_JOURNAL_STATUSES)})
-        AND j."postingDate" BETWEEN ${startDate}::date AND ${endDate}::date
-    ) AS ledger
+      SELECT GREATEST(
+        COUNT(*) FILTER (WHERE ABS(delta) > ${JOURNAL_BALANCE_TOLERANCE}::numeric),
+        CASE WHEN ABS(SUM(delta)) > ${JOURNAL_BALANCE_TOLERANCE}::numeric THEN 1 ELSE 0 END
+      ) AS exceptions
+      FROM (
+        SELECT ${period} AS period, j."totalDebits" - j."totalCredits" AS delta
+        FROM "journalEntries" j
+        WHERE j."companyId" = ${companyId}
+          AND ${filter}
+          AND j."postingDate" BETWEEN ${startDate}::date AND ${endDate}::date
+      ) AS ledger
+      GROUP BY period
+    ) AS periods
   `.execute(db);
-  return requireExactCount(
-    result.rows[0]?.exceptions,
-    "unbalanced posted journals"
-  );
+  return requireExactCount(result.rows[0]?.exceptions, "unbalanced journals");
 }
 
 /** Blocker auto-checks that must always pass before a period may close, even
@@ -27293,13 +27304,25 @@ export async function getActivationOpeningValidation(
     clearing,
     lockRegisters: args.lockRegisters ?? false
   });
+  const historicalJournalExceptions = clearing.historicalGl.earliestDate
+    ? await countUnbalancedJournals(
+        db,
+        args.companyId,
+        clearing.historicalGl.earliestDate,
+        dayBeforeCutover(args.cutoverDate),
+        "historical"
+      )
+    : 0;
   const historicalValid =
+    historicalJournalExceptions === 0 &&
     clearing.historicalGl.journalsOnOrAfterCutover === 0 &&
     Math.abs(clearing.historicalGl.imbalance) <= MIGRATION_CLEARING_TOLERANCE &&
     clearing.historicalTrialBalanceMismatches.length === 0;
   return {
     clearing,
     bankOpening,
+    historicalValid,
+    historicalJournalExceptions,
     passed:
       historicalValid &&
       clearing.reconciliationBlockers.length === 0 &&
@@ -27480,23 +27503,51 @@ export function signCutoverConfirmationToken(
   );
 }
 
+/** Cutover viewers may see the result. Register data requires bank access. */
+export function summarizeBankOpening(
+  ctx: ServiceContext,
+  opening: BankOpeningValidationResult
+) {
+  const canRead = ctx.can(
+    Permissions.all(
+      Permissions.Accounting.CompanyBankAccounts.View,
+      Permissions.Accounting.BankReconciliation.View
+    )
+  );
+  const passed = opening.blockers.length === 0;
+  return {
+    passed,
+    stagedItemCount: canRead ? opening.stagedItemCount : 0,
+    replacedGlAccountIds: canRead ? opening.replacedGlAccountIds : [],
+    blockers: canRead ? opening.blockers : [],
+    errorMessage:
+      canRead || passed
+        ? opening.errorMessage
+        : "Ask a bank reconciliation reader to review the opening balances."
+  };
+}
+
 /**
  * Published readiness preview combining core activation checks, bank opening
  * tie-out, and staged Historical GL summary.
  */
 export async function getCutoverReadinessReport(
-  db: Db,
-  args: { companyId: string; cutoverDate: string }
+  ctx: ServiceContext,
+  input: { cutoverDate: string }
 ) {
+  const db = ctx.asSystem.pg;
+  const args = { companyId: ctx.company.id, cutoverDate: input.cutoverDate };
   const [readiness, openingValidation] = await Promise.all([
     getActivationReadiness(db, args),
     getActivationOpeningValidation(db, args)
   ]);
-  const { clearing, bankOpening } = openingValidation;
+  const { clearing, historicalJournalExceptions, historicalValid } =
+    openingValidation;
+  const bankOpening = summarizeBankOpening(ctx, openingValidation.bankOpening);
   const bankCheck = {
     key: "bank-opening-tieout" as const,
     label: "Bank opening balances tie to the ledger",
-    passed: bankOpening.blockers.length === 0,
+    passed: bankOpening.passed,
     detail: bankOpening.errorMessage,
     reasons: [] as string[],
     items: bankOpening.blockers.map((blocker) => ({
@@ -27507,17 +27558,27 @@ export async function getCutoverReadinessReport(
     })),
     count: bankOpening.blockers.length
   };
-  const checks = [...readiness.checks, bankCheck];
-  const historicalDateValid =
-    clearing.historicalGl.journalsOnOrAfterCutover === 0;
+  const checks = [
+    ...readiness.checks,
+    bankCheck,
+    {
+      key: "historical-journal-balance" as const,
+      label: "Historical journals balance individually and for each month",
+      passed: historicalJournalExceptions === 0,
+      count: historicalJournalExceptions,
+      detail: null,
+      reasons: [] as string[],
+      items: []
+    }
+  ];
   return {
     cutoverDate: args.cutoverDate,
     openingDate: dayBeforeCutover(args.cutoverDate),
-    passed: readiness.passed && bankCheck.passed && historicalDateValid,
+    passed: readiness.passed && bankCheck.passed && historicalValid,
     readinessPassed: readiness.passed,
     checks,
     bankOpening: {
-      passed: bankCheck.passed,
+      passed: bankOpening.passed,
       stagedItemCount: bankOpening.stagedItemCount,
       blockers: bankOpening.blockers,
       errorMessage: bankOpening.errorMessage
@@ -27594,13 +27655,7 @@ export async function getCutoverClearingPreview(
       endingBalances: clearing.historicalGl.endingBalances,
       trialBalanceMismatches: clearing.historicalTrialBalanceMismatches
     },
-    bankOpening: {
-      passed: bankOpening.blockers.length === 0,
-      stagedItemCount: bankOpening.stagedItemCount,
-      replacedGlAccountIds: bankOpening.replacedGlAccountIds,
-      blockers: bankOpening.blockers,
-      errorMessage: bankOpening.errorMessage
-    },
+    bankOpening: summarizeBankOpening(ctx, bankOpening),
     inventory: {
       total: inventoryCutover.valuation.total,
       accounts: inventoryCutover.valuation.accounts,
@@ -27942,16 +27997,24 @@ export async function activateAccounting(
         }
         refuse(message);
       }
-      const { clearing, bankOpening: bankValidation } =
-        await getActivationOpeningValidation(trx, {
-          ...args,
-          lockRegisters: true
-        });
+      const {
+        clearing,
+        bankOpening: bankValidation,
+        historicalJournalExceptions
+      } = await getActivationOpeningValidation(trx, {
+        ...args,
+        lockRegisters: true
+      });
       const hasHistoricalGl = clearing.historicalGl.hasHistoricalGl;
 
       if (clearing.historicalGl.journalsOnOrAfterCutover > 0) {
         const message = `Found ${clearing.historicalGl.journalsOnOrAfterCutover} staged Historical journal(s) dated on or after cutover date ${cutoverDate}. Every Historical journal must predate the cutover.`;
         refuse(message, new CutoverDateInvalid({ message }));
+      }
+      if (historicalJournalExceptions > 0) {
+        const message =
+          "Staged Historical journals must balance individually and for each month.";
+        refuse(message, new HistoricalTrialBalanceMismatch({ message }));
       }
       if (
         hasHistoricalGl &&
@@ -28080,7 +28143,7 @@ export async function activateAccounting(
         refuse(missingDefaultMessage("migrationClearingAccount"));
       if (bankValidation.blockers.length > 0) {
         const message =
-          bankValidation.errorMessage ??
+          summarizeBankOpening(ctx, bankValidation).errorMessage ??
           "Check bank opening balances before setting up accounting.";
         refuse(message, new BankOpeningReconciliationMismatch({ message }));
       }
@@ -30361,6 +30424,36 @@ async function lockBankAccount(
   return account;
 }
 
+// Activation locks settings exclusively before it reads the registers.
+async function lockBankCutover(ctx: ServiceContext) {
+  return ctx.asSystem.pg
+    .selectFrom("companySettings")
+    .select("accountingCutoverDate")
+    .where("id", "=", ctx.company.id)
+    .forShare()
+    .executeTakeFirstOrThrow();
+}
+
+function eligibleBankOpening(date: string | null, timeZone: string) {
+  return (
+    !!date &&
+    !cutoverDateReason(parseDate(date).add({ days: 1 }).toString(), timeZone)
+  );
+}
+
+async function requireEligibleBankOpening(
+  ctx: ServiceContext,
+  date: string | null
+) {
+  const timeZone = await getCompanyTimeZone(ctx.asSystem.pg, ctx.company.id);
+  if (!eligibleBankOpening(date, timeZone)) {
+    throw new ValidationError({
+      message:
+        "Set the opening statement to the day before an eligible accounting start date."
+    });
+  }
+}
+
 /**
  * Create a register or update its settings in the caller's transaction.
  * @throws If the register is invalid or activity has locked the opening details.
@@ -30372,13 +30465,12 @@ export async function upsertBankAccount(
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   await lockPeriodLifecycle(db, companyId);
+  const settings = await lockBankCutover(ctx);
   // A new register has no row for a concurrent base change to lock yet.
   const decimals = await bankCurrencyDecimals(ctx, input.currencyCode, true);
   checkBankAmount(input.openingStatementBalance, decimals);
-  if (
-    input.openingStatementDate >
-    datetime.today(await getCompanyTimeZone(db, companyId)).toString()
-  ) {
+  const timeZone = await getCompanyTimeZone(db, companyId);
+  if (input.openingStatementDate > datetime.today(timeZone).toString()) {
     throw new ValidationError({
       message: "The opening statement cannot cover future periods."
     });
@@ -30411,7 +30503,20 @@ export async function upsertBankAccount(
     bank.openingStatementDate !== input.openingStatementDate ||
     bank.openingStatementBalance !== input.openingStatementBalance
   ) {
-    const { hasActivity } = await bankRegisterActivity(db, [companyId])
+    // Older feeds could freeze an ineligible date. Repair it only when no
+    // reconciliation or staged item depends on it and every imported line
+    // still follows the new opening statement.
+    const repair =
+      !settings.accountingCutoverDate &&
+      bank.glAccountId === input.glAccountId &&
+      bank.currencyCode === input.currencyCode &&
+      !eligibleBankOpening(bank.openingStatementDate, timeZone) &&
+      eligibleBankOpening(input.openingStatementDate, timeZone);
+    const { hasActivity } = await bankRegisterActivity(
+      db,
+      [companyId],
+      repair ? input.openingStatementDate : undefined
+    )
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
     if (hasActivity)
@@ -30478,9 +30583,15 @@ export async function importBankStatement(
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const createdBy = ctx.auditUserId;
+  const feed = !("content" in input);
+  const settings = feed ? await lockBankCutover(ctx) : null;
   // Lock before reading hashes. Two overlapping imports then agree on what
   // was skipped and the second cannot leave an empty statement behind.
   const bank = await lockBankAccount(ctx, bankAccountId);
+  if (settings && !settings.accountingCutoverDate) {
+    // A replay can permanently confirm a previously removable file.
+    await requireEligibleBankOpening(ctx, bank.openingStatementDate);
+  }
   const decimals = await bankCurrencyDecimals(ctx, bank.currencyCode);
   const source =
     "content" in input ? readStatementFile(input, bank, decimals) : input;
@@ -30824,13 +30935,7 @@ export async function importOpeningUnclearedBankItems(
     journalLineIds,
     expectedJournalLineIds
   } = input;
-  // Activation takes this lock exclusively before reading the staged items.
-  const settings = await db
-    .selectFrom("companySettings")
-    .select("accountingCutoverDate")
-    .where("id", "=", companyId)
-    .forShare()
-    .executeTakeFirstOrThrow();
+  const settings = await lockBankCutover(ctx);
   const bank = await lockBankAccount(ctx, bankAccountId);
   const { openingStatementDate, glAccountId, currencyCode } = bank;
   if (!openingStatementDate)
@@ -30864,15 +30969,7 @@ export async function importOpeningUnclearedBankItems(
   if (items && !settings.accountingCutoverDate) {
     // Reset remains available for old imports whose cutover window has expired.
     if (items.length) {
-      const cutover = parseDate(openingStatementDate)
-        .add({ days: 1 })
-        .toString();
-      if (cutoverDateReason(cutover, await getCompanyTimeZone(db, companyId))) {
-        throw new ValidationError({
-          message:
-            "Set the opening statement to the day before an eligible accounting start date."
-        });
-      }
+      await requireEligibleBankOpening(ctx, openingStatementDate);
     }
     const byId = indexBy(
       input.replaceStagedItems ? [] : existing,
@@ -31749,6 +31846,12 @@ async function lockLatestReconciliation(
   await lockPeriodLifecycle(db, companyId);
   const { reconciliation, through, currencyDecimals } =
     await lockReconciliation(ctx, key);
+  // A cutover reconciliation ends on the opening date itself. It has no
+  // later coverage for the closed-period overlap check to inspect.
+  if (reconciliation.statementDate <= through)
+    throw new RuleError({
+      message: "The opening reconciliation is fixed at accounting activation."
+    });
   const later = await bankReconciliations(ctx, key.bankAccountId)
     .select("id")
     .where("statementDate", ">", reconciliation.statementDate)
@@ -35673,8 +35776,7 @@ async function loadAndPlanHistoricalJournals(
   }
 
   const [
-    accountsByIdRows,
-    accountsByNumberRows,
+    accounts,
     fiscalSettings,
     defaults,
     existingJournalsByNumber,
@@ -35683,40 +35785,29 @@ async function loadAndPlanHistoricalJournals(
     dimMappingRows,
     existingByExternalId
   ] = await Promise.all([
-    accountIds.size > 0
-      ? readByIds([...accountIds], (ids) =>
-          db
-            .selectFrom("account")
-            .select([
-              "id",
-              "number",
-              "name",
-              "class",
-              "incomeBalance",
-              "isGroup"
-            ])
-            .where("companyGroupId", "=", companyGroupId)
-            .where("id", "in", ids)
-            .execute()
-        )
-      : Promise.resolve([]),
-    accountNumbers.size > 0
-      ? readByIds([...accountNumbers], (nums) =>
-          db
-            .selectFrom("account")
-            .select([
-              "id",
-              "number",
-              "name",
-              "class",
-              "incomeBalance",
-              "isGroup"
-            ])
-            .where("companyGroupId", "=", companyGroupId)
-            .where("number", "in", nums)
-            .execute()
-        )
-      : Promise.resolve([]),
+    // A sibling company can edit this chart. Lock both lookup paths in
+    // chart-import order and resolve every line from the same snapshot.
+    db
+      .selectFrom("account")
+      .select([
+        "id",
+        "number",
+        "name",
+        "class",
+        "incomeBalance",
+        "isGroup",
+        "updatedAt"
+      ])
+      .where("companyGroupId", "=", companyGroupId)
+      .where((eb) =>
+        eb.or([
+          eb("id", "=", sql<string>`ANY(${[...accountIds]}::text[])`),
+          eb("number", "=", sql<string>`ANY(${[...accountNumbers]}::text[])`)
+        ])
+      )
+      .orderBy("id")
+      .$if(db.isTransaction, (query) => query.forShare())
+      .execute(),
     db
       .selectFrom("fiscalYearSettings")
       .select("startMonth")
@@ -35740,15 +35831,19 @@ async function loadAndPlanHistoricalJournals(
     hasAnyDimensions
       ? db
           .selectFrom("dimension")
-          .select(["id", "name"])
+          .select(["id", "name", "updatedAt"])
           .where("companyGroupId", "=", companyGroupId)
+          .orderBy("id")
+          .$if(db.isTransaction, (query) => query.forShare())
           .execute()
       : Promise.resolve([]),
     hasAnyDimensions
       ? db
           .selectFrom("dimensionValue")
-          .select(["id", "dimensionId", "name"])
+          .select(["id", "dimensionId", "name", "updatedAt"])
           .where("companyGroupId", "=", companyGroupId)
+          .orderBy("id")
+          .$if(db.isTransaction, (query) => query.forShare())
           .execute()
       : Promise.resolve([]),
     hasDimensionKeys
@@ -35758,6 +35853,8 @@ async function loadAndPlanHistoricalJournals(
           .where("companyId", "=", companyId)
           .where("integration", "=", integration)
           .where("entityType", "in", ["dimension", "dimensionValue"])
+          .orderBy("id")
+          .$if(db.isTransaction, (query) => query.forShare())
           .execute()
       : Promise.resolve([]),
     loadMigrationMappingsByExternalIds(db, {
@@ -35780,20 +35877,9 @@ async function loadAndPlanHistoricalJournals(
     })
   ]);
 
-  const accountById = new Map<
-    string,
-    {
-      id: string;
-      number: string | null;
-      name: string;
-      class: string | null;
-      incomeBalance: "Balance Sheet" | "Income Statement" | null;
-      isGroup: boolean;
-    }
-  >();
-  const accountByNumber = new Map<string, (typeof accountsByIdRows)[number]>();
-  for (const acc of [...accountsByIdRows, ...accountsByNumberRows]) {
-    accountById.set(acc.id, acc);
+  const accountById = indexBy(accounts, (account) => account.id);
+  const accountByNumber = new Map<string, (typeof accounts)[number]>();
+  for (const acc of accounts) {
     if (acc.number) accountByNumber.set(acc.number, acc);
   }
 
@@ -36059,7 +36145,17 @@ async function loadAndPlanHistoricalJournals(
     before: computeMigrationBeforeDigest({
       existingMappings: allExistingMappings,
       dependencies: {
-        accounts: [...accountById.keys()].sort(),
+        accounts,
+        // Unchanged source keys may now resolve to different records.
+        resolvedLines: [...resolvedLinesByIndex.values()].map((lines) =>
+          lines.map(({ accountId, dimensions }) => ({
+            accountId,
+            dimensions: dimensions.map(({ dimensionId, valueId }) => ({
+              dimension: dimensionById.get(dimensionId),
+              value: valueById.get(valueId)
+            }))
+          }))
+        ),
         fiscalStartMonth,
         retainedEarningsAccount: defaults?.retainedEarningsAccount ?? null
       },

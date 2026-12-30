@@ -112,9 +112,15 @@ All imported lines must be unmatched and outside completed reconciliations and c
 
 With Full access, select **More options → Reopen Reconciliation**. You can reopen only the latest reconciliation on the register, and only if it covers no closed period.
 
+When you import historical journals, Carbon closes the opening reconciliation on the day before cutover. You cannot reopen it or change its ending balance.
+
 If the bank issued a revised statement, select **More options → Correct Ending Balance**. Enter the new balance, the statement reference and the reason. Select **Save Correction**. Carbon records the old and new balances, who made the change and when. Review the matches and complete the reconciliation again.
 
 ### Opening items before activation
+
+Before you import a bank feed with `importBankStatementLines`, set the opening statement date to the day before an eligible cutover. For example, use September 30 for an October 1 start. The same rule applies when a feed confirms a file import.
+
+If a previous feed locked an ineligible date, correct it before activation. Choose an eligible date before every imported transaction. Keep the ledger account and currency unchanged. Clear any staged opening items first. Carbon keeps the feed transactions and refuses the change if the register has a reconciliation.
 
 If you use the API to stage outstanding checks or deposits, set the opening statement date to the day before an eligible [accounting start date](#setting-up-accounting). In `importOpeningUnclearedBankItems`, preview with `dryRun` set to true. To correct the register before activation, use Full access and set `replaceStagedItems` to true. Send the complete replacement list in `items`, or an empty list to clear it. Submit with `dryRun` set to false to apply the change.
 
@@ -198,6 +204,10 @@ Carbon takes the open items it already knows (for example invoices, unapplied pa
 Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Accounting Periods**, **Depreciation** and **Assets** pages are blurred behind an overlay that reads "Accounting is not set up for this company." and has a **Set up accounting** button.
 
 You need permission to view accounting to open the wizard, and to update accounting to save a step or enable. Editing an Average item's unit cost on the Inventory step needs permission to update parts, because it changes the item. Editing a FIFO or LIFO item's cost there needs permission to update accounting setup.
+
+Cutover previews show whether bank balances reconcile. To see register details, you need View on both **Company Bank Accounts** and **Bank Reconciliation**. Without these grants, the API returns empty detail lists and zero visible items. Use `bankOpening.passed` to check the result.
+
+If you import historical journals, finish the chart first. A chart import cannot remove, merge or reclassify an account that carries historical entries. If an account or dimension mapping changes after preview, preview the journal batch again. Carbon checks that each journal and each month balance before it closes the historical periods.
 
 <Screenshot label="Set Up Accounting wizard: the Readiness step with the cutover date picker and the readiness checklist" caption="Every check must pass before you can continue." />
 

@@ -73,6 +73,7 @@ import {
   getCutoverReadiness,
   getMigrationClearing,
   importBankStatementLines,
+  importHistoricalJournals,
   lockPeriod,
   matchBankReconciliationLines,
   postDepreciationRun,
@@ -101,6 +102,7 @@ import {
 import { createServiceInvoice } from "~/modules/service/service.service";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import {
+  handoverCalendar,
   importBundleHistoryAndAssets,
   liveGlDebitSignedThrough,
   seedCompanyFromBundle
@@ -426,6 +428,178 @@ async function inventorySummaryByName(
   };
 }
 
+test("a pre-activation restore preserves opening layers and replay checkpoints, leaving live integrations alone", async ({
+  db,
+  otherCompany: target,
+  client,
+  onTestFinished
+}) => {
+  // The original October cutover falls outside the three-period window in February.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  vi.setSystemTime("2027-02-15T18:00:00Z");
+  const bundle = normalizeSage50Snapshot(buildSage50SourceSnapshot());
+  const source = await seedCompanyFromBundle(
+    db,
+    bundle,
+    handoverCalendar(datetime.today(TIME_ZONE))
+  );
+  expect(source.cutoverDate).toBe("2026-12-01");
+  expect(source.asOfDate).toBe("2026-11-30");
+  const { journalBatch, journalCommit } = await importBundleHistoryAndAssets(
+    source,
+    bundle
+  );
+  const receipt = await db
+    .selectFrom("purchaseOrderLine as po")
+    .innerJoin("receiptLine as r", (join) =>
+      join
+        .onRef("po.id", "=", "r.lineId")
+        .onRef("po.companyId", "=", "r.companyId")
+    )
+    .select(["po.purchaseOrderId", "po.id as lineId", "r.receiptId"])
+    .where("po.companyId", "=", source.companyId)
+    .executeTakeFirstOrThrow();
+  const mapping = (companyId: string, integration: string) => ({
+    companyId,
+    integration,
+    entityType: "test",
+    entityId: companyId,
+    externalId: "test",
+    createdBy: USER,
+    updatedBy: USER
+  });
+  await db
+    .insertInto("externalIntegrationMapping")
+    .values([
+      mapping(source.companyId, "source-only"),
+      {
+        ...mapping(source.companyId, "migration:sage50:receipt"),
+        entityType: "openingPurchaseReceipt",
+        entityId: receipt.purchaseOrderId,
+        // Source IDs can coincide with Carbon IDs. Only the latter move.
+        externalId: receipt.receiptId,
+        metadata: {
+          sourceCompanyId: receipt.purchaseOrderId,
+          provenance: {
+            purchaseOrderId: receipt.purchaseOrderId,
+            receiptId: receipt.receiptId,
+            purchaseOrderLineIds: [receipt.lineId]
+          }
+        }
+      },
+      mapping(target.companyId, "target-only"),
+      mapping(target.companyId, "migration:old:co")
+    ])
+    .execute();
+  const backupClient = client as unknown as BackupClient;
+  const catalog = await getCompanyTableCatalog(db);
+  const { name, manifest } = await buildCompanyBackup(backupClient, db, {
+    companyId: source.companyId,
+    userId: USER,
+    includeStorage: "none"
+  });
+  await writeBackupManifest(backupClient, source.companyId, name, manifest);
+  const backup = await readBackup(backupClient, source.companyId, name);
+  const markers = (companyId: string) =>
+    db
+      .selectFrom("externalIntegrationMapping")
+      .select([
+        "integration",
+        "entityType",
+        "externalId",
+        "entityId",
+        sql<string | null>`metadata #>> '{dispositions,0,entityId}'`.as(
+          "checkpointTarget"
+        )
+      ])
+      .where("companyId", "=", companyId)
+      .where("integration", "like", "migration:%")
+      .orderBy("entityType")
+      .orderBy("externalId")
+      .execute();
+  const before = await markers(source.companyId);
+  expect(before.some((m) => m.checkpointTarget)).toBe(true);
+  for (const company of [target, source]) {
+    const remap = company.companyId !== source.companyId;
+    if (!remap)
+      await db
+        .deleteFrom("externalIntegrationMapping")
+        .where("companyId", "=", company.companyId)
+        .where("integration", "like", "migration:%")
+        .execute();
+    const { idRewrite } = await wipeAndLoad(db, catalog, backup, {
+      companyId: company.companyId,
+      userId: USER,
+      remap,
+      includeGroup: true,
+      targetGroupId: company.groupId,
+      substrateIds: await loadSubstrateIds(db, catalog, backup.data)
+    });
+    const targetId = (id: string) => (remap ? idRewrite.get(id) : id);
+    expect(await markers(company.companyId)).toEqual(
+      before.map((row) => ({
+        ...row,
+        entityId:
+          row.entityType === "migrationCheckpoint"
+            ? row.entityId
+            : targetId(row.entityId),
+        checkpointTarget: row.checkpointTarget
+          ? targetId(row.checkpointTarget)
+          : null
+      }))
+    );
+    const restored = await db
+      .selectFrom("externalIntegrationMapping")
+      .select("metadata")
+      .where("companyId", "=", company.companyId)
+      .where("integration", "=", "migration:sage50:receipt")
+      .executeTakeFirstOrThrow();
+    expect(restored.metadata).toEqual({
+      sourceCompanyId: receipt.purchaseOrderId,
+      provenance: {
+        purchaseOrderId: targetId(receipt.purchaseOrderId),
+        receiptId: targetId(receipt.receiptId),
+        purchaseOrderLineIds: [targetId(receipt.lineId)]
+      }
+    });
+    const ctx = operationContext(
+      { ...company, db },
+      client as unknown as SupabaseClient<Database>,
+      USER
+    );
+    const replay = (
+      await importHistoricalJournals(ctx, {
+        ...journalBatch,
+        batchId: journalCommit.batchId
+      })
+    ).unwrap();
+    expect(replay.status).toBe("unchanged");
+    const clearing = (
+      await getMigrationClearing(ctx, {
+        cutoverDate: source.cutoverDate,
+        preservePreCutoverLayers: false
+      })
+    ).unwrap();
+    expect(clearing.inventory.hasImportedOpeningLayers).toBe(true);
+    expect(clearing.canActivate).toBe(false);
+    expect(clearing.inventory.preservationIssues).toContainEqual(
+      expect.objectContaining({
+        code: "PRESERVATION_REQUIRED_FOR_IMPORTED_LAYERS"
+      })
+    );
+  }
+  const integrations = await db
+    .selectFrom("externalIntegrationMapping")
+    .select("integration")
+    .where("companyId", "=", target.companyId)
+    .where("integration", "in", ["source-only", "target-only"])
+    .execute();
+  expect(integrations).toEqual([{ integration: "target-only" }]);
+});
+
 test("standalone manufacturing parallel close, controlled reopen, fiscal rollover, full financial statements, and backup/restore recovery", async ({
   db,
   otherCompany: target,
@@ -438,7 +612,19 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   // =========================================================================
   const bundle = normalizeSage50Snapshot(buildSage50SourceSnapshot());
   const projection = projectEconomicEquivalence(bundle);
-  const s = await seedCompanyFromBundle(db, bundle);
+  // Date labels in this scenario refer to the source calendar. Shift its
+  // December to the actual manufacturing month, preserving the year rollover.
+  const today = datetime.today(TIME_ZONE);
+  const todayStr = today.toString();
+  const on = handoverCalendar(today);
+  const period = (month: string) => on(month + "-01").slice(0, 7);
+  const s = await seedCompanyFromBundle(db, bundle, on);
+  const {
+    rows: [sqlClock]
+  } = await sql<{ day: string }>`
+    SELECT company_today(${s.companyId})::text AS day
+  `.execute(db);
+  expect(sqlClock?.day).toBe(todayStr);
   await importBundleHistoryAndAssets(s, bundle);
 
   const acct = (key: CanonicalAccountKey) => s.accountByKey.get(key)!;
@@ -540,7 +726,7 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   );
 
   // Ensure FY 2026 periods through December exist
-  (await createFiscalYearPeriods(caller, { fiscalYear: 2026 })).unwrap();
+  (await createFiscalYearPeriods(caller, { fiscalYear: today.year })).unwrap();
 
   const periodIdFor = async (startDate: string) =>
     (
@@ -596,9 +782,9 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   // =========================================================================
   // 2. October 2026: M5 Close Completeness, Opening Bank Recon & Depreciation
   // =========================================================================
-  const octPeriodId = await periodIdFor("2026-10-01");
+  const octPeriodId = await periodIdFor(on("2026-10-01"));
   const octDep = (
-    await createDepreciationRun(caller, { periodEnd: "2026-10-31" })
+    await createDepreciationRun(caller, { periodEnd: on("2026-10-31") })
   ).unwrap();
 
   // M5 gate: closing October MUST be refused while depreciation is Draft and
@@ -615,12 +801,24 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   ).unwrap();
   const octOpDetail = await reconcileBank(
     s.operatingBankId,
-    "2026-10-31",
+    on("2026-10-31"),
     97000,
     [
-      { externalId: "oct-chk-1", transactionDate: "2026-10-03", amount: -4000 },
-      { externalId: "oct-chk-2", transactionDate: "2026-10-04", amount: -1000 },
-      { externalId: "oct-dep-1", transactionDate: "2026-10-02", amount: 2000 }
+      {
+        externalId: "oct-chk-1",
+        transactionDate: on("2026-10-03"),
+        amount: -4000
+      },
+      {
+        externalId: "oct-chk-2",
+        transactionDate: on("2026-10-04"),
+        amount: -1000
+      },
+      {
+        externalId: "oct-dep-1",
+        transactionDate: on("2026-10-02"),
+        amount: 2000
+      }
     ]
   );
   expect(octOpDetail.beginningBalance).toBe(100000);
@@ -630,7 +828,7 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
 
   const octPrDetail = await reconcileBank(
     s.payrollBankId,
-    "2026-10-31",
+    on("2026-10-31"),
     25000,
     []
   );
@@ -707,14 +905,14 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
       doc.partyKey,
       `${s.prefix}-${doc.documentKey}`,
       doc.openAmount,
-      "2026-11-10"
+      on("2026-11-10")
     );
   }
   const glAfterArCollect = await liveGlDebitSignedThrough(
     db,
     s.companyId,
     s.accountClassById,
-    "2026-11-15"
+    on("2026-11-15")
   );
   // Only the unapplied $2,500 customer credit memo remains in AR
   expect(glAfterArCollect.get(acct("accounts_receivable"))).toBeCloseTo(
@@ -748,7 +946,7 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
         laborBillRate: 95,
         customerId: customerIdOf(primaryCustomerKey),
         locationId: s.locationId,
-        createdAt: "2026-11-01T12:00:00Z",
+        createdAt: on("2026-11-01") + "T12:00:00Z",
         companyId: s.companyId,
         createdBy: USER
       })
@@ -759,7 +957,7 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
       .values({
         serviceJobId: job.id,
         employeeId: USER,
-        entryDate: "2026-11-05",
+        entryDate: on("2026-11-05"),
         hours,
         companyId: s.companyId,
         createdBy: USER
@@ -796,7 +994,7 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   const novRevRun = (
     await createRevenueRecognitionRun(caller, {
       type: "Revenue Recognition",
-      periodEnd: "2026-11-30"
+      periodEnd: on("2026-11-30")
     })
   ).unwrap();
   (await postRevenueRecognitionRun(caller, { runId: novRevRun.id })).unwrap();
@@ -829,30 +1027,34 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
     return new Map(rows.map((r) => [r.accountId!, round(Number(r.total))]));
   };
   const contractAssetAcct = `${s.prefix}-acct-filler-asset`;
-  const novM8 = await m8PeriodActivity("2026-11-01", "2026-11-30");
+  const novM8 = await m8PeriodActivity(on("2026-11-01"), on("2026-11-30"));
   expect(novM8.get(acct("service_revenue"))).toBe(1330);
   expect(novM8.get(contractAssetAcct)).toBe(1330);
 
-  const decM8 = await m8PeriodActivity("2026-12-01", "2026-12-31");
+  const decM8 = await m8PeriodActivity(on("2026-12-01"), on("2026-12-31"));
   expect(decM8.get(acct("accounts_receivable"))).toBe(1330);
   expect(decM8.get(contractAssetAcct)).toBe(-1330);
   expect(decM8.get(acct("service_revenue")) ?? 0).toBe(0);
 
   // November depreciation, bank recons ($97k + $45k = $142k), lock & close
   const novDep = (
-    await createDepreciationRun(caller, { periodEnd: "2026-11-30" })
+    await createDepreciationRun(caller, { periodEnd: on("2026-11-30") })
   ).unwrap();
   (
     await postDepreciationRun(caller, { depreciationRunId: novDep.id })
   ).unwrap();
 
-  await reconcileBank(s.operatingBankId, "2026-11-30", 142000, [
-    { externalId: "nov-ar-1", transactionDate: "2026-11-10", amount: 30000 },
-    { externalId: "nov-ar-2", transactionDate: "2026-11-10", amount: 15000 }
+  await reconcileBank(s.operatingBankId, on("2026-11-30"), 142000, [
+    {
+      externalId: "nov-ar-1",
+      transactionDate: on("2026-11-10"),
+      amount: 30000
+    },
+    { externalId: "nov-ar-2", transactionDate: on("2026-11-10"), amount: 15000 }
   ]);
-  await reconcileBank(s.payrollBankId, "2026-11-30", 25000, []);
+  await reconcileBank(s.payrollBankId, on("2026-11-30"), 25000, []);
 
-  const novPeriodId = await periodIdFor("2026-11-01");
+  const novPeriodId = await periodIdFor(on("2026-11-01"));
   (await lockPeriod(caller, { periodId: novPeriodId })).unwrap();
   (await closePeriod(caller, { periodId: novPeriodId })).unwrap();
 
@@ -863,7 +1065,7 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   const closedDraft = (await createJournalEntry(caller, {})).unwrap();
   const refusedClosedJe = await saveJournalEntry(caller, {
     journalEntryId: closedDraft.id,
-    postingDate: "2026-11-25",
+    postingDate: on("2026-11-25"),
     description: "Refused adjustment in closed period",
     lines: [
       { accountId: acct("manufacturing_overhead"), debit: 250, credit: 0 },
@@ -890,7 +1092,7 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   (
     await saveJournalEntry(caller, {
       journalEntryId: closedDraft.id,
-      postingDate: "2026-11-25",
+      postingDate: on("2026-11-25"),
       description: "Controller-approved Nov overhead accrual adjustment",
       lines: [
         { accountId: acct("manufacturing_overhead"), debit: 250, credit: 0 },
@@ -922,8 +1124,6 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   // 5. December 2026 Manufacturing Cycle: M7 FIFO, M4 Standard, Preserved
   //    FIFO/LIFO Relief, Replacement Stock, GR/IR Clearing, Sales, Close
   // =========================================================================
-  const today = datetime.today(TIME_ZONE);
-  const todayStr = today.toString();
   const findBundleItemId = (
     pred: (i: (typeof bundle.masterData.items)[number]) => boolean
   ) => `${s.prefix}-${bundle.masterData.items.find(pred)!.itemKey}`;
@@ -1015,7 +1215,7 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
     beforeCutover: s.asOfDate,
     periodEnd: endOfMonth(today).toString(),
     fiscalYear: today.year,
-    periodNumber: today.month,
+    periodNumber: 12,
     prefix: s.prefix,
     companyId: s.companyId,
     groupId: s.groupId,
@@ -1368,7 +1568,7 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
 
   // December depreciation ($1,500) and bank reconciliations through today ($142k -> $147k)
   const decDep = (
-    await createDepreciationRun(caller, { periodEnd: "2026-12-31" })
+    await createDepreciationRun(caller, { periodEnd: on("2026-12-31") })
   ).unwrap();
   (
     await postDepreciationRun(caller, { depreciationRunId: decDep.id })
@@ -1381,10 +1581,10 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
 
   // A statement dated before Dec 31 does not yet cover period end, so M5
   // refuses closing December early; on Dec 31 it closes cleanly.
-  const decPeriodId = await periodIdFor("2026-12-01");
+  const decPeriodId = await periodIdFor(on("2026-12-01"));
   (await lockPeriod(caller, { periodId: decPeriodId })).unwrap();
   const decCloseResult = await closePeriod(caller, { periodId: decPeriodId });
-  if (todayStr === "2026-12-31") {
+  if (todayStr === on("2026-12-31")) {
     decCloseResult.unwrap();
   } else {
     expect(decCloseResult).toBeRefused({ category: "rule" });
@@ -1394,13 +1594,15 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   // =========================================================================
   // 6. Fiscal Year Rollover (2026 -> 2027) & Full Financial Statements
   // =========================================================================
-  (await createFiscalYearPeriods(caller, { fiscalYear: 2027 })).unwrap();
+  (
+    await createFiscalYearPeriods(caller, { fiscalYear: today.year + 1 })
+  ).unwrap();
 
   const jan2027Je = (await createJournalEntry(caller, {})).unwrap();
   (
     await saveJournalEntry(caller, {
       journalEntryId: jan2027Je.id,
-      postingDate: "2027-01-15",
+      postingDate: on("2027-01-15"),
       description: "FY 2027 opening period revenue receipt",
       lines: [
         { accountId: acct("cash_operating"), debit: 1000, credit: 0 },
@@ -1411,24 +1613,24 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   ).unwrap();
 
   // Both read-only diagnostics MUST be 0 across the entire manufacturing lifecycle!
-  await assertReadOnlyDiagnosticsClean(db, s.companyId, "2027-01-31");
+  await assertReadOnlyDiagnosticsClean(db, s.companyId, on("2027-01-31"));
 
   // Trial Balance across full history + FY 2027 rollover
   const sourceTb = await verifyTrialBalance(
     db,
     s.groupId,
     s.companyId,
-    "2027-01-31"
+    on("2027-01-31")
   );
 
   // Comparative Balance Sheet & Income Statement across 2024..2027 boundaries
   // (strictly non-overlapping buckets: FY2024, FY2025, 2026 Q1-Q3, 2026 Q4, Jan 2027)
   const statementBuckets = [
-    { key: "fy2024", start: "2024-01-01", end: "2024-12-31" },
-    { key: "fy2025", start: "2025-01-01", end: "2025-12-31" },
-    { key: "ytd2026q3", start: "2026-01-01", end: "2026-09-30" },
-    { key: "q4_2026", start: "2026-10-01", end: "2026-12-31" },
-    { key: "jan2027", start: "2027-01-01", end: "2027-01-31" }
+    { key: "fy2024", start: on("2024-01-01"), end: on("2024-12-31") },
+    { key: "fy2025", start: on("2025-01-01"), end: on("2025-12-31") },
+    { key: "ytd2026q3", start: on("2026-01-01"), end: on("2026-09-30") },
+    { key: "q4_2026", start: on("2026-10-01"), end: on("2026-12-31") },
+    { key: "jan2027", start: on("2027-01-01"), end: on("2027-01-31") }
   ] as const;
 
   const fsSeries = await getFinancialStatementPeriodSeries(
@@ -1502,16 +1704,16 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   // Indirect Statement of Cash Flows across 2026-10..2027-01 (crossing FY rollover!)
   const sourceCf = unwrap(
     await getCashFlowStatement(caller, {
-      startDate: "2026-10-01",
-      endDate: "2027-01-31",
+      startDate: on("2026-10-01"),
+      endDate: on("2027-01-31"),
       columns: "month"
     })
   ).statement;
   expect(sourceCf.bucketKeys).toEqual([
-    "2026-10",
-    "2026-11",
-    "2026-12",
-    "2027-01"
+    period("2026-10"),
+    period("2026-11"),
+    period("2026-12"),
+    period("2027-01")
   ]);
   for (const key of sourceCf.bucketKeys) {
     const net = round(
@@ -1532,11 +1734,11 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
       `Ending cash rollforward for ${key}`
     ).toBeCloseTo(sourceCf.endingCash[key] ?? NaN, 2);
   }
-  expect(sourceCf.beginningCash["2026-10"]).toBe(122000);
-  expect(sourceCf.endingCash["2026-10"]).toBe(122000);
-  expect(sourceCf.endingCash["2026-11"]).toBe(167000);
-  expect(sourceCf.endingCash["2026-12"]).toBe(172000);
-  expect(sourceCf.endingCash["2027-01"]).toBe(sourceEndingCash);
+  expect(sourceCf.beginningCash[period("2026-10")]).toBe(122000);
+  expect(sourceCf.endingCash[period("2026-10")]).toBe(122000);
+  expect(sourceCf.endingCash[period("2026-11")]).toBe(167000);
+  expect(sourceCf.endingCash[period("2026-12")]).toBe(172000);
+  expect(sourceCf.endingCash[period("2027-01")]).toBe(sourceEndingCash);
 
   // =========================================================================
   // 7. Backup & Restore Recovery Rehearsal into a Fresh Target Company
@@ -1548,7 +1750,7 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
     db,
     s.companyId,
     s.groupId,
-    "2027-01-31"
+    on("2027-01-31")
   );
   const sourceInvCutover = await inventorySummaryByName(
     db,
@@ -1597,7 +1799,7 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
     db,
     target.companyId,
     target.groupId,
-    "2027-01-31"
+    on("2027-01-31")
   );
   expect(Object.fromEntries(targetGlByNum)).toEqual(
     Object.fromEntries(sourceGlByNum)
@@ -1615,7 +1817,7 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
     db,
     target.groupId,
     target.companyId,
-    "2027-01-31"
+    on("2027-01-31")
   );
   expect(targetTb).toEqual(sourceTb);
 
@@ -1663,8 +1865,8 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
     target.companyId,
     {
       buckets: [
-        { key: "fy2026", start: "2026-01-01", end: "2026-12-31" },
-        { key: "jan2027", start: "2027-01-01", end: "2027-01-31" }
+        { key: "fy2026", start: on("2026-01-01"), end: on("2026-12-31") },
+        { key: "jan2027", start: on("2027-01-01"), end: on("2027-01-31") }
       ],
       includeCurrentYearEarnings: true
     }
@@ -1691,8 +1893,8 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   ).system();
   const targetCf = unwrap(
     await getCashFlowStatement(targetCaller, {
-      startDate: "2026-10-01",
-      endDate: "2027-01-31",
+      startDate: on("2026-10-01"),
+      endDate: on("2027-01-31"),
       columns: "month"
     })
   ).statement;
@@ -1702,14 +1904,14 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
   expect(targetCf.endingCash).toEqual(sourceCf.endingCash);
 
   // Both read-only diagnostics = 0 on restored target company
-  await assertReadOnlyDiagnosticsClean(db, target.companyId, "2027-01-31");
+  await assertReadOnlyDiagnosticsClean(db, target.companyId, on("2027-01-31"));
 
   // First subsequent post-restore transaction posts cleanly in target without touching source!
   const postRestoreJe = (await createJournalEntry(targetCaller, {})).unwrap();
   (
     await saveJournalEntry(targetCaller, {
       journalEntryId: postRestoreJe.id,
-      postingDate: "2027-01-20",
+      postingDate: on("2027-01-20"),
       description: "First post-restore operational transaction",
       lines: [
         {
@@ -1729,18 +1931,23 @@ test("standalone manufacturing parallel close, controlled reopen, fiscal rollove
 
   const targetCfAfter = unwrap(
     await getCashFlowStatement(targetCaller, {
-      startDate: "2026-10-01",
-      endDate: "2027-01-31",
+      startDate: on("2026-10-01"),
+      endDate: on("2027-01-31"),
       columns: "month"
     })
   ).statement;
-  expect(targetCfAfter.endingCash["2027-01"]).toBe(173500);
+  expect(targetCfAfter.endingCash[period("2027-01")]).toBe(173500);
   // Source company remained completely untouched
   expect(
-    (await liveGlByAccountNumber(db, s.companyId, s.groupId, "2027-01-31")).get(
-      acctNum("cash_operating")
-    )
+    (
+      await liveGlByAccountNumber(db, s.companyId, s.groupId, on("2027-01-31"))
+    ).get(acctNum("cash_operating"))
   ).toBe(148000);
-  await verifyTrialBalance(db, target.groupId, target.companyId, "2027-01-31");
-  await assertReadOnlyDiagnosticsClean(db, target.companyId, "2027-01-31");
+  await verifyTrialBalance(
+    db,
+    target.groupId,
+    target.companyId,
+    on("2027-01-31")
+  );
+  await assertReadOnlyDiagnosticsClean(db, target.companyId, on("2027-01-31"));
 });

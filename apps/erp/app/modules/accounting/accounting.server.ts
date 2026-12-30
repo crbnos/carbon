@@ -341,7 +341,8 @@ export const upsertBankAccount = defineServiceFn({
  *
  * @remarks
  * Set dryRun to true to preview. Replays skip identical lines. A changed
- * transaction with the same ID refuses the entire batch.
+ * transaction with the same ID refuses the entire batch. Before activation,
+ * the opening statement must end the day before an eligible cutover.
  *
  * @mcp
  */
@@ -2761,7 +2762,9 @@ export const importOpeningFixedAssets = defineServiceFn({
  * Runs all pre-cutover readiness checks (account defaults, fiscal settings,
  * cutover date window, pending pre-cutover documents, legacy open jobs,
  * posted opening balance, and bank register opening tie-outs) plus staged
- * `'Historical'` GL summary metadata.
+ * `'Historical'` GL summary metadata. Each journal and month must balance.
+ * Bank details require View on Company Bank Accounts and Bank Reconciliation.
+ * Without both grants, check bankOpening.passed. Detail lists and counts are empty.
  *
  * @param cutoverDate - Target accounting cutover date (first day of a period, YYYY-MM-DD).
  *
@@ -2771,10 +2774,7 @@ export const getCutoverReadiness = defineServiceFn({
   input: cutoverReadinessInput,
   permission: { anyOf: accountingActivationGate("View") },
   async run(ctx, input) {
-    return service.getCutoverReadinessReport(ctx.asSystem.pg, {
-      companyId: ctx.company.id,
-      cutoverDate: input.cutoverDate
-    });
+    return service.getCutoverReadinessReport(ctx, input);
   }
 });
 
@@ -2786,7 +2786,8 @@ export const getCutoverReadiness = defineServiceFn({
  * (or staged `'Historical'` GL ending balances) and Carbon open sub-ledger
  * items, validates bank register tie-outs, summarizes opening inventory layers,
  * and signs a fresh HMAC `confirmationToken` for `accounting_enableAccountingCutover`
- * when every check passes.
+ * when every check passes. Bank details require View on Company Bank Accounts
+ * and Bank Reconciliation. Other callers can still check bankOpening.passed.
  *
  * @param cutoverDate - Target accounting cutover date (YYYY-MM-DD).
  * @param preservePreCutoverLayers - Optional inventory layer preservation mode preview.

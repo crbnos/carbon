@@ -78,6 +78,8 @@ const FULL_MIGRATION_GRANTS: Record<string, PermissionLevel> = {
   "invoicing.salesInvoices": "Edit",
   "invoicing.purchaseInvoices": "Edit",
   "invoicing.payments": "Edit",
+  "invoicing.creditMemos": "Edit",
+  "invoicing.supplierCredits": "Edit",
   "inventory.quantities": "Edit",
   "inventory.receipts": "Edit",
   "production.jobs": "Edit",
@@ -896,6 +898,233 @@ describe("HTTP /api/v1 bulk migration & sub-ledger APIs", () => {
     );
     expect(okAfterCutover.status).toBe(200);
   });
+
+  test.for(["customer", "supplier"] as const)(
+    "invoice Edit alone can import a %s invoice but cannot post cash, settlements or memos",
+    async (party, { db }) => {
+      const f = await setupMigrationCompany(db);
+      const isAR = party === "customer";
+      const operation = isAR ? "importOpenReceivables" : "importOpenPayables";
+      const key = await mintApiKey(
+        f.company,
+        {
+          [isAR ? "invoicing.salesInvoices" : "invoicing.purchaseInvoices"]:
+            "Edit",
+          [isAR ? "invoicing.supplierCredits" : "invoicing.creditMemos"]: "Edit"
+        },
+        "invoices-only"
+      );
+      const invoice = {
+        externalId: "opening-invoice",
+        documentType: "Invoice",
+        [`${party}Id`]: isAR ? f.company.customerId : f.company.supplierId,
+        postingDate: f.dates.dMinus10,
+        originalAmount: 100
+      };
+      const blocked = [
+        { documentType: "Unapplied Payment" },
+        { documentType: isAR ? "Customer Deposit" : "Supplier Prepayment" },
+        { documentType: "Credit Memo" },
+        { documentType: "Debit Memo" },
+        {
+          partialSettlements: [{ settlementDate: f.dates.dMinus5, amount: 20 }]
+        }
+      ];
+      for (const [index, row] of blocked.entries()) {
+        const rows = [
+          invoice,
+          { ...invoice, externalId: `blocked-${index}`, ...row }
+        ];
+        for (const dryRun of [true, false]) {
+          const result = await callV1(
+            "invoicing",
+            operation,
+            key,
+            envelope({ dryRun, rows })
+          );
+          expect(result.status).toBe(403);
+        }
+      }
+      const plain = await callV1(
+        "invoicing",
+        operation,
+        key,
+        envelope({ dryRun: false, rows: [invoice] })
+      );
+      expect(plain.json.createdIds).toHaveLength(1);
+    }
+  );
+
+  test.for(["customer", "supplier"] as const)(
+    "an ambiguous %s external ID requires a direct Carbon ID before importing debt",
+    async (entityType, { db }) => {
+      const f = await setupMigrationCompany(db);
+      const key = await mintApiKey(
+        f.company,
+        FULL_MIGRATION_GRANTS,
+        "ambiguous"
+      );
+      const parties = await callV1(
+        "shared",
+        "importMasterDataBatch",
+        key,
+        envelope({
+          entityType,
+          dryRun: false,
+          rows: ["North", "South"].map((crosswalkKey) => ({
+            externalId: "001",
+            allowDuplicateExternalId: true,
+            crosswalkKey,
+            data: { name: `Acme ${crosswalkKey}` }
+          }))
+        })
+      );
+      expect(parties.json.createdIds).toHaveLength(2);
+      const send = (dryRun: boolean, id?: string) =>
+        callV1(
+          "invoicing",
+          entityType === "customer"
+            ? "importOpenReceivables"
+            : "importOpenPayables",
+          key,
+          envelope({
+            dryRun,
+            rows: [
+              {
+                externalId: "invoice-1",
+                documentType: "Invoice",
+                postingDate: f.dates.dMinus10,
+                originalAmount: 125,
+                [`${entityType}ExternalId`]: "001",
+                [`${entityType}Id`]: id
+              }
+            ]
+          })
+        );
+      expect((await send(true)).json).toMatchObject({
+        canCommit: false,
+        confirmationToken: null,
+        errors: [{ code: "MigrationDependencyMissing" }]
+      });
+      expect((await send(false)).status).toBe(400);
+      const id = parties.json.createdIds[1];
+      expect((await send(false, id)).json.status).toBe("applied");
+      const posted =
+        entityType === "customer"
+          ? await db
+              .selectFrom("salesInvoice")
+              .select("customerId as partyId")
+              .where("companyId", "=", f.company.companyId)
+              .execute()
+          : await db
+              .selectFrom("purchaseInvoice")
+              .select("supplierId as partyId")
+              .where("companyId", "=", f.company.companyId)
+              .execute();
+      expect(posted).toEqual([{ partyId: id }]);
+    }
+  );
+
+  test("stock, WIP and receipt previews reject an item ID that maps to two parts", async ({
+    db
+  }) => {
+    const f = await setupMigrationCompany(db);
+    const key = await mintApiKey(f.company, FULL_MIGRATION_GRANTS, "stock-ids");
+    const itemExternalId = "split-part";
+    const parts = await callV1(
+      "shared",
+      "importMasterDataBatch",
+      key,
+      envelope({
+        dryRun: false,
+        entityType: "item",
+        rows: ["North", "South"].map((crosswalkKey) => ({
+          externalId: itemExternalId,
+          crosswalkKey,
+          allowDuplicateExternalId: true,
+          data: { readableId: crosswalkKey, name: crosswalkKey, type: "Part" }
+        }))
+      })
+    );
+    expect(parts.json.createdIds).toHaveLength(2);
+    const base = { externalId: "balance", locationId: f.company.locationId };
+    const balance = { ...base, itemExternalId, postingDate: f.dates.dMinus10 };
+    const preview = (module: string, operation: string, row: unknown) =>
+      callV1(module, operation, key, envelope({ dryRun: true, rows: [row] }));
+    const previews = await Promise.all([
+      preview("inventory", "importOpeningLayers", {
+        ...balance,
+        quantity: 1,
+        unitCost: 100
+      }),
+      preview("production", "importOpeningWipJobs", {
+        ...balance,
+        quantityOrdered: 1,
+        wipBalance: 100
+      }),
+      preview("purchasing", "importOpeningPurchaseReceipts", {
+        ...base,
+        receiptDate: f.dates.dMinus10,
+        supplierId: f.company.supplierId,
+        lines: [
+          {
+            itemExternalId,
+            orderQuantity: 1,
+            receivedQuantity: 1,
+            unitCost: 100
+          }
+        ]
+      })
+    ]);
+    for (const result of previews)
+      expect(result.json).toMatchObject({
+        canCommit: false,
+        confirmationToken: null,
+        errors: [{ code: "MigrationDependencyMissing" }]
+      });
+  });
+
+  test.for([
+    ["Credit Memo", "Debit Memo"],
+    ["Unapplied Payment", "Customer Deposit"]
+  ])(
+    "opening %s and %s cannot reuse the same document number",
+    async (types, { db }) => {
+      const f = await setupMigrationCompany(db);
+      const key = await mintApiKey(
+        f.company,
+        FULL_MIGRATION_GRANTS,
+        "duplicate"
+      );
+      const payload = envelope({
+        dryRun: true,
+        rows: types.map((documentType, i) => ({
+          externalId: `doc-${i}`,
+          documentType,
+          documentNumber: "REF-1",
+          customerId: f.company.customerId,
+          postingDate: f.dates.dMinus10,
+          originalAmount: 125
+        }))
+      });
+      const preview = await callV1(
+        "invoicing",
+        "importOpenReceivables",
+        key,
+        payload
+      );
+      expect(preview.json).toMatchObject({
+        canCommit: false,
+        confirmationToken: null,
+        errors: [{ index: 1, code: "MigrationBatchInvalid" }]
+      });
+      const commit = await callV1("invoicing", "importOpenReceivables", key, {
+        ...payload,
+        dryRun: false
+      });
+      expect(commit.json.data.code).toBe("MigrationBatchInvalid");
+    }
+  );
 
   test("invoicing_importOpenReceivables & importOpenPayables: aging, multi-currency, unapplied cash, deposits, 2-line partial settlements, replay, conflict & cutover refusal", async ({
     db

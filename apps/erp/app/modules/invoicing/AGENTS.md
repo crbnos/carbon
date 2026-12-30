@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/invoicing
 cd apps/erp && pnpm exec vitest list app/modules/invoicing
 ```
 
-- Browser flows: `tests/e2e/invoicing/`; what a test can make and do: `tests/e2e/records/invoicing/`. CI runs them only on demand (a `/e2e` comment), so a rule proven only there can break unseen.
+- Browser flows and fixtures: `tests/e2e/invoicing/`, `tests/e2e/records/invoicing/`. Run with `/e2e` on a PR.
 - Invoice posting, the cutover and the tax ledger are tested with accounting: `tests/integration/accounting/always-post-invoice.test.ts`, `tests/integration/accounting/tax-ledger.test.ts`, `tests/integration/accounting/activate-accounting/`.
 - Charges and reimbursements post from accounting: `tests/integration/accounting/post-charge/`, `tests/integration/accounting/post-reimbursement-transaction.test.ts`.
 - Rounding adjustment: `tests/integration/purchasing/purchase-invoice-rounding.test.ts`.
@@ -31,7 +31,7 @@ cd apps/erp && pnpm exec vitest list app/modules/invoicing
 
 ## Where to start reading
 
-- Before activation, `importOpenReceivables` and `importOpenPayables` apply partial settlements at invoice rates. See `tests/integration/platform/migration-http.test.ts`.
+- `importOpenReceivables` and `importOpenPayables` settle at invoice rates. Cash needs Payments Edit. Memos need Credit Memos or Supplier Credits Edit. Ambiguous parties need Carbon IDs. See `tests/integration/platform/migration-http.test.ts`.
 - Posting and its claim: `postSalesInvoice`, `postPurchaseInvoice` in `invoicing.server.ts`.
 - What a payment may apply to, per payee: `replaceInvoiceSettlements` (`invoicing.server.ts`).
 - The payment journal, its locks: `postPaymentTransaction` (`invoicing.service.ts`).

@@ -47,7 +47,8 @@ import {
 } from "~/modules/accounting/accounting.models";
 import {
   getActivationCutover,
-  getActivationOpeningValidation
+  getActivationOpeningValidation,
+  summarizeBankOpening
 } from "~/modules/accounting/accounting.service";
 import {
   mapTrialBalanceAccounts,
@@ -62,6 +63,7 @@ import {
   type TrialBalanceImportResult,
   type TrialBalancePullResult
 } from "~/modules/accounting/ui/Activation";
+import { serviceContext } from "~/modules/service-context.server";
 import { getDatabaseClient } from "~/services/database.server";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -105,10 +107,8 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(
-    request,
-    accountingActivationGate("View")
-  );
+  const auth = await authorize(request, accountingActivationGate("View"));
+  const { client, companyId } = auth;
   const { cutoverDate } = await getActivationCutover(
     client,
     companyId,
@@ -121,7 +121,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
     }),
     getTrialBalanceProvider(client, companyId)
   ]);
-  const { clearing, bankOpening } = openingValidation;
+  const { clearing } = openingValidation;
+  const bankOpening = summarizeBankOpening(
+    serviceContext(auth),
+    openingValidation.bankOpening
+  );
   return {
     cutoverDate,
     provider,
@@ -140,6 +144,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         toClearingItem(item, clearing.settledFromCutoverIds)
       )
     },
+    bankOpeningPassed: bankOpening.passed,
     bankOpeningBlockers: bankOpening.blockers
   };
 }
@@ -456,6 +461,7 @@ export default function AccountingActivationTrialBalanceRoute() {
     trialBalance,
     controlAccountIds,
     clearing,
+    bankOpeningPassed,
     bankOpeningBlockers
   } = useLoaderData<typeof loader>();
 
@@ -504,7 +510,7 @@ export default function AccountingActivationTrialBalanceRoute() {
             />
           }
         >
-          {bankOpeningBlockers.length > 0 && (
+          {!bankOpeningPassed && (
             <Alert variant="destructive">
               <LuTriangleAlert className="h-4 w-4" />
               <AlertTitle>
@@ -512,13 +518,15 @@ export default function AccountingActivationTrialBalanceRoute() {
                   Bank registers must reconcile with the trial balance
                 </Trans>
               </AlertTitle>
-              <AlertDescription>
-                <ul className="list-disc pl-4">
-                  {bankOpeningBlockers.map((blocker) => (
-                    <li key={blocker.bankAccountId}>{blocker.reason}</li>
-                  ))}
-                </ul>
-              </AlertDescription>
+              {bankOpeningBlockers.length > 0 && (
+                <AlertDescription>
+                  <ul className="list-disc pl-4">
+                    {bankOpeningBlockers.map((blocker) => (
+                      <li key={blocker.bankAccountId}>{blocker.reason}</li>
+                    ))}
+                  </ul>
+                </AlertDescription>
+              )}
             </Alert>
           )}
           <MigrationClearingTable

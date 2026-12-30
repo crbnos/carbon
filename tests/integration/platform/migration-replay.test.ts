@@ -673,6 +673,34 @@ describe("source-independent migration batch staging and safe replay", () => {
     });
   });
 
+  test("a revision with the same payload cannot overwrite a later supplier change on replay", async ({
+    company
+  }) => {
+    const save = (sourceRevision: string, name: string) =>
+      importMasterDataBatch(
+        company.service,
+        baseBatch({
+          entityType: "supplier",
+          dryRun: false,
+          updateOnNewRevision: true,
+          sourceRevision,
+          snapshotId: `snap-${sourceRevision}`,
+          rows: [{ externalId: "00501", data: { name } }]
+        })
+      );
+    expect(await save("first", "Alloy")).toBeOk();
+    expect(await save("same", "Alloy")).toBeOk();
+    expect(await save("changed", "Alloy West")).toBeOk();
+    expect(await save("same", "Alloy")).toBeRefused("MigrationPayloadConflict");
+    const supplier = await company.db
+      .selectFrom("supplier")
+      .select("name")
+      .where("companyId", "=", company.companyId)
+      .where("readableId", "=", "00501")
+      .executeTakeFirstOrThrow();
+    expect(supplier.name).toBe("Alloy West");
+  });
+
   test("a reused batch ID cannot replace a checkpoint or create a second supplier", async ({
     company
   }) => {
@@ -1188,6 +1216,63 @@ describe("source-independent migration batch staging and safe replay", () => {
       await importMasterDataBatch(partsOnlyUser, materialBatch)
     ).toBeRefused({ category: "forbidden" });
     expect(await importMasterDataBatch(materialsUser, materialBatch)).toBeOk();
+  });
+
+  test("a mapped material needs Materials Edit even if the caller omits or changes its type and number", async ({
+    company,
+    as
+  }) => {
+    const batch = (type?: string) =>
+      baseBatch({
+        entityType: "item",
+        dryRun: false,
+        sourceRevision: "next",
+        updateOnNewRevision: true,
+        rows: [
+          {
+            externalId: "M-1",
+            data: { type, readableId: "RENUMBERED", name: "Changed bar stock" }
+          }
+        ]
+      });
+    const original = { readableId: "BAR", name: "Bar stock", type: "Material" };
+    expect(
+      await importMasterDataBatch(company.service, {
+        ...batch(),
+        sourceRevision: "first",
+        rows: [{ externalId: "M-1", data: original }]
+      })
+    ).toBeOk();
+    const parts = as.apiKey({ "parts.parts": ["view", "create", "update"] });
+    const employee = as.employee({
+      "parts.parts": ["view", "create", "update"]
+    });
+    for (const actor of [parts, employee]) {
+      expect(
+        await importMasterDataBatch(actor, { ...batch(), dryRun: true })
+      ).toBeRefused({ category: "forbidden" });
+      expect(await importMasterDataBatch(actor, batch())).toBeRefused({
+        category: "forbidden"
+      });
+      expect(await importMasterDataBatch(actor, batch("Part"))).toBeRefused({
+        category: "forbidden"
+      });
+    }
+    const unchanged = await company.db
+      .selectFrom("item")
+      .select(["readableId", "name", "type"])
+      .where("companyId", "=", company.companyId)
+      .where("type", "=", "Material")
+      .execute();
+    expect(unchanged).toEqual([original]);
+    const materials = as.apiKey({
+      "parts.materials": ["view", "create", "update"]
+    });
+    const applied = await importMasterDataBatch(materials, batch());
+    expect(applied.unwrap()).toMatchObject({
+      status: "applied",
+      summary: { updateCount: 1 }
+    });
   });
 
   test("rejects invalid dependency order cleanly with row-level MigrationDependencyMissing errors", async ({

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { MIGRATION_INTEGRATION_PREFIX } from "@carbon/database/migration-batch";
 import {
   CHANGE_LOGGED_TABLES,
   REALTIME_TABLES
@@ -47,6 +48,7 @@ import {
   type ScopeViolation,
   selectWipeableTables,
   throttleProgress,
+  withMigrationMappingsOnly,
   wipeScopedData,
   writeBackupManifest
 } from "./company-backup";
@@ -83,7 +85,7 @@ type Logger = Record<"info" | "warn" | "error", (...args: unknown[]) => void>;
 export async function wipeAndLoad(
   db: JobDatabase,
   catalog: Catalog,
-  backup: CompanyBackup,
+  sourceBackup: CompanyBackup,
   opts: {
     companyId: string;
     userId: string;
@@ -108,6 +110,7 @@ export async function wipeAndLoad(
     onProgress
   } = opts;
 
+  const backup = withMigrationMappingsOnly(sourceBackup);
   // Refuse if the schema would let a kept row dangle once we wipe (drift guard).
   const safe = assertWipeSafe(catalog);
   if (!safe.ok) {
@@ -126,6 +129,9 @@ export async function wipeAndLoad(
       !(remap && isUserScopedIdentityTable(t)) &&
       (backup.data[t.name]?.length ?? 0) > 0
   );
+  const mappings = byName.get("externalIntegrationMapping");
+  if (mappings && backup.data.externalIntegrationMapping?.length)
+    loadTables.push(mappings);
   const backupColumns = new Map(
     backup.manifest.tables.map((t) => [t.name, new Set(t.columns)])
   );
@@ -178,6 +184,11 @@ export async function wipeAndLoad(
       .execute();
 
     await onProgress?.({ phase: "wipe", done: 0, total: wipeTables.length });
+    await trx
+      .deleteFrom("externalIntegrationMapping")
+      .where("companyId", "=", companyId)
+      .where("integration", "like", `${MIGRATION_INTEGRATION_PREFIX}%`)
+      .execute();
     await wipeScopedData(
       trx,
       wipeTables,

@@ -47,7 +47,8 @@ import {
 import {
   getActivationCutover,
   getActivationOpeningValidation,
-  signCutoverConfirmationToken
+  signCutoverConfirmationToken,
+  summarizeBankOpening
 } from "~/modules/accounting/accounting.service";
 import {
   ActivationFooter,
@@ -130,7 +131,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         includeResetPreview: true
       })
     ]);
-  const { clearing, bankOpening } = openingValidation;
+  const { clearing } = openingValidation;
   const hasLayeredInventory = inventoryPlan.valuation.items.some(
     (item) =>
       (item.costingMethod === "FIFO" || item.costingMethod === "LIFO") &&
@@ -143,6 +144,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ])
   );
   const ctx = serviceContext(auth);
+  const bankOpening = summarizeBankOpening(ctx, openingValidation.bankOpening);
   const confirmationFor = (plan: typeof inventoryPlan.plan) =>
     signCutoverConfirmationToken(ctx, {
       cutoverDate,
@@ -172,10 +174,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
     staleCarbonBridge: clearing.staleCarbonBridge,
     historicalGl: {
       hasHistoricalGl: clearing.historicalGl.hasHistoricalGl,
+      balanced: openingValidation.historicalJournalExceptions === 0,
       journalCount: clearing.historicalGl.journalCount,
       periodCount: clearing.historicalGl.periodCount
     },
     bankOpeningStagedItemCount: bankOpening.stagedItemCount,
+    bankOpeningPassed: bankOpening.passed,
     bankOpeningBlockers: bankOpening.blockers,
     inventory: {
       total: inventoryPlan.valuation.total,
@@ -253,6 +257,7 @@ export default function AccountingActivationEnableRoute() {
     staleCarbonBridge,
     historicalGl,
     bankOpeningStagedItemCount,
+    bankOpeningPassed,
     bankOpeningBlockers,
     inventory,
     legacyDocuments
@@ -444,18 +449,28 @@ export default function AccountingActivationEnableRoute() {
               </AlertDescription>
             </Alert>
           )}
-          {bankOpeningBlockers.length > 0 && (
+          {!historicalGl.balanced && (
+            <p className="text-sm text-destructive">
+              <Trans>
+                Check the imported journals. Each journal and each month must
+                balance before you enable accounting.
+              </Trans>
+            </p>
+          )}
+          {!bankOpeningPassed && (
             <Alert variant="destructive" className="max-w-xl">
               <LuTriangleAlert className="h-4 w-4" />
               <AlertTitle>
                 <Trans>Bank registers must reconcile before enabling</Trans>
               </AlertTitle>
               <AlertDescription className="flex flex-col gap-2">
-                <ul className="list-disc pl-4">
-                  {bankOpeningBlockers.map((blocker) => (
-                    <li key={blocker.bankAccountId}>{blocker.reason}</li>
-                  ))}
-                </ul>
+                {bankOpeningBlockers.length > 0 && (
+                  <ul className="list-disc pl-4">
+                    {bankOpeningBlockers.map((blocker) => (
+                      <li key={blocker.bankAccountId}>{blocker.reason}</li>
+                    ))}
+                  </ul>
+                )}
                 <p>
                   <Link
                     to={activationStepPath("trial-balance", cutoverDate)}

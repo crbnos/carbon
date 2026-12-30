@@ -1599,8 +1599,9 @@ export const getEnforcementRuleAssignmentCounts = defineServiceFn({
  * `accounting.taxCodes`, `accounting.paymentTerms`, `parts.units`,
  * `parts.itemGroups` or `accounting.defaultAccounts`, `resources.locations`,
  * `inventory.storageUnits` or `parts.parts`, `sales.customers`,
- * `purchasing.suppliers`, or each item row's item-type page). API keys require
- * the same page grants (`refuseKeyWithout`).
+ * `purchasing.suppliers`, or each item row's item-type page). Mapped items
+ * keep their stored type and require Edit on its page. API keys require
+ * the same page grants.
  *
  * @param sourceSystem - Source ERP slug (letters, digits, `.`, `_`, `-`).
  * @param sourceCompanyId - Source ERP company id preserved verbatim as text.
@@ -1622,8 +1623,7 @@ export const importMasterDataBatch = defineServiceFn({
 
   async run(ctx, input) {
     const requiredGate = service.masterDataBatchPermissionGate(
-      input.entityType,
-      input.rows
+      input.entityType
     );
     const refusedKey = service.refuseKeyWithout(ctx, requiredGate);
     if (refusedKey) return refusedKey;

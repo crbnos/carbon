@@ -7,6 +7,7 @@ import { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { createGunzip, createGzip } from "node:zlib";
 import type { KyselyDatabase } from "@carbon/database/client";
+import { parseMigrationIntegrationKey } from "@carbon/database/migration-batch";
 import { getCompanyPrivateBucket } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -158,8 +159,8 @@ export function rewriteStoragePath(
 
 /**
  * The company's access and identity: memberships, employees, roles, every
- * grant (`permission`: roles, people and API keys), invites and integration
- * state. They belong to the source company's users.
+ * grant (`permission`: roles, people and API keys) and invites. They belong to
+ * the source company's users.
  *
  * In `reseed` mode they are skipped: none of those users come along, so a copy
  * grants nothing, and the importing company already has its admin membership
@@ -178,13 +179,15 @@ const ACCESS_TABLES = [
   // TRANSITIONAL(#1958): the old grant table, until it is dropped.
   "employeeTypePermission",
   "permission",
-  "invite",
-  "externalIntegrationMapping"
+  "invite"
 ];
 
 export const RESEED_SKIPPED_TABLES = [...ACCESS_TABLES];
 
-export const IN_PLACE_SKIPPED_TABLES = new Set(ACCESS_TABLES);
+export const IN_PLACE_SKIPPED_TABLES = new Set([
+  ...ACCESS_TABLES,
+  "externalIntegrationMapping"
+]);
 
 /** Integration key for the in-place restore marker (holds the snapshot path). */
 export const RESTORE_INTEGRATION = "company-restore";
@@ -193,6 +196,23 @@ export type CompanyBackup = {
   manifest: Manifest;
   data: Record<string, Record<string, unknown>[]>;
 };
+
+/** Migration provenance follows the books. Live provider links and restore markers stay put. */
+export function withMigrationMappingsOnly(
+  backup: CompanyBackup
+): CompanyBackup {
+  const mappings = backup.data.externalIntegrationMapping ?? [];
+  const provenance = mappings.filter(
+    (row) =>
+      row.companyId === backup.manifest.sourceCompanyId &&
+      typeof row.integration === "string" &&
+      parseMigrationIntegrationKey(row.integration)
+  );
+  return {
+    ...backup,
+    data: { ...backup.data, externalIntegrationMapping: provenance }
+  };
+}
 
 // ── File-per-table layout ──────────────────────────────────────────────────
 // A backup is a folder `exports/<name>/` of small objects (each under the bucket
@@ -469,6 +489,8 @@ export async function filterUnpopulated(
 ): Promise<TableInfo[]> {
   const isEmpty = await Promise.all(
     tables.map(async (t) => {
+      // The integration marker for an ongoing import does not populate the books.
+      if (t.name === "externalIntegrationMapping") return true;
       const result = await sql<{ present: boolean }>`
         SELECT EXISTS(
           SELECT 1 FROM ${sql.id(t.name)}

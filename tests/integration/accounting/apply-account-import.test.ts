@@ -186,7 +186,11 @@ async function fixture(db: Db, { cutover = false } = {}) {
     userId: USER
   };
 
-  async function provisionalLine(accountId: string, amount: number) {
+  async function provisionalLine(
+    accountId: string,
+    amount: number,
+    sourceType: "Manual" | "Historical" = "Manual"
+  ) {
     await seedBatch({ db }, async (trx) => {
       const j = await trx
         .insertInto("journal")
@@ -194,7 +198,7 @@ async function fixture(db: Db, { cutover = false } = {}) {
           journalEntryId: `${prefix}-${crypto.randomUUID().slice(0, 8)}`,
           companyId: companies[0]!,
           status: "Provisional",
-          sourceType: "Manual",
+          sourceType,
           postingDate: "2026-01-15",
           createdBy: USER
         })
@@ -1041,6 +1045,26 @@ describe("apply-account-import", () => {
       number: "4050",
       name: "Shipping Revenue"
     });
+  });
+
+  test("a chart import cannot move a staged historical journal to a different account", async ({
+    db
+  }) => {
+    const f = await fixture(db);
+    await f.provisionalLine(f.account("1900"), 25, "Historical");
+    const input = {
+      chart: customerChart(),
+      defaults: defaultsFile(STANDARD, "10000"),
+      resolutions: { targets: { [f.account("1900")]: 3 } }
+    };
+    const preview = (
+      await previewChartOfAccountsImport(f.service, input)
+    ).unwrap();
+    expect(preview.errors).toContainEqual({
+      code: "account-has-history",
+      accountId: f.account("1900")
+    });
+    expect((await f.apply(input)).error).toMatchObject({ code: "Validation" });
   });
 
   test("a merge moves Provisional lines and deletes the source", async ({

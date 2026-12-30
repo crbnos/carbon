@@ -14,6 +14,11 @@ import { debitSigned } from "@carbon/database/ledger";
 import { round } from "@carbon/database/precision";
 import type { AccountClass } from "@carbon/utils/accounting";
 import {
+  endOfMonth,
+  parseDate,
+  type CalendarDate
+} from "@internationalized/date";
+import {
   insertCompany,
   locationOf,
   newCompany,
@@ -31,12 +36,14 @@ import {
   importOpeningUnclearedBankItems,
   upsertBankAccount
 } from "~/modules/accounting/accounting.server";
+import { months } from "~/modules/shared/shared.models";
 import type {
   CanonicalAccountKey,
   CanonicalMigrationBundle
 } from "./migration-sources";
 
 export type SeededBundleCompany = {
+  date: (iso: string) => string;
   companyId: string;
   groupId: string;
   companyName: string;
@@ -58,6 +65,19 @@ export type SeededBundleCompany = {
   dimensionValueIdByKey: Map<string, string>;
 };
 
+// SQL posts manufacturing activity on the company day. Move the fixture's
+// entire calendar with that day, keeping close dates at the end of each month.
+export function handoverCalendar(companyDay: CalendarDate) {
+  const offset = (companyDay.year - 2026) * 12 + companyDay.month - 12;
+  return (iso: string) => {
+    const source = parseDate(iso);
+    const shifted = source.add({ months: offset });
+    return (
+      source.compare(endOfMonth(source)) === 0 ? endOfMonth(shifted) : shifted
+    ).toString();
+  };
+}
+
 /**
  * Seeds a clean unbooked company directly from a normalized canonical
  * migration bundle (Sage 50 or NetSuite/QBD) with full Balance Sheet / Income
@@ -67,16 +87,16 @@ export type SeededBundleCompany = {
  */
 export async function seedCompanyFromBundle(
   db: Db,
-  bundle: CanonicalMigrationBundle
+  bundle: CanonicalMigrationBundle,
+  date: (iso: string) => string = (iso) => iso
 ): Promise<SeededBundleCompany> {
-  // Confirm the canonical cutover date is within Carbon's live cutover window.
-  expect(cutoverDateReason(bundle.manifest.cutoverDate, TIME_ZONE)).toBeNull();
+  const cutoverDate = date(bundle.manifest.cutoverDate);
+  const asOfDate = date(bundle.manifest.asOfDate);
+  expect(cutoverDateReason(cutoverDate, TIME_ZONE)).toBeNull();
 
   const company = newCompany<"placeholder">();
   const { prefix, companyId, groupId } = company;
   const companyName = prefix;
-  const cutoverDate = bundle.manifest.cutoverDate;
-  const asOfDate = bundle.manifest.asOfDate;
 
   const accountByKey = new Map<CanonicalAccountKey, string>();
   const accountClassById = new Map<string, AccountClass>();
@@ -408,11 +428,12 @@ export async function seedCompanyFromBundle(
       })
       .execute();
 
-    // 4. Fiscal year settings (January)
+    // 4. Move the January fiscal start with the fixture.
+    const startMonth = months[parseDate(date("2026-01-01")).month - 1]!;
     await trx
       .insertInto("fiscalYearSettings")
-      .values({ companyId, startMonth: "January", updatedBy: USER })
-      .onConflict((oc) => oc.column("companyId").doNothing())
+      .values({ companyId, startMonth, updatedBy: USER })
+      .onConflict((oc) => oc.column("companyId").doUpdateSet({ startMonth }))
       .execute();
 
     // 5. Dimensions & Values
@@ -618,7 +639,7 @@ export async function seedCompanyFromBundle(
       }
       const mins = Math.floor(layerSeq / 60);
       const secs = layerSeq % 60;
-      const createdAt = `${layer.acquisitionDate}T12:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.000Z`;
+      const createdAt = `${date(layer.acquisitionDate)}T12:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.000Z`;
       layerSeq += 1;
       await trx
         .insertInto("itemLedger")
@@ -631,7 +652,7 @@ export async function seedCompanyFromBundle(
           locationId: locId,
           storageUnitId: suId,
           trackedEntityId,
-          postingDate: layer.acquisitionDate,
+          postingDate: date(layer.acquisitionDate),
           createdAt,
           companyId,
           createdBy: USER
@@ -650,7 +671,7 @@ export async function seedCompanyFromBundle(
           remainingQuantity: layer.quantity,
           cost: layer.extendedCost,
           nominalCost: layer.extendedCost,
-          postingDate: layer.acquisitionDate,
+          postingDate: date(layer.acquisitionDate),
           createdAt,
           companyId
         })
@@ -693,9 +714,9 @@ export async function seedCompanyFromBundle(
             currencyCode: doc.currencyCode,
             exchangeRate: 1,
             status: "Submitted",
-            dateIssued: doc.issueDate,
-            dateDue: doc.dueDate,
-            postingDate: doc.issueDate,
+            dateIssued: date(doc.issueDate),
+            dateDue: date(doc.dueDate),
+            postingDate: date(doc.issueDate),
             companyId,
             createdBy: USER
           })
@@ -730,8 +751,8 @@ export async function seedCompanyFromBundle(
             exchangeRate: 1,
             amount: doc.originalAmount,
             status: "Posted",
-            postingDate: doc.issueDate,
-            memoDate: doc.issueDate,
+            postingDate: date(doc.issueDate),
+            memoDate: date(doc.issueDate),
             companyId,
             createdBy: USER
           })
@@ -764,8 +785,8 @@ export async function seedCompanyFromBundle(
             currencyCode: doc.currencyCode,
             exchangeRate: 1,
             totalAmount: doc.originalAmount,
-            paymentDate: doc.issueDate,
-            postingDate: doc.issueDate,
+            paymentDate: date(doc.issueDate),
+            postingDate: date(doc.issueDate),
             status: "Posted",
             companyId,
             createdBy: USER
@@ -796,9 +817,9 @@ export async function seedCompanyFromBundle(
             currencyCode: doc.currencyCode,
             exchangeRate: 1,
             status: "Open",
-            dateIssued: doc.issueDate,
-            dateDue: doc.dueDate,
-            postingDate: doc.issueDate,
+            dateIssued: date(doc.issueDate),
+            dateDue: date(doc.dueDate),
+            postingDate: date(doc.issueDate),
             companyId,
             createdBy: USER
           })
@@ -835,8 +856,8 @@ export async function seedCompanyFromBundle(
             exchangeRate: 1,
             amount: doc.originalAmount,
             status: "Posted",
-            postingDate: doc.issueDate,
-            memoDate: doc.issueDate,
+            postingDate: date(doc.issueDate),
+            memoDate: date(doc.issueDate),
             companyId,
             createdBy: USER
           })
@@ -875,8 +896,8 @@ export async function seedCompanyFromBundle(
             currencyCode: doc.currencyCode,
             exchangeRate: 1,
             totalAmount: doc.originalAmount,
-            paymentDate: doc.issueDate,
-            postingDate: doc.issueDate,
+            paymentDate: date(doc.issueDate),
+            postingDate: date(doc.issueDate),
             status: "Posted",
             companyId,
             createdBy: USER
@@ -902,8 +923,8 @@ export async function seedCompanyFromBundle(
           currencyCode: "USD",
           exchangeRate: 1,
           totalAmount: s.appliedAmount,
-          paymentDate: s.settlementDate,
-          postingDate: s.settlementDate,
+          paymentDate: date(s.settlementDate),
+          postingDate: date(s.settlementDate),
           status: "Posted",
           companyId,
           createdBy: USER
@@ -921,7 +942,7 @@ export async function seedCompanyFromBundle(
             ? null
             : apInvoiceIdByKey.get(s.targetDocumentKey)!,
           appliedAmount: s.appliedAmount,
-          appliedDate: s.settlementDate,
+          appliedDate: date(s.settlementDate),
           sourceExchangeRate: 1,
           targetExchangeRate: 1,
           createdBy: USER
@@ -951,7 +972,7 @@ export async function seedCompanyFromBundle(
         .values({
           journalEntryId: `WIP-${w.jobNumber}`,
           description: `Opening WIP for ${w.jobNumber}`,
-          postingDate: w.startedDate,
+          postingDate: date(w.startedDate),
           sourceType: "Job Consumption",
           status: "Provisional",
           accountingPeriodId: null,
@@ -1046,7 +1067,7 @@ export async function seedCompanyFromBundle(
           sourceDocumentId: poId,
           sourceDocumentReadableId: pr.purchaseOrderNumber,
           locationId,
-          postingDate: pr.receiptDate,
+          postingDate: date(pr.receiptDate),
           companyId,
           createdBy: USER
         })
@@ -1071,7 +1092,7 @@ export async function seedCompanyFromBundle(
         .values({
           journalEntryId: `GRNI-${pr.receiptNumber}`,
           description: `Opening GR/IR for ${pr.receiptNumber}`,
-          postingDate: pr.receiptDate,
+          postingDate: date(pr.receiptDate),
           sourceType: "Purchase Receipt",
           status: "Provisional",
           accountingPeriodId: null,
@@ -1125,7 +1146,7 @@ export async function seedCompanyFromBundle(
         name: reg.name,
         glAccountId: acctId(reg.accountKey),
         currencyCode: reg.currencyCode,
-        openingStatementDate: reg.openingStatementDate,
+        openingStatementDate: date(reg.openingStatementDate),
         openingStatementBalance: reg.openingStatementBalance,
         reconciliationRequired: true
       })
@@ -1140,7 +1161,7 @@ export async function seedCompanyFromBundle(
           dryRun: false,
           items: reg.unclearedItems.map((item) => ({
             externalId: item.sourceItemId,
-            transactionDate: item.transactionDate,
+            transactionDate: date(item.transactionDate),
             amount: item.amount,
             description: item.description,
             checkNumber: item.checkNumber,
@@ -1152,6 +1173,7 @@ export async function seedCompanyFromBundle(
   }
 
   return {
+    date,
     companyId,
     groupId,
     companyName,
@@ -1182,6 +1204,7 @@ export async function importBundleHistoryAndAssets(
   seeded: SeededBundleCompany,
   bundle: CanonicalMigrationBundle
 ) {
+  const { date } = seeded;
   const assetBatch = {
     sourceSystem: bundle.manifest.sourceSystem,
     sourceCompanyId: bundle.manifest.sourceCompanyId,
@@ -1194,8 +1217,8 @@ export async function importBundleHistoryAndAssets(
       name: a.name,
       fixedAssetClassId: seeded.machineryClassId,
       status: "Active" as const,
-      acquisitionDate: a.acquisitionDate,
-      inServiceDate: a.inServiceDate,
+      acquisitionDate: date(a.acquisitionDate),
+      inServiceDate: date(a.inServiceDate),
       acquisitionCost: a.acquisitionCost,
       accumulatedDepreciation: a.accumulatedDepreciation,
       depreciationMethod: a.depreciationMethod,
@@ -1230,8 +1253,8 @@ export async function importBundleHistoryAndAssets(
     dryRun: false,
     rows: bundle.historicalJournals.map((j) => ({
       externalId: j.sourceJournalId,
-      postingDate: j.postingDate,
-      period: j.canonicalPeriod,
+      postingDate: date(j.postingDate),
+      period: date(j.postingDate).slice(0, 7),
       description: j.description,
       lines: j.lines.map((line) => ({
         accountNumber: acctNumberByKey.get(line.accountKey)!,

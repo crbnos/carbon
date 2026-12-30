@@ -22,6 +22,7 @@ import {
 } from "@carbon/database/accounting-cutover-reads";
 import { debitSigned } from "@carbon/database/ledger";
 import { round } from "@carbon/database/precision";
+import { parseDate } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createUnbookedCompany } from "@tests/helpers/accounting-activation";
 import { callersOf } from "@tests/helpers/callers";
@@ -29,8 +30,10 @@ import { seedBatch, USER } from "@tests/helpers/company";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
+import { beforeEach, vi } from "vitest";
 import {
   completeBankReconciliation,
+  correctBankReconciliationBalance,
   createBankReconciliation,
   createDepreciationRun,
   enableAccountingCutover,
@@ -42,6 +45,7 @@ import {
   importOpeningFixedAssets,
   matchBankReconciliationLines,
   postDepreciationRun,
+  reopenBankReconciliation,
   saveOpeningTrialBalance,
   setCutoverItemCost
 } from "~/modules/accounting/accounting.server";
@@ -70,9 +74,142 @@ import {
   projectEconomicEquivalence
 } from "./fixtures/migration-sources";
 
+// Keep the published comparative periods fixed and exercise the real cutover window.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime("2026-12-29T18:00:00Z");
+  return () => {
+    vi.useRealTimers();
+  };
+});
+
 // ---------------------------------------------------------------------------
 // 1. Group A: Historical Journals Dry-Run Warnings, Idempotency & Conflicts
 // ---------------------------------------------------------------------------
+
+test("historical confirmation expires when the same two accounts swap numbers", async ({
+  db
+}) => {
+  const f = await createUnbookedCompany(db);
+  const ctx = systemServiceOf(f.ctx, f.groupId);
+  const number = (accountId: string, number: string) =>
+    db
+      .updateTable("account")
+      .set({ number })
+      .where("companyGroupId", "=", f.groupId)
+      .where("id", "=", accountId)
+      .execute();
+  await number(f.account("bank"), "12100");
+  await number(f.account("filler"), "12101");
+  const input = {
+    sourceSystem: "sage50-us",
+    sourceCompanyId: "00142",
+    snapshotId: "number-swap",
+    cutoverDate: f.cutoverDate,
+    rows: [
+      {
+        externalId: "transfer",
+        postingDate: f.beforeCutover,
+        description: "Transfer",
+        lines: [
+          { accountNumber: "12100", debit: 25, credit: 0 },
+          { accountNumber: "12101", debit: 0, credit: 25 }
+        ]
+      }
+    ]
+  };
+  const preview = (
+    await importHistoricalJournals(ctx, { ...input, dryRun: true })
+  ).unwrap();
+  assert(preview.status === "preview" && preview.confirmationToken);
+  await number(f.account("bank"), "12102");
+  await number(f.account("filler"), "12100");
+  await number(f.account("bank"), "12101");
+  expect(
+    await importHistoricalJournals(ctx, {
+      ...input,
+      dryRun: false,
+      confirmationToken: preview.confirmationToken
+    })
+  ).toBeRefused("StaleConfirmation");
+});
+
+test.for([
+  { issue: "reclassified journal", months: [1, 2], amount: 25 },
+  // Two 0.0008 differences are individually within tolerance. Together they exceed 0.001.
+  { issue: "monthly drift", months: [1, 1, 2, 2], amount: 0.0004 }
+])(
+  "offsetting errors from $issue block historical cutover even when the ending trial balance ties",
+  async ({ months, amount }, { db }) => {
+    const f = await createUnbookedCompany(db);
+    const ctx = systemServiceOf(f.ctx, f.groupId);
+    await db
+      .updateTable("accountDefault")
+      .set({ scrapAccount: f.account("scrap") })
+      .where("companyId", "=", f.companyId)
+      .execute();
+    const input = {
+      sourceSystem: "sage50-us",
+      sourceCompanyId: "00142",
+      snapshotId: "monthly-errors",
+      cutoverDate: f.cutoverDate,
+      rows: months.map((month, index) => ({
+        externalId: "transfer-" + index,
+        postingDate: parseDate(f.cutoverDate)
+          .subtract({ months: month })
+          .toString(),
+        description: "Transfer",
+        lines: [
+          {
+            accountId: f.account("bank"),
+            debit: month === 1 ? amount : 0,
+            credit: month === 1 ? 0 : amount
+          },
+          {
+            accountId: f.account("filler"),
+            debit: month === 1 ? 0 : amount,
+            credit: month === 1 ? amount : 0
+          }
+        ]
+      }))
+    };
+    const preview = (
+      await importHistoricalJournals(ctx, { ...input, dryRun: true })
+    ).unwrap();
+    assert(preview.status === "preview" && preview.confirmationToken);
+    (
+      await importHistoricalJournals(ctx, {
+        ...input,
+        dryRun: false,
+        confirmationToken: preview.confirmationToken
+      })
+    ).unwrap();
+    const args = { cutoverDate: f.cutoverDate };
+    const valid = (await getMigrationClearing(ctx, args)).unwrap();
+    expect(valid.canActivate).toBe(true);
+    // A legacy chart merge moved the asset amounts to a liability, reversing their debit signs.
+    await db
+      .updateTable("journalLine")
+      .set({ accountId: f.account("card") })
+      .where("companyId", "=", f.companyId)
+      .where("accountId", "=", f.account("bank"))
+      .execute();
+    const report = (await getCutoverReadiness(ctx, args)).unwrap();
+    expect(report.historicalGl.imbalance).toBe(0);
+    expect(
+      report.checks.find((c) => c.key === "historical-journal-balance")
+    ).toMatchObject({ passed: false, count: 2 });
+    expect(report.passed).toBe(false);
+    const blocked = (await getMigrationClearing(ctx, args)).unwrap();
+    expect(blocked.confirmationToken).toBeNull();
+    expect(
+      await enableAccountingCutover(ctx, {
+        ...args,
+        confirmation: f.companyName
+      })
+    ).toBeRefused("HistoricalTrialBalanceMismatch");
+  }
+);
 
 test("Group A: importHistoricalJournals warns on fiscal year-end close journals, enforces idempotency and conflict refusal, and persists dimensions", async ({
   db
@@ -883,6 +1020,26 @@ test("Groups A/D/E: full 3-year historical handover activates atomically with ze
       description: OPENING_STATEMENT_BALANCE_DESCRIPTION
     }
   ]);
+
+  const opening = await db
+    .selectFrom("bankReconciliation")
+    .select(["id", "bankAccountId", "endingStatementBalance"])
+    .where("companyId", "=", seeded.companyId)
+    .where("accountingPeriodId", "=", lastHistoricalPeriod.id)
+    .executeTakeFirstOrThrow();
+  const openingKey = { id: opening.id, bankAccountId: opening.bankAccountId };
+  expect(await reopenBankReconciliation(seeded.ctx, openingKey)).toBeRefused(
+    "Rule"
+  );
+  expect(
+    await correctBankReconciliationBalance(seeded.ctx, {
+      ...openingKey,
+      expectedEndingStatementBalance: opening.endingStatementBalance,
+      endingStatementBalance: opening.endingStatementBalance + 1,
+      statementReference: "Correction 1",
+      reason: "Incorrect opening statement balance"
+    })
+  ).toBeRefused("Rule");
 
   // ── Proof 6: First post-cutover depreciation run (2026-10-31) reconciles ──
   const sysCtx = callersOf(

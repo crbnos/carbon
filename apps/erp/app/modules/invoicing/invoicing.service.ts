@@ -30348,7 +30348,9 @@ async function loadAndPlanSubledgerBatch(
     partyRows.map((p) => [p.id, p])
   );
   const currencyDecimalsByCode = new Map<string, number>(
-    currencyRows.map((c) => [c.code, c.decimalPlaces ?? 2])
+    currencyRows.flatMap((c) =>
+      c.decimalPlaces == null ? [] : [[c.code, c.decimalPlaces] as const]
+    )
   );
   const accountById = new Map<string, SubledgerAccountRow>(
     accountRows.map((a) => [a.id, a])
@@ -30446,8 +30448,8 @@ async function loadAndPlanSubledgerBatch(
       domainIssue = {
         code: "MigrationDependencyMissing",
         reason: isAR
-          ? `Customer "${rawPartyId ?? rawPartyExt ?? "(missing)"}" was not found in this company.`
-          : `Supplier "${rawPartyId ?? rawPartyExt ?? "(missing)"}" was not found in this company.`
+          ? `Could not identify one customer for "${rawPartyId ?? rawPartyExt ?? "(missing)"}". Supply a customerId in this company.`
+          : `Could not identify one supplier for "${rawPartyId ?? rawPartyExt ?? "(missing)"}". Supply a supplierId in this company.`
       };
     }
 
@@ -30650,7 +30652,7 @@ async function loadAndPlanSubledgerBatch(
       };
     }
 
-    const effectiveDecimals = decimals ?? 2;
+    const effectiveDecimals = decimals ?? SCALE; // An unconfigured currency already has a blocking issue.
     const originalDocumentRounded = round(
       raw.originalAmount,
       effectiveDecimals
@@ -30755,7 +30757,14 @@ async function loadAndPlanSubledgerBatch(
     }
 
     if (!domainIssue && raw.documentNumber) {
-      const docKey = `${raw.documentType}:${raw.documentNumber}`;
+      // Both memo directions share one unique key. All payments share another.
+      const table =
+        raw.documentType === "Invoice"
+          ? "invoice"
+          : isPaymentDoc
+            ? "payment"
+            : "memo";
+      const docKey = `${table}:${raw.documentNumber}`;
       if (seenBatchDocNumbers.has(docKey)) {
         domainIssue = {
           code: "MigrationBatchInvalid",
@@ -30764,18 +30773,20 @@ async function loadAndPlanSubledgerBatch(
       } else {
         seenBatchDocNumbers.add(docKey);
         const existingId =
-          raw.documentType === "Invoice"
+          table === "invoice"
             ? existingInvoiceByNum.get(raw.documentNumber)
-            : raw.documentType === "Credit Memo" ||
-                raw.documentType === "Debit Memo"
-              ? existingMemoByNum.get(raw.documentNumber)
-              : existingPaymentByNum.get(raw.documentNumber);
-        const mappedIds = new Set(
-          (existingByExternalId.get(raw.externalId) ?? [])
-            .filter((m) => m.entityExists)
-            .map((m) => m.entityId)
-        );
-        if (existingId && !mappedIds.has(existingId)) {
+            : table === "payment"
+              ? existingPaymentByNum.get(raw.documentNumber)
+              : existingMemoByNum.get(raw.documentNumber);
+        const ownsNumber = existingByExternalId
+          .get(raw.externalId)
+          ?.some(
+            (m) =>
+              m.entityExists &&
+              m.entityId === existingId &&
+              m.crosswalkKey === (raw.crosswalkKey ?? null)
+          );
+        if (existingId && !ownsNumber) {
           naturalKeyConflict = {
             existingEntityId: existingId,
             reason: `${raw.documentType} "${raw.documentNumber}" already exists in this company.`
@@ -30927,6 +30938,34 @@ async function stageOpenSubledgerBatch(
   const operation = isAR
     ? "invoicing_importOpenReceivables"
     : "invoicing_importOpenPayables";
+
+  // These rows post payments and memos directly, including partial receipts.
+  // Require the same page grants for both preview and commit.
+  if (
+    input.rows.some(
+      (row) =>
+        row.partialSettlements?.length ||
+        row.documentType === "Unapplied Payment" ||
+        row.documentType === "Customer Deposit" ||
+        row.documentType === "Supplier Prepayment"
+    )
+  ) {
+    const denied = ctx.lacks(Permissions.Invoicing.Payments.Edit);
+    if (denied) return denied;
+  }
+  if (
+    input.rows.some(
+      (row) =>
+        row.documentType === "Credit Memo" || row.documentType === "Debit Memo"
+    )
+  ) {
+    const denied = ctx.lacks(
+      isAR
+        ? Permissions.Invoicing.CreditMemos.Edit
+        : Permissions.Invoicing.SupplierCredits.Edit
+    );
+    if (denied) return denied;
+  }
 
   const payloadBytes = measureMigrationBatchBytes(input);
   const limits = validateMigrationBatchLimits(input.rows.length, payloadBytes, {

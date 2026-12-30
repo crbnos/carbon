@@ -875,6 +875,13 @@ export function planAccountImport(
     if (!rowClass) continue;
     const accountId = claimByLine.get(row.line);
     const account = accountId ? accountById.get(accountId) : undefined;
+    if (
+      account &&
+      account.class !== rowClass &&
+      usageOf(account.id).historyReferences > 0
+    ) {
+      errors.push({ code: "account-has-history", accountId: account.id });
+    }
     // A claimed account keeps its type when the row gives none and the class
     // still fits it.
     const accountType =

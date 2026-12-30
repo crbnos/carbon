@@ -51,6 +51,20 @@ const STEP_FILE_TABLES = new Set([
   "jobOperationStepResultFile"
 ]);
 
+// Migration rows mix Carbon IDs with immutable source keys and audit evidence.
+// Remap only the references that the destination company owns.
+const MIGRATION_PROVENANCE_IDS = [
+  "inventoryAccountId",
+  "itemId",
+  "locationId",
+  "storageUnitId",
+  "projectId",
+  "trackedEntityId",
+  "purchaseOrderId",
+  "receiptId",
+  "purchaseOrderLineIds"
+];
+
 export type DanglingRef = {
   table: string;
   column: string;
@@ -477,6 +491,41 @@ export function buildRowTransforms(
               )
             : rewriteStoragePath(path, sourceCompanyId, companyId, idRewrite)
         );
+    }
+    if (
+      table.name === "externalIntegrationMapping" &&
+      col.name === "metadata"
+    ) {
+      const rewrite = (id: unknown) =>
+        typeof id === "string" ? (ctx.idRewrite.get(id) ?? id) : id;
+      return (value) => {
+        if (!value || typeof value !== "object") return value;
+        if ("dispositions" in value && Array.isArray(value.dispositions)) {
+          const dispositions = value.dispositions.map((row) =>
+            row && typeof row === "object" && "entityId" in row
+              ? { ...row, entityId: rewrite(row.entityId) }
+              : row
+          );
+          return { ...value, dispositions };
+        }
+        if (
+          "provenance" in value &&
+          value.provenance &&
+          typeof value.provenance === "object" &&
+          !Array.isArray(value.provenance)
+        ) {
+          const provenance: Record<string, unknown> = { ...value.provenance };
+          for (const key of MIGRATION_PROVENANCE_IDS) {
+            if (!(key in provenance)) continue;
+            const ref = provenance[key];
+            provenance[key] = Array.isArray(ref)
+              ? ref.map(rewrite)
+              : rewrite(ref);
+          }
+          return { ...value, provenance };
+        }
+        return value;
+      };
     }
     if (table.name === "documentEdit" && col.name === "settings") {
       return (v) => rewriteDocumentEditRowKeys(v, ctx.idRewrite);

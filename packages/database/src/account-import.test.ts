@@ -667,6 +667,30 @@ describe("planAccountImport", () => {
     });
   });
 
+  it("refuses to change the class of a retained account with history", () => {
+    const chart: ChartImportRow[] = [
+      ...customerChart(),
+      {
+        line: 50,
+        number: "1900",
+        name: "Petty Cash",
+        class: "Liability",
+        accountType: null,
+        group: "Liabilities"
+      }
+    ];
+    const plan = planAccountImport(
+      chart,
+      defaultsFile(),
+      context({ usage: { a1900: { historyReferences: 1 } } }),
+      NONE
+    );
+    expect(plan.errors).toContainEqual({
+      code: "account-has-history",
+      accountId: "a1900"
+    });
+  });
+
   it("resets the type when the row moves a claimed account to another class", () => {
     const chart = customerChart().map((r) =>
       r.number === "10000"
