@@ -786,6 +786,117 @@ test("a feed cannot lock an ineligible opening date before cutover", async ({
   );
 });
 
+async function twoRegisters(db: Db) {
+  const f = await fixture(db);
+  const { id: glAccountId } = await db
+    .insertInto("account")
+    .values({
+      name: "Other bank",
+      class: "Asset",
+      accountType: "Bank",
+      incomeBalance: "Balance Sheet",
+      companyGroupId: f.groupId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const earlier = parseDate(f.beforeCutover).set({ day: 1 });
+  const first = {
+    ...f.account,
+    openingStatementBalance: 0,
+    openingStatementDate: earlier.subtract({ days: 1 }).toString()
+  };
+  const second = { ...first, name: "Other", glAccountId };
+  const feed = (bankAccountId: string, transactionDate: string) =>
+    importBankStatementLines(f.ctx, {
+      bankAccountId,
+      dryRun: false,
+      lines: [{ ...f.line, transactionDate }]
+    });
+  return { ...f, first, second, feed, earlier: earlier.toString() };
+}
+
+test("concurrent first feeds cannot lock a company to different cutover dates", async ({
+  db
+}) => {
+  const { ctx, first, second, feed, earlier, beforeCutover, cutoverDate } =
+    await twoRegisters(db);
+  const one = (await upsertBankAccount(ctx, first)).unwrap();
+  const two = (
+    await upsertBankAccount(ctx, {
+      ...second,
+      openingStatementDate: beforeCutover
+    })
+  ).unwrap();
+  const results = await Promise.all([
+    feed(one.id, earlier),
+    feed(two.id, cutoverDate)
+  ]);
+  expect(results.filter((result) => result.isOk())).toHaveLength(1);
+  const refused = results.find((result) => result.isErr());
+  expect(refused).toBeRefused({ category: "validation" });
+});
+
+test("conflicting legacy feeds can align their opening dates without hiding or removing a transaction", async ({
+  db
+}) => {
+  const {
+    ctx,
+    companyId,
+    first,
+    second,
+    feed,
+    earlier,
+    beforeCutover,
+    cutoverDate,
+    line
+  } = await twoRegisters(db);
+  const one = (await upsertBankAccount(ctx, first)).unwrap();
+  const two = (await upsertBankAccount(ctx, second)).unwrap();
+  (await feed(one.id, earlier)).unwrap();
+  // The second register has only a feed-confirmed file, no feed statement.
+  (
+    await importBankStatementFile(ctx, {
+      bankAccountId: two.id,
+      dryRun: false,
+      format: "CSV",
+      csvMapping: {
+        dateColumn: "Date",
+        amountColumn: "Amount",
+        externalIdColumn: "ID",
+        dateFormat: "ISO"
+      },
+      content: `Date,Amount,ID\n${cutoverDate},${line.amount},${line.externalId}`
+    })
+  ).unwrap();
+  expect((await feed(two.id, cutoverDate)).unwrap().skipped).toBe(1);
+
+  // Older feeds accepted a later month end on the second register.
+  await db
+    .updateTable("bankAccount")
+    .set({ openingStatementDate: beforeCutover })
+    .where("companyId", "=", companyId)
+    .where("id", "=", two.id)
+    .execute();
+  expect(
+    await upsertBankAccount(ctx, {
+      ...first,
+      id: one.id,
+      openingStatementDate: beforeCutover
+    })
+  ).toBeRefused("Rule");
+  expect(await upsertBankAccount(ctx, { ...second, id: two.id })).toBeOk();
+  expect((await feed(one.id, earlier)).unwrap().skipped).toBe(1);
+  expect((await feed(two.id, cutoverDate)).unwrap().skipped).toBe(1);
+  expect((await getRemovableBankStatementImports(ctx, {})).unwrap()).toEqual(
+    []
+  );
+  expect(
+    (await getCutoverReadiness(ctx, { cutoverDate: earlier })).unwrap()
+      .bankOpening.passed
+  ).toBe(true);
+});
+
 test("a stranded register can correct the opening date without losing or covering feed lines", async ({
   db
 }) => {

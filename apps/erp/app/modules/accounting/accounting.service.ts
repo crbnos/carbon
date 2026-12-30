@@ -72,6 +72,7 @@ import {
 } from "@carbon/database/accounting-cutover";
 import {
   ACCOUNTING_ALREADY_SET_UP,
+  bankFeedOpenings,
   bankOpeningError,
   CUTOVER_MAX_PERIODS_BACK,
   dayBeforeCutover,
@@ -30558,15 +30559,25 @@ export async function upsertBankAccount(
     bank.openingStatementDate !== input.openingStatementDate ||
     bank.openingStatementBalance !== input.openingStatementBalance
   ) {
-    // Older feeds could freeze an ineligible date. Repair it only when no
-    // reconciliation or staged item depends on it and every imported line
-    // still follows the new opening statement.
-    const repair =
+    // Older feeds could freeze an ineligible date or conflicting month ends.
+    // A valid locked date can move only to another feed's date. Activity
+    // still forbids covering a line or changing a reconciliation or staged item.
+    const canMoveOpening =
       !settings.accountingCutoverDate &&
       bank.glAccountId === input.glAccountId &&
       bank.currencyCode === input.currencyCode &&
-      !eligibleBankOpening(bank.openingStatementDate, timeZone) &&
+      bank.openingStatementDate !== input.openingStatementDate &&
       eligibleBankOpening(input.openingStatementDate, timeZone);
+    const openings = canMoveOpening
+      ? await bankFeedOpenings(db, companyId)
+      : [];
+    const repair =
+      canMoveOpening &&
+      (!eligibleBankOpening(bank.openingStatementDate, timeZone) ||
+        (openings.some((row) => row.id === id) &&
+          openings.some(
+            (row) => row.openingStatementDate === input.openingStatementDate
+          )));
     const { hasActivity } = await bankRegisterActivity(
       db,
       [companyId],
