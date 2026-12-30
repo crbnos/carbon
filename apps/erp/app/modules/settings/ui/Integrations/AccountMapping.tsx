@@ -43,6 +43,7 @@ import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LuArrowRight, LuLink, LuSearch, LuSparkles } from "react-icons/lu";
 import { usePermissions } from "~/hooks";
+import { useAiFeatureEnabled } from "~/hooks/useAiFeatureEnabled";
 
 /**
  * Local structural mirrors of @carbon/ee/accounting's AccountMapping /
@@ -172,6 +173,7 @@ export function AccountMapping({
   const canUpdate = permissions.has(Permissions.Settings.Integrations.Edit);
   const [showMatchDrawer, setShowMatchDrawer] = useState(false);
   const aiModal = useDisclosure();
+  const aiEnabled = useAiFeatureEnabled("accountMapping");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<MappingFilter>("all");
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
@@ -375,7 +377,7 @@ export function AccountMapping({
           </p>
           {chart.length > 0 && (
             <HStack spacing={2}>
-              {unmappedRequired.length > 0 && (
+              {aiEnabled && unmappedRequired.length > 0 && (
                 <Button
                   size="sm"
                   variant="secondary"
@@ -779,7 +781,7 @@ function MatchByCodeDrawer({
 /**
  * "Suggest with AI" confirmation modal. Confirming ships the unmapped
  * Carbon accounts + the provider chart to the `ai-suggest-account-mappings`
- * action (gpt-4o best-guess pairing), then previews the returned proposals
+ * action (a best-guess pairing by the company's AI model), then previews the returned proposals
  * so the user can review before applying. Applying reuses the same
  * `bulk-upsert-account-mappings` confirm path as Match-by-code — the AI
  * step itself writes nothing.

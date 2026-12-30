@@ -62,6 +62,10 @@ cd packages/ai && pnpm exec vitest list
 - @carbon/ee — the AI integration: `getAi` and `listAiModelOptions` read it, and `aiHealthcheck` proves each model it names.
 - apps/erp, @carbon/jobs, @carbon/ee — the call sites.
 
+## Code outside this folder
+
+Listed in the `paths:` of `.claude/rules/feature-guides/ai-integration.md`, which loads for those files and points here.
+
 ## Typecheck
 
 ```bash

@@ -2,8 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-export const openAiCategorizationModel = "gpt-4o" as const;
-
 /**
  * In-app agent model configuration.
  *

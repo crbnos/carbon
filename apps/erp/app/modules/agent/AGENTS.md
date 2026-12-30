@@ -1,6 +1,6 @@
 # AI SDK Usage in Carbon
 
-Applies whenever code calls the Vercel AI SDK (`ai` and the `@ai-sdk` packages): a structured extraction, the in-app agent's stream, or its browser hook.
+Applies whenever code calls the Vercel AI SDK (`ai` and the `@ai-sdk` packages): the in-app agent's stream, its thread titles and its browser hook. Every other AI call goes through `@carbon/ai`: read `packages/ai/AGENTS.md`.
 
 ## Do
 
@@ -14,9 +14,6 @@ Applies whenever code calls the Vercel AI SDK (`ai` and the `@ai-sdk` packages):
   - `usage.inputTokenDetails.cacheReadTokens`, not "cachedInputTokens".
   - `await convertToModelMessages(...)`: it is async.
   - `createUIMessageStreamResponse` with the standalone `toUIMessageStream`, not "result.toUIMessageStreamResponse".
-  - `generateText` with `output: Output.object({ schema })`, then read `output`. Not `generateObject`, "schemaName" or "schemaDescription".
-- Make every property of an `Output.object` schema required. `@ai-sdk/openai` sends the schema in OpenAI's strict mode, which refuses optional keys with "invalid_json_schema". Use `.nullable()` for "may be absent".
-- Design the schema for the answer the model gives, not by reusing a data validator. A `.partial()` or `.optional()` validator fails in strict mode.
 - Pass `consumeSseStream: consumeStream` to `createUIMessageStreamResponse`, so `onEnd` still runs after the browser disconnects.
 - Record a model error in `streamText`'s `onError`, not from the UI stream's outcome.
 - Choose the agent's provider and models in `packages/utils/src/llm.ts` (`agentProvider`, `agentChatModel`, `agentTitleModel`).
@@ -33,16 +30,12 @@ None. No conformance check or oxlint rule covers the SDK.
 
 ## Copy from
 
-- Structured extraction with a strict schema: `apps/erp/app/routes/api+/ai+/csv+/$table.columns.tsx` (the action).
-- Vision extraction: `runInspectionBalloonRegionVisionAnalysis` (`apps/erp/app/modules/quality/quality.service.ts`).
-- Part number and revision from a file name: `createQuoteLineForFile` (`apps/erp/app/modules/sales/sales.service.ts`).
 - The streaming, tool-using agent: `streamChat` (`apps/erp/app/modules/agent/agent.service.ts`).
 - The browser side: `useChat` with `DefaultChatTransport` (`apps/erp/app/modules/agent/hooks/useAgentThread.ts`).
 
 ## Terms
 
-- The in-app agent — `apps/erp/app/modules/agent/`. The only streaming, multi-turn, tool-using use of the SDK.
-- Structured extraction — a one-shot `generateText` that returns typed data: CSV column mapping, part numbers from a file name, drawing callouts, GL account mapping, Paperless Parts material properties, onboarding lead quality.
+- The in-app agent — `apps/erp/app/modules/agent/`. The only code that uses the SDK.
 
 ## See also
 

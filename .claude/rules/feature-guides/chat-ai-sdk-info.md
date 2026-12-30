@@ -1,7 +1,6 @@
 ---
 paths:
-  - "apps/erp/app/routes/api+/ai+/**"
-  - "apps/erp/app/modules/quality/quality.service.ts"
+  - "apps/erp/app/routes/api+/agent+/**"
   - "packages/utils/src/llm.ts"
 ---
 

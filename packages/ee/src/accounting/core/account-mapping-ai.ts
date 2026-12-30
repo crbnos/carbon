@@ -2,10 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { openai } from "@ai-sdk/openai";
-import { getLogger } from "@carbon/logger";
-import { openAiCategorizationModel } from "@carbon/utils/llm";
-import { generateText, Output } from "ai";
+import type { Ai } from "@carbon/ai";
 import { z } from "zod";
 import type {
   AccountMatchProposal,
@@ -14,8 +11,9 @@ import type {
 
 /**
  * LLM-assisted account matching. Given the Carbon accounts still awaiting a
- * provider mapping and the provider's chart of accounts, ask gpt-4o for a
- * best-guess pairing so the user isn't mapping every row by hand.
+ * provider mapping and the provider's chart of accounts, ask the company's
+ * `accountMapping` model for a best-guess pairing so the user isn't mapping
+ * every row by hand.
  *
  * Deliberately a pure function over already-loaded lists (no DB access): the
  * route passes the unmapped Carbon accounts and the provider chart it already
@@ -23,11 +21,9 @@ import type {
  * proposals are reviewed and confirmed through the same
  * `bulk-upsert-account-mappings` path the Match-by-code drawer uses.
  *
- * Best-effort: any failure (missing API key, model error, malformed output)
- * resolves to an empty proposal list with the error surfaced, never throws.
+ * Best-effort: any failure (AI off, model error, malformed output) resolves
+ * to no proposals with the error surfaced, never throws.
  */
-
-const logger = getLogger("ee", "account-mapping-ai");
 
 const aiMatchSchema = z.object({
   matches: z
@@ -47,34 +43,33 @@ const aiMatchSchema = z.object({
 });
 
 export async function suggestAccountMatchesWithAI(args: {
+  ai: Ai;
   accounts: Array<{ id: string; number: string | null; name: string }>;
   providerAccounts: ProviderChartAccount[];
 }): Promise<{ data: AccountMatchProposal[] | null; error: string | null }> {
-  const { accounts, providerAccounts } = args;
+  const { ai, accounts, providerAccounts } = args;
 
   if (accounts.length === 0 || providerAccounts.length === 0) {
     return { data: [], error: null };
   }
 
-  try {
-    const carbonList = accounts
-      .map(
-        (account) =>
-          `${account.id} | ${account.number ?? "(no number)"} | ${account.name}`
-      )
-      .join("\n");
+  const carbonList = accounts
+    .map(
+      (account) =>
+        `${account.id} | ${account.number ?? "(no number)"} | ${account.name}`
+    )
+    .join("\n");
 
-    const providerList = providerAccounts
-      .map(
-        (account) =>
-          `${account.id} | ${account.code ?? "(no code)"} | ${account.name ?? "(no name)"}`
-      )
-      .join("\n");
+  const providerList = providerAccounts
+    .map(
+      (account) =>
+        `${account.id} | ${account.code ?? "(no code)"} | ${account.name ?? "(no name)"}`
+    )
+    .join("\n");
 
-    const { output: object } = await generateText({
-      model: openai(openAiCategorizationModel),
-      output: Output.object({ schema: aiMatchSchema }),
-      prompt: `You are mapping a manufacturing ERP's general-ledger accounts to an external accounting system's chart of accounts. For each Carbon account, pick the single best matching provider account.
+  const { data, error } = await ai.structured("accountMapping", {
+    schema: aiMatchSchema,
+    prompt: `You are mapping a manufacturing ERP's general-ledger accounts to an external accounting system's chart of accounts. For each Carbon account, pick the single best matching provider account.
 
 Match on the account's purpose — use the account number/code and name. A close number match is a strong signal, but the name's meaning matters most (e.g. "Accounts Receivable" should map to the provider's receivables account even if the numbers differ). Only return a match when you are reasonably confident; if no provider account is a good fit, return an empty string for externalId. Never invent ids — every id you return must come verbatim from the lists below.
 
@@ -84,22 +79,23 @@ Carbon accounts to map:
 ${carbonList}
 
 Provider chart of accounts:
-${providerList}`,
-      temperature: 0.2
-    });
+${providerList}`
+  });
+  if (error) {
+    return {
+      data: null,
+      error: error.kind === "off" ? error.reason : error.message
+    };
+  }
 
-    const proposals = buildAiAccountProposals({
-      matches: object.matches,
+  return {
+    data: buildAiAccountProposals({
+      matches: data.matches,
       accounts,
       providerAccounts
-    });
-
-    return { data: proposals, error: null };
-  } catch (err) {
-    const error = err instanceof Error ? err.message : String(err);
-    logger.error("Failed to suggest account matches with AI", { error });
-    return { data: null, error };
-  }
+    }),
+    error: null
+  };
 }
 
 /**

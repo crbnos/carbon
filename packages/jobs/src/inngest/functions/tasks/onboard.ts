@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { openai } from "@ai-sdk/openai";
+import { getInstanceAi } from "@carbon/ai";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
 import { GetStartedEmail, WelcomeEmail } from "@carbon/documents/email";
@@ -11,9 +11,8 @@ import { getResend } from "@carbon/lib/resend.server";
 import { getSlackClient } from "@carbon/lib/slack.server";
 import { getTwentyClient } from "@carbon/lib/twenty.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { generateText, Output } from "ai";
 import { render } from "react-email";
-import { z } from "zod/v3";
+import { z } from "zod";
 import { inngest } from "../../client";
 
 export const onboardFunction = inngest.createFunction(
@@ -74,14 +73,12 @@ export const onboardFunction = inngest.createFunction(
         });
 
         const leadType = await step.run("classify-lead", async () => {
-          let type: "Warm" | "Cold" = "Warm";
-          try {
-            const { output: object } = await generateText({
-              model: openai("gpt-4o"),
-              output: Output.object({
-                schema: z.object({
-                  type: z.enum(["Warm", "Cold"]).describe("The type of lead")
-                })
+          // A failed call keeps the lead Warm; createAi logged why.
+          const { data } = await getInstanceAi().structured(
+            "leadClassification",
+            {
+              schema: z.object({
+                type: z.enum(["Warm", "Cold"]).describe("The type of lead")
               }),
               prompt: `
                 The following is a description of a lead for an ERP system.
@@ -98,13 +95,11 @@ export const onboardFunction = inngest.createFunction(
                 Website: ${company.website}
                 Phone: ${company.phone}
               `,
-              temperature: 0.2
-            });
-            type = (object as any).type as "Warm" | "Cold";
-            logger.info("Generated a type", { type });
-          } catch (error) {
-            logger.error("Failed to generate a type", { error });
-          }
+              threadId: company.id
+            }
+          );
+          const type = data?.type ?? "Warm";
+          logger.info("Classified the lead", { type });
           return type;
         });
 

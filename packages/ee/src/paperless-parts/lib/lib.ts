@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { openai } from "@ai-sdk/openai";
+import type { Ai } from "@carbon/ai";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
 import { storage } from "@carbon/files";
@@ -12,12 +12,11 @@ import { processImage } from "@carbon/files/media";
 import { initNodeImageCodecs } from "@carbon/files/media/node";
 import { getLogger } from "@carbon/logger";
 import { getMaterialDescription, getMaterialId } from "@carbon/utils/items";
-import { openAiCategorizationModel } from "@carbon/utils/llm";
 import { stripSpecialCharacters } from "@carbon/utils/string";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { generateText, Output } from "ai";
 import { nanoid } from "nanoid";
 import { z } from "zod";
+import { getAi } from "../../ai/service.server";
 import type {
   ComponentChild,
   PaperlessPartsClient,
@@ -133,6 +132,7 @@ const substanceSchema = z.object({
 });
 
 async function determineMaterialSubstance(
+  ai: Ai,
   carbon: SupabaseClient<Database>,
   materialInfo: {
     description: string;
@@ -155,15 +155,13 @@ async function determineMaterialSubstance(
     return null;
   }
 
-  try {
-    const availableSubstances = substances.data
-      .map((s) => `${s.id}: ${s.name}`)
-      .join("\n");
+  const availableSubstances = substances.data
+    .map((s) => `${s.id}: ${s.name}`)
+    .join("\n");
 
-    const { output: object } = await generateText({
-      model: openai(openAiCategorizationModel),
-      output: Output.object({ schema: substanceSchema }),
-      prompt: `
+  const { data } = await ai.structured("materialLookup", {
+    schema: substanceSchema,
+    prompt: `
       Based on the following material information, determine the best matching material substance from the available options.
       
       Material Information:
@@ -178,17 +176,9 @@ async function determineMaterialSubstance(
       ${availableSubstances}
       
       Select the substance that best matches the material information provided. Consider material type, grade, and common industry terminology.
-      `,
-      temperature: 0.2
-    });
-
-    return object;
-  } catch (error) {
-    logger.error("Failed to determine material substance using AI", {
-      error
-    });
-    return null;
-  }
+      `
+  });
+  return data;
 }
 
 const materialPropertiesSchema = z.object({
@@ -413,6 +403,7 @@ type PaperlessPartsMaterialInput = {
 };
 
 async function determineMaterialProperties(
+  ai: Ai,
   carbon: SupabaseClient<Database>,
   substanceId: string,
   materialInfo: PaperlessPartsMaterialInput
@@ -430,9 +421,8 @@ async function determineMaterialProperties(
   const { grades, dimensions, finishes, types, forms, substance } =
     materialProperties;
 
-  const { output: object } = await generateText({
-    model: openai(openAiCategorizationModel),
-    output: Output.object({ schema: materialPropertiesSchema }),
+  const { data: object } = await ai.structured("materialLookup", {
+    schema: materialPropertiesSchema,
     prompt: `
     Based on the following material information, determine the best matching material properties from the available options.
 
@@ -465,11 +455,10 @@ async function determineMaterialProperties(
     - Types: ${types.map((t) => `${t.id}: ${t.name}`).join("\n")}
     
     Select the properties that best match the material information provided. Consider material type, grade, and common industry terminology.
-    `,
-    temperature: 0.2
+    `
   });
 
-  if (object.confidence < 0.5) {
+  if (!object || object.confidence < 0.5) {
     return null;
   }
 
@@ -605,7 +594,9 @@ export async function getOrCreateMaterial(
       processName: args.input.process?.name || ""
     };
 
+    const ai = await getAi(getCarbonServiceRole(), args.companyId);
     const substanceResult = await determineMaterialSubstance(
+      ai,
       carbon,
       materialInfo
     );
@@ -615,6 +606,7 @@ export async function getOrCreateMaterial(
     }
 
     const materialPropertiesResult = await determineMaterialProperties(
+      ai,
       carbon,
       substanceResult.substanceId,
       args.input

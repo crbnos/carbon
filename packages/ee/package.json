@@ -92,7 +92,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/openai": "catalog:",
     "@carbon/ai": "workspace:*",
     "@carbon/api": "workspace:*",
     "@carbon/auth": "workspace:*",
@@ -115,7 +114,6 @@
     "@slack/bolt": "4.4.0",
     "@slack/types": "2.20.1",
     "@slack/web-api": "catalog:",
-    "ai": "catalog:",
     "axios": "catalog:",
     "jose": "catalog:",
     "kysely": "catalog:",

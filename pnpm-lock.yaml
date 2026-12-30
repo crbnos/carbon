@@ -2543,9 +2543,6 @@ importers:
 
   packages/ee:
     dependencies:
-      '@ai-sdk/openai':
-        specifier: 'catalog:'
-        version: 4.0.78(zod@4.6.6)
       '@carbon/ai':
         specifier: workspace:*
         version: link:../ai
@@ -2612,9 +2609,6 @@ importers:
       '@slack/web-api':
         specifier: 'catalog:'
         version: 7.15.0(debug@4.4.3)
-      ai:
-        specifier: 'catalog:'
-        version: 7.0.116(zod@4.6.6)
       axios:
         specifier: 1.20.0
         version: 1.20.0(debug@4.4.3)
@@ -2941,9 +2935,9 @@ importers:
       '@activepieces/piece-slack':
         specifier: 0.17.9
         version: 0.17.9
-      '@ai-sdk/openai':
-        specifier: 'catalog:'
-        version: 4.0.78(zod@4.6.6)
+      '@carbon/ai':
+        specifier: workspace:*
+        version: link:../ai
       '@carbon/api':
         specifier: workspace:*
         version: link:../api
@@ -3001,9 +2995,6 @@ importers:
       '@slack/web-api':
         specifier: 'catalog:'
         version: 7.15.0(debug@4.4.3)
-      ai:
-        specifier: 'catalog:'
-        version: 7.0.116(zod@4.6.6)
       axios:
         specifier: 1.20.0
         version: 1.20.0(debug@4.4.3)
