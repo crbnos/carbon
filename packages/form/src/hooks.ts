@@ -193,6 +193,13 @@ export const useFieldOfForm = <T>(formId: string, name: string) =>
     [formId, name]
   );
 
+/**
+ * Every value of the surrounding form, typed fields included. The component
+ * re-renders when any of them changes.
+ */
+export const useFormValues = () =>
+  useRvfFormContext<any>().value() as Record<string, unknown>;
+
 /** A setter for any field's value in the surrounding form. */
 export const useUpdateControlledField = () => {
   const form = useLatestForm();
