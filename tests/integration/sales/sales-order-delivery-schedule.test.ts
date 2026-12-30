@@ -16,6 +16,7 @@ import { describe } from "vitest";
 import * as inventory from "~/modules/inventory/inventory.server";
 import { postShipment } from "~/modules/inventory/inventory.service";
 import * as sales from "~/modules/sales/sales.server";
+import type { SalesRuleCheck } from "~/modules/sales/sales.service";
 import {
   defaultDeliveryDueBy,
   invokePosting
@@ -133,6 +134,18 @@ const reschedule = (ctx: Ctx, deliveryScheduleId: string, rows: Row[]) =>
     startDate: rows[0]!.date,
     rows
   });
+
+/** A schedule or reschedule that wrote its deliveries; a sales-rule refusal
+ *  fails the test. */
+function written<R extends { unwrap(): unknown }>(
+  result: R
+): Exclude<ReturnType<R["unwrap"]>, SalesRuleCheck> {
+  const data = unwrap(result);
+  if (data && typeof data === "object" && "violations" in data) {
+    throw new Error(`The sales rules refused: ${JSON.stringify(data)}`);
+  }
+  return data as Exclude<ReturnType<R["unwrap"]>, SalesRuleCheck>;
+}
 
 const linesOf = (company: Company, salesOrderId: string) =>
   company.db
@@ -349,7 +362,7 @@ describe("scheduling a line's deliveries", () => {
     expect(await orderTotal(company, id)).toBe(2600);
     const quantities = [...Array(12).fill(77), 76];
 
-    const result = unwrap(
+    const result = written(
       await schedule(as.system(), lineId, rowsFrom("2027-01-04", quantities))
     );
 
@@ -385,7 +398,7 @@ describe("scheduling a line's deliveries", () => {
     const { id, lineId } = await order(company, [{ saleQuantity: 999 }]);
 
     // 100 × 333 / 999 = 33.333… → 33.33 twice; the last takes 100 − 66.66.
-    unwrap(
+    written(
       await schedule(
         as.system(),
         lineId,
@@ -404,7 +417,7 @@ describe("scheduling a line's deliveries", () => {
   }) => {
     const ctx = as.system();
     const scheduled = await order(company);
-    const { deliveryScheduleId } = unwrap(
+    const { deliveryScheduleId } = written(
       await schedule(ctx, scheduled.lineId, rowsFrom("2027-01-04", [500, 500]))
     );
     const unscheduled = await order(company);
@@ -461,7 +474,7 @@ describe("scheduling a line's deliveries", () => {
   }) => {
     const ctx = as.system();
     const { id, lineId } = await order(company, [{ saleQuantity: 30 }]);
-    const { deliveryScheduleId } = unwrap(
+    const { deliveryScheduleId } = written(
       await schedule(ctx, lineId, rowsFrom("2027-01-04", [10, 10, 10]))
     );
     await stockPart(company, 10);
@@ -470,7 +483,7 @@ describe("scheduling a line's deliveries", () => {
     await post(company, first.shipmentId);
     await setStatus(company, id, "Draft");
 
-    unwrap(
+    written(
       await reschedule(ctx, deliveryScheduleId, [
         { date: "2027-02-01", quantity: 8 },
         { date: "2027-02-15", quantity: 12 }
@@ -513,13 +526,13 @@ describe("scheduling a line's deliveries", () => {
   }) => {
     const ctx = as.system();
     const { id, lineId } = await order(company, [{ saleQuantity: 30 }]);
-    const { deliveryScheduleId, salesOrderLineIds } = unwrap(
+    const { deliveryScheduleId, salesOrderLineIds } = written(
       await schedule(ctx, lineId, rowsFrom("2027-01-04", [10, 10, 10]))
     );
     const invoiced = salesOrderLineIds[1]!;
     const invoiceLineId = await invoiceDelivery(company, id, invoiced);
 
-    unwrap(
+    written(
       await reschedule(ctx, deliveryScheduleId, [
         { date: "2027-02-01", quantity: 8 },
         { date: "2027-02-15", quantity: 12 }
@@ -608,7 +621,7 @@ describe("scheduling a line's deliveries", () => {
   }) => {
     const ctx = as.system();
     const { id, lineId } = await order(company);
-    const { salesOrderLineIds } = unwrap(
+    const { salesOrderLineIds } = written(
       await schedule(ctx, lineId, rowsFrom("2027-01-04", [500, 500]))
     );
     const before = await linesOf(company, id);
@@ -656,13 +669,13 @@ describe("scheduling a line's deliveries", () => {
   }) => {
     const ctx = as.system();
     const { id, lineId } = await order(company, [{ saleQuantity: 30 }]);
-    const { deliveryScheduleId, salesOrderLineIds } = unwrap(
+    const { deliveryScheduleId, salesOrderLineIds } = written(
       await schedule(ctx, lineId, rowsFrom("2027-01-04", [10, 10, 10]))
     );
     const built = salesOrderLineIds[1]!;
     const jobId = await jobFor(company, id, built);
 
-    unwrap(
+    written(
       await reschedule(ctx, deliveryScheduleId, [
         { date: "2027-02-01", quantity: 8 },
         { date: "2027-02-15", quantity: 12 }
@@ -706,7 +719,7 @@ describe("scheduling a line's deliveries", () => {
       { saleQuantity: 5, shippingCost: 0 }
     ]);
     const [lineId, otherId] = lineIds as [string, string];
-    const { deliveryScheduleId, salesOrderLineIds } = unwrap(
+    const { deliveryScheduleId, salesOrderLineIds } = written(
       await schedule(ctx, lineId, rowsFrom("2027-01-04", [250, 250, 250, 250]))
     );
     await invoiceDelivery(company, id, salesOrderLineIds[0]!);
@@ -717,7 +730,7 @@ describe("scheduling a line's deliveries", () => {
       );
 
     // More rows: three replaced deliveries become five.
-    unwrap(
+    written(
       await reschedule(
         ctx,
         deliveryScheduleId,
@@ -736,7 +749,7 @@ describe("scheduling a line's deliveries", () => {
     expect(more.at(-1)).toMatchObject({ id: otherId, sortOrder: 7 });
 
     // Fewer rows: five replaced deliveries become two.
-    unwrap(
+    written(
       await reschedule(
         ctx,
         deliveryScheduleId,
@@ -756,7 +769,7 @@ describe("scheduling a line's deliveries", () => {
   }) => {
     const ctx = as.system();
     const { id, lineId } = await order(company, [{ saleQuantity: 30 }]);
-    const { deliveryScheduleId, salesOrderLineIds } = unwrap(
+    const { deliveryScheduleId, salesOrderLineIds } = written(
       await schedule(ctx, lineId, rowsFrom("2027-01-04", [10, 10, 10]))
     );
     await invoiceDelivery(company, id, salesOrderLineIds[2]!);
@@ -782,7 +795,7 @@ describe("scheduling a line's deliveries", () => {
   }) => {
     const ctx = as.system();
     const { id, lineId } = await order(company);
-    const { deliveryScheduleId } = unwrap(
+    const { deliveryScheduleId } = written(
       await schedule(ctx, lineId, rowsFrom("2027-01-04", [400, 600]))
     );
 
@@ -809,7 +822,7 @@ describe("scheduling a line's deliveries", () => {
   }) => {
     const ctx = as.system();
     const { id, lineId } = await order(company);
-    const { deliveryScheduleId, salesOrderLineIds } = unwrap(
+    const { deliveryScheduleId, salesOrderLineIds } = written(
       await schedule(ctx, lineId, rowsFrom("2027-01-04", [400, 600]))
     );
     const [first, last] = salesOrderLineIds as [string, string];
@@ -832,7 +845,7 @@ describe("shipping a scheduled order", () => {
   }) => {
     const ctx = as.system();
     const { id, lineId } = await order(company);
-    unwrap(
+    written(
       await schedule(ctx, lineId, rowsFrom("2027-01-04", [250, 250, 250, 250]))
     );
 
@@ -850,7 +863,7 @@ describe("shipping a scheduled order", () => {
   }) => {
     const ctx = as.system();
     const { id, lineId } = await order(company);
-    unwrap(await schedule(ctx, lineId, rowsFrom("2027-01-04", [500, 500], 1)));
+    written(await schedule(ctx, lineId, rowsFrom("2027-01-04", [500, 500], 1)));
 
     const { lines } = await ship(ctx, company, id, "2027-01-04");
 
@@ -871,7 +884,7 @@ describe("shipping a scheduled order", () => {
     // One delivery a week back, one on the last day of the week, one the day
     // after it.
     const start = parseDate(dueBy).subtract({ days: 7 }).toString();
-    unwrap(
+    written(
       await schedule(ctx, lineId, [
         { date: start, quantity: 300 },
         { date: dueBy, quantity: 300 },
@@ -898,7 +911,7 @@ describe("shipping a scheduled order", () => {
   }) => {
     const ctx = as.system();
     const { id, lineId } = await order(company);
-    unwrap(await schedule(ctx, lineId, rowsFrom("2027-01-11", [500, 500])));
+    written(await schedule(ctx, lineId, rowsFrom("2027-01-11", [500, 500])));
 
     const result = await inventory.createShipment(ctx, {
       sourceDocument: "Sales Order",
@@ -946,7 +959,7 @@ test("every delivery is its own row in openSalesOrderLines", async ({
   company
 }) => {
   const { id, lineId } = await order(company);
-  unwrap(
+  written(
     await schedule(as.system(), lineId, rowsFrom("2027-01-04", [300, 300, 400]))
   );
   await setStatus(company, id, "To Ship and Invoice");
