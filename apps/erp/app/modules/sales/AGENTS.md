@@ -37,7 +37,7 @@ cd apps/erp && pnpm exec vitest list app/modules/sales
 - An RMA's status: `refreshSalesReturnOrderStatus` (`sales.service.ts`).
 - Every rental agreement lifecycle change: `postRentalAgreement` (`sales.service.ts`).
 - Every contract lifecycle change: `postCustomerContract` (`sales.service.ts`).
-- Splitting a line into dated deliveries: `scheduleSalesOrderLineDeliveries`, the write `writeDeliverySchedule` (`sales.service.ts`), the dates `planDeliverySchedule` (`sales.utils.ts`).
+- Splitting a line into dated deliveries: `scheduleSalesOrderLineDeliveries` (`sales.server.ts`), the write `writeDeliverySchedule` (`sales.service.ts`), the dates `planDeliverySchedule` and which deliveries a shipment takes, `isDeliveryAfterDueBy` (`sales.utils.ts`).
 - How a drafted rental invoice prints: `insertRentalInvoice` copies the agreement's invoice edit with `copyDocumentEdit` (`settings.service.ts`) and `rentalInvoiceValueEdits`.
 
 ## Domain terms

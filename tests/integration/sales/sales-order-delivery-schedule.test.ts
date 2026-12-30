@@ -25,19 +25,24 @@ type Ctx = Parameters<typeof sales.scheduleSalesOrderLineDeliveries>[0];
 type Row = { date: string; quantity: number };
 
 const LOCKED = "Cannot change a locked sales order. Reopen it first.";
+const NAMED =
+  "A line with a job, or on a shipment, an invoice, a contract, a return or a non-conformance, cannot be scheduled.";
 
 let orders = 0;
 
 /**
- * A Draft sales order with one line per entry of `lines`: 1,000 of the
- * company's part at 2.50 with 100 shipping, pulled from inventory, promised
- * on 2027-01-04, unless the entry says otherwise.
+ * A Draft sales order with one line per entry of `lines`: a Part line of
+ * 1,000 of the company's part at 2.50 with 100 shipping and no add-on cost,
+ * pulled from inventory, promised on 2027-01-04, unless the entry says
+ * otherwise.
  */
 async function order(
   company: Company,
   lines: {
+    salesOrderLineType?: "Part" | "Service" | "Comment";
     saleQuantity?: number;
     shippingCost?: number;
+    addOnCost?: number;
     promisedDate?: string;
   }[] = [{}]
 ) {
@@ -68,11 +73,14 @@ async function order(
         lines.map((line, i) => ({
           id: lineIds[i]!,
           salesOrderId: id,
-          salesOrderLineType: "Part" as const,
-          itemId: company.partId,
+          salesOrderLineType: line.salesOrderLineType ?? "Part",
+          ...(line.salesOrderLineType === "Comment"
+            ? { itemId: null, description: "A note" }
+            : { itemId: company.partId }),
           saleQuantity: line.saleQuantity ?? 1000,
           unitPrice: 2.5,
           shippingCost: line.shippingCost ?? 100,
+          addOnCost: line.addOnCost ?? 0,
           methodType: "Pull from Inventory" as const,
           unitOfMeasureCode: "EA",
           promisedDate: line.promisedDate ?? "2027-01-04",
@@ -258,6 +266,68 @@ async function invoiceDelivery(
   });
   return invoiceLineId;
 }
+
+/** A Planned job of 10 of the part that builds `salesOrderLineId`; returns
+ *  the job's id. */
+async function jobFor(
+  company: Company,
+  salesOrderId: string,
+  salesOrderLineId: string
+) {
+  const id = `${salesOrderLineId}-job`;
+  await seedBatch(company, (trx) =>
+    trx
+      .insertInto("job")
+      .values({
+        id,
+        jobId: `J-${id}`,
+        itemId: company.partId,
+        quantity: 10,
+        status: "Planned",
+        unitOfMeasureCode: "EA",
+        locationId: company.locationId,
+        salesOrderId,
+        salesOrderLineId,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute()
+  );
+  return id;
+}
+
+/** The order's lines by line order, amounts as numbers. */
+const lineRowsOf = (company: Company, salesOrderId: string) =>
+  company.db
+    .selectFrom("salesOrderLine")
+    .select([
+      "id",
+      "sortOrder",
+      "promisedDate",
+      "saleQuantity",
+      "shippingCost",
+      "addOnCost",
+      "deliveryScheduleId"
+    ])
+    .where("salesOrderId", "=", salesOrderId)
+    .where("companyId", "=", company.companyId)
+    .orderBy("sortOrder")
+    .execute()
+    .then((rows) =>
+      rows.map((row) => ({
+        ...row,
+        saleQuantity: Number(row.saleQuantity),
+        shippingCost: Number(row.shippingCost),
+        addOnCost: Number(row.addOnCost)
+      }))
+    );
+
+/** The sum of one amount over lines, in cents, so float noise cannot hide a
+ *  lost or doubled cent. */
+const cents = (
+  lines: { shippingCost: number; addOnCost: number }[],
+  amount: "shippingCost" | "addOnCost"
+) => lines.reduce((sum, line) => sum + Math.round(line[amount] * 100), 0);
 
 const post = async (company: Company, shipmentId: string) =>
   unwrap(
@@ -509,11 +579,175 @@ describe("scheduling a line's deliveries", () => {
 
     expect(result).toBeRefused({
       category: "rule",
-      message:
-        "A line on a shipment, an invoice, a contract, a return or a non-conformance cannot be scheduled."
+      message: NAMED
     });
     expect(await linesOf(company, id)).toHaveLength(1);
     expect(await schedulesOf(company, id)).toEqual([]);
+  });
+
+  // The job builds the line's whole quantity by its date.
+  test("a line with a job refuses a schedule", async ({ as, company }) => {
+    const ctx = as.system();
+    const { id, lineId } = await order(company);
+    await jobFor(company, id, lineId);
+
+    const result = await schedule(
+      ctx,
+      lineId,
+      rowsFrom("2027-01-04", [500, 500])
+    );
+
+    expect(result).toBeRefused({ category: "rule", message: NAMED });
+    expect(await linesOf(company, id)).toHaveLength(1);
+    expect(await schedulesOf(company, id)).toEqual([]);
+  });
+
+  test("a line already in a schedule refuses another schedule", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { id, lineId } = await order(company);
+    const { salesOrderLineIds } = unwrap(
+      await schedule(ctx, lineId, rowsFrom("2027-01-04", [500, 500]))
+    );
+    const before = await linesOf(company, id);
+
+    for (const deliveryId of salesOrderLineIds) {
+      expect(
+        await schedule(ctx, deliveryId, rowsFrom("2027-02-01", [250, 250]))
+      ).toBeRefused({
+        category: "rule",
+        message: "This line is in a delivery schedule already."
+      });
+    }
+    expect(await linesOf(company, id)).toEqual(before);
+    expect(await schedulesOf(company, id)).toHaveLength(1);
+  });
+
+  // A service is not shipped and a comment has no quantity to split.
+  test("a service or comment line refuses a schedule", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { id, lineIds } = await order(company, [
+      { salesOrderLineType: "Service" },
+      { salesOrderLineType: "Comment" }
+    ]);
+
+    for (const lineId of lineIds) {
+      expect(
+        await schedule(ctx, lineId, rowsFrom("2027-01-04", [500, 500]))
+      ).toBeRefused({
+        category: "rule",
+        message:
+          "Only a part, material, tool, fixture or consumable line can be scheduled."
+      });
+    }
+    expect(await linesOf(company, id)).toHaveLength(2);
+    expect(await schedulesOf(company, id)).toEqual([]);
+  });
+
+  // Replacing a delivery a job builds would orphan the job.
+  test("a reschedule keeps a delivery a job builds and replaces the rest", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { id, lineId } = await order(company, [{ saleQuantity: 30 }]);
+    const { deliveryScheduleId, salesOrderLineIds } = unwrap(
+      await schedule(ctx, lineId, rowsFrom("2027-01-04", [10, 10, 10]))
+    );
+    const built = salesOrderLineIds[1]!;
+    const jobId = await jobFor(company, id, built);
+
+    unwrap(
+      await reschedule(ctx, deliveryScheduleId, [
+        { date: "2027-02-01", quantity: 8 },
+        { date: "2027-02-15", quantity: 12 }
+      ])
+    );
+
+    expect(
+      (await lineRowsOf(company, id))
+        .toSorted((a, b) =>
+          (a.promisedDate ?? "").localeCompare(b.promisedDate ?? "")
+        )
+        .map((row) => ({
+          kept: row.id === built,
+          promisedDate: row.promisedDate,
+          saleQuantity: row.saleQuantity
+        }))
+    ).toEqual([
+      { kept: true, promisedDate: "2027-01-11", saleQuantity: 10 },
+      { kept: false, promisedDate: "2027-02-01", saleQuantity: 8 },
+      { kept: false, promisedDate: "2027-02-15", saleQuantity: 12 }
+    ]);
+    expect(
+      await company.db
+        .selectFrom("job")
+        .select("salesOrderLineId")
+        .where("id", "=", jobId)
+        .where("companyId", "=", company.companyId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ salesOrderLineId: built });
+  });
+
+  // The replaced deliveries' amounts split again over the new rows; the kept
+  // delivery keeps its own.
+  test("a reschedule keeps the order's shipping and add-on totals and puts the new deliveries after the kept one", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { id, lineIds } = await order(company, [
+      { shippingCost: 100, addOnCost: 33.33 },
+      { saleQuantity: 5, shippingCost: 0 }
+    ]);
+    const [lineId, otherId] = lineIds as [string, string];
+    const { deliveryScheduleId, salesOrderLineIds } = unwrap(
+      await schedule(ctx, lineId, rowsFrom("2027-01-04", [250, 250, 250, 250]))
+    );
+    await invoiceDelivery(company, id, salesOrderLineIds[0]!);
+    const before = await lineRowsOf(company, id);
+    const scheduled = async () =>
+      (await lineRowsOf(company, id)).filter(
+        (row) => row.deliveryScheduleId === deliveryScheduleId
+      );
+
+    // More rows: three replaced deliveries become five.
+    unwrap(
+      await reschedule(
+        ctx,
+        deliveryScheduleId,
+        rowsFrom("2027-02-01", [150, 150, 150, 150, 150])
+      )
+    );
+    const more = await lineRowsOf(company, id);
+    expect(cents(more, "shippingCost")).toBe(cents(before, "shippingCost"));
+    expect(cents(more, "addOnCost")).toBe(cents(before, "addOnCost"));
+    // The kept delivery is the line itself, first; the new deliveries follow
+    // it, and the order's next line moves after them.
+    expect((await scheduled()).map((row) => row.sortOrder)).toEqual([
+      1, 2, 3, 4, 5, 6
+    ]);
+    expect(more[0]!.id).toBe(salesOrderLineIds[0]);
+    expect(more.at(-1)).toMatchObject({ id: otherId, sortOrder: 7 });
+
+    // Fewer rows: five replaced deliveries become two.
+    unwrap(
+      await reschedule(
+        ctx,
+        deliveryScheduleId,
+        rowsFrom("2027-03-01", [400, 350])
+      )
+    );
+    const fewer = await lineRowsOf(company, id);
+    expect(cents(fewer, "shippingCost")).toBe(cents(before, "shippingCost"));
+    expect(cents(fewer, "addOnCost")).toBe(cents(before, "addOnCost"));
+    expect((await scheduled()).map((row) => row.sortOrder)).toEqual([1, 2, 3]);
+    expect(fewer.at(-1)!.id).toBe(otherId);
   });
 
   test("the schedules of an order list the deliveries a reschedule keeps", async ({
@@ -566,6 +800,27 @@ describe("scheduling a line's deliveries", () => {
       ["2027-01-04", 400, null],
       ["2027-01-11", 600, null]
     ]);
+    expect(await schedulesOf(company, id)).toEqual([]);
+  });
+
+  test("deleting a schedule's last delivery deletes the schedule", async ({
+    as,
+    company
+  }) => {
+    const ctx = as.system();
+    const { id, lineId } = await order(company);
+    const { deliveryScheduleId, salesOrderLineIds } = unwrap(
+      await schedule(ctx, lineId, rowsFrom("2027-01-04", [400, 600]))
+    );
+    const [first, last] = salesOrderLineIds as [string, string];
+
+    unwrap(await sales.deleteSalesOrderLine(ctx, { salesOrderLineId: first }));
+    expect(await schedulesOf(company, id)).toEqual([
+      { id: deliveryScheduleId }
+    ]);
+
+    unwrap(await sales.deleteSalesOrderLine(ctx, { salesOrderLineId: last }));
+    expect(await linesOf(company, id)).toEqual([]);
     expect(await schedulesOf(company, id)).toEqual([]);
   });
 });

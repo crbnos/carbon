@@ -375,6 +375,7 @@ import {
 import { renderSalesOrderPdf } from "./sales.pdf";
 import type {
   CategoryMarkups,
+  DeliveryScheduleFrequency,
   QuoteLinePriceSource,
   RentalInvoicePreviewLine
 } from "./sales.utils";
@@ -397,6 +398,7 @@ import {
   getDefaultRentalRates,
   getEffectiveDefaultMarkups,
   holdsDeposit,
+  LOCKED_SALES_ORDER_MESSAGE,
   nextDeliveryDateRecord,
   plannedContractInvoices,
   priceListOverrideScopes,
@@ -405,6 +407,7 @@ import {
   rentalInvoiceValueEdits,
   resolvePreservedQuoteLinePriceFields,
   saveIsCurrent,
+  schedulableLineTypes,
   splitLineAmounts,
   toMatchedRule,
   withBasePriceSource
@@ -27406,9 +27409,6 @@ export async function restoreBillingRowAfterVoid(
 // Each delivery stays an ordinary sales order line, so MRP, the delivery date
 // check, jobs, shipments and invoices read it unchanged.
 
-type DeliveryScheduleFrequency =
-  Database["public"]["Enums"]["deliveryScheduleFrequency"];
-
 /**
  * The schedules of one sales order with the ids of their lines; the lines
  * carry `deliveryScheduleId`. A schedule whose lines were all deleted one by
@@ -27471,9 +27471,6 @@ const deliveryLineCopiedColumns = [
   "unitPrice"
 ] as const satisfies readonly (keyof KyselyDatabase["salesOrderLine"])[];
 
-const LOCKED_SALES_ORDER_MESSAGE =
-  "Cannot change a locked sales order. Reopen it first.";
-
 /** Lock a sales order row for the schedule write; refuse a locked order. */
 async function lockUnlockedSalesOrder(
   db: Kysely<KyselyDatabase>,
@@ -27482,7 +27479,7 @@ async function lockUnlockedSalesOrder(
 ) {
   const order = await db
     .selectFrom("salesOrder")
-    .select(["status", "currencyCode"])
+    .select("status")
     .where("id", "=", salesOrderId)
     .where("companyId", "=", companyId)
     .forUpdate()
@@ -27496,9 +27493,10 @@ async function lockUnlockedSalesOrder(
 
 /**
  * The delivery lines a reschedule keeps and a schedule refuses to split:
- * shipped or invoiced, or named by a job, a shipment, an invoice, a contract,
- * a return or a non-conformance. Replacing one would delete or orphan the
- * record that names it. One query for any number of lines.
+ * shipped or invoiced, or named by a job, a shipment (or its fixed asset
+ * line), an invoice, a contract, a return or a non-conformance. Replacing one
+ * would delete or orphan the record that names it. One query for any number
+ * of lines.
  */
 export async function keptDeliveryLineIds(
   db: Kysely<KyselyDatabase>,
@@ -27522,6 +27520,7 @@ export async function keptDeliveryLineIds(
         OR ${named("customerContractLine", "salesOrderLineId")}
         OR ${named("salesReturnOrderLine", "salesOrderLineId")}
         OR ${named("nonConformanceSalesOrderLine", "salesOrderLineId")}
+        OR ${named("shipmentFixedAssetLine", "salesOrderLineId")}
       )
   `.execute(db);
   return new Set(rows.rows.map((row) => row.id));
@@ -27532,11 +27531,13 @@ export async function keptDeliveryLineIds(
  *
  * `create` splits one line: the line becomes the first delivery and a new
  * line is inserted for each other row. `reschedule` replaces the lines of a
- * schedule that have not shipped and have no job (a kept line is never
+ * schedule that `keptDeliveryLineIds` does not keep (a kept line is never
  * changed): it updates them in date order, inserts more lines when there are
- * more rows, and deletes the rest. The split amounts sum to the amounts of
- * the lines they replace, so the order total does not change. Throws a
- * refusal for a locked order or a line that cannot be scheduled.
+ * more rows, and deletes the rest. The split shipping and add-on amounts sum
+ * to those of the lines they replace. The rows' quantities are the caller's:
+ * a different total changes the line quantity, and so the order total, at the
+ * same unit price. Throws a refusal for a locked order or a line that cannot
+ * be scheduled.
  */
 export async function writeDeliverySchedule(
   db: Kysely<KyselyDatabase>,
@@ -27566,7 +27567,9 @@ export async function writeDeliverySchedule(
     "shippingCost",
     "addOnCost",
     "nonTaxableAddOnCost",
-    "setupPrice"
+    "setupPrice",
+    "salesOrderLineType",
+    "saleQuantity"
   ] as const;
 
   // The order is locked before its lines, as every other line writer does.
@@ -27596,15 +27599,25 @@ export async function writeDeliverySchedule(
           : "Delivery schedule not found"
     });
   }
-  const order = await lockUnlockedSalesOrder(db, companyId, salesOrderId);
+  await lockUnlockedSalesOrder(db, companyId, salesOrderId);
+  // A line's shipping and add-on costs are base-currency amounts, so they
+  // split at the base currency's decimals.
   const currency = await db
     .selectFrom("currency")
-    .innerJoin("company", "company.companyGroupId", "currency.companyGroupId")
+    .innerJoin("company", (join) =>
+      join
+        .onRef("company.companyGroupId", "=", "currency.companyGroupId")
+        .onRef("company.baseCurrencyCode", "=", "currency.code")
+    )
     .select("currency.decimalPlaces")
     .where("company.id", "=", companyId)
-    .where("currency.code", "=", order.currencyCode)
     .executeTakeFirst();
-  const decimals = currency?.decimalPlaces ?? 2;
+  if (currency?.decimalPlaces == null) {
+    throw new InternalError({
+      message: "The company's base currency has no decimal places"
+    });
+  }
+  const decimals = currency.decimalPlaces;
 
   let deliveryScheduleId: string;
   /** The lines the rows replace, in date order. */
@@ -27623,7 +27636,25 @@ export async function writeDeliverySchedule(
       .where("id", "=", args.target.salesOrderLineId)
       .where("companyId", "=", companyId)
       .forUpdate()
-      .executeTakeFirstOrThrow();
+      .executeTakeFirst();
+    // Deleted after the order was looked up.
+    if (!line)
+      throw new NotFoundError({ message: "Sales order line not found" });
+    const lineType = line.salesOrderLineType;
+    if (
+      !lineType ||
+      !(schedulableLineTypes as readonly string[]).includes(lineType)
+    ) {
+      throw new RuleError({
+        message:
+          "Only a part, material, tool, fixture or consumable line can be scheduled."
+      });
+    }
+    if (Number(line.saleQuantity ?? 0) <= 0) {
+      throw new RuleError({
+        message: "A line without a quantity cannot be scheduled."
+      });
+    }
     if (Number(line.quantitySent ?? 0) > 0) {
       throw new RuleError({
         message: "A line that has shipped cannot be scheduled."
@@ -27634,23 +27665,12 @@ export async function writeDeliverySchedule(
         message: "This line is in a delivery schedule already."
       });
     }
-    const job = await db
-      .selectFrom("job")
-      .select("id")
-      .where("salesOrderLineId", "=", line.id)
-      .where("companyId", "=", companyId)
-      .executeTakeFirst();
-    if (job) {
-      throw new RuleError({
-        message: "A line with a job cannot be scheduled."
-      });
-    }
     // The line stays as delivery 1, so a record naming it would now name a
     // smaller quantity on another date.
     if ((await keptDeliveryLineIds(db, companyId, [line.id])).size > 0) {
       throw new RuleError({
         message:
-          "A line on a shipment, an invoice, a contract, a return or a non-conformance cannot be scheduled."
+          "A line with a job, or on a shipment, an invoice, a contract, a return or a non-conformance, cannot be scheduled."
       });
     }
     const schedule = await db
@@ -27852,6 +27872,38 @@ export async function writeDeliverySchedule(
 }
 
 /**
+ * Delete the delivery schedules of a company that have no lines left, as when
+ * their deliveries were deleted one by one. One statement; safe to repeat.
+ */
+export async function deleteEmptyDeliverySchedules(
+  db: Kysely<KyselyDatabase>,
+  companyId: string
+) {
+  await db
+    .deleteFrom("salesOrderDeliverySchedule")
+    .where("companyId", "=", companyId)
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom("salesOrderLine")
+            .select("salesOrderLine.id")
+            .whereRef(
+              "salesOrderLine.deliveryScheduleId",
+              "=",
+              "salesOrderDeliverySchedule.id"
+            )
+            .whereRef(
+              "salesOrderLine.companyId",
+              "=",
+              "salesOrderDeliverySchedule.companyId"
+            )
+        )
+      )
+    )
+    .execute();
+}
+
+/**
  * Unschedule in the caller's transaction: the lines stay as ordinary lines
  * with their dates and quantities, and the schedule row is deleted. Throws a
  * refusal for a locked order.
@@ -27871,6 +27923,8 @@ export async function deleteDeliverySchedule(
     throw new NotFoundError({ message: "Delivery schedule not found" });
   }
   await lockUnlockedSalesOrder(db, companyId, schedule.salesOrderId);
+  // The foreign key would clear the link on delete too; this update also
+  // records who unscheduled the lines.
   await db
     .updateTable("salesOrderLine")
     .set({

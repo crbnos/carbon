@@ -318,6 +318,11 @@ import {
   getSalesOrderCustomerDetails,
   getSalesOrderLines
 } from "~/modules/sales/sales.service";
+import {
+  isDeliveryAfterDueBy,
+  isOpenGoodsLine,
+  schedulableLineTypes
+} from "~/modules/sales/sales.utils";
 import { getCompany, withLogoUrls } from "~/modules/settings/settings.service";
 import type { CustomFieldsTableType } from "~/modules/settings/types";
 import { getUser, getUserDefaults } from "~/modules/users/users.service";
@@ -12941,23 +12946,6 @@ export async function outsideProcessingTargetsRefusal(
   return null;
 }
 
-/**
- * A delivery of a scheduled sales order line promised after `dueBy` waits for
- * a later shipment. Past-due and undated deliveries ship, and so does every
- * line outside a delivery schedule (`dueBy` is null for an unscheduled order).
- */
-function isDeliveryAfterDueBy(
-  line: { deliveryScheduleId: string | null; promisedDate: string | null },
-  dueBy: string | null
-): boolean {
-  return (
-    dueBy !== null &&
-    !!line.deliveryScheduleId &&
-    !!line.promisedDate &&
-    line.promisedDate.slice(0, 10) > dueBy
-  );
-}
-
 /** Creates receipts, shipments, NCR tasks, purchase orders and journal entries, per `type`. */
 export async function createDocument(
   ctx: ServiceContext,
@@ -15907,13 +15895,7 @@ export async function createDocument(
           many(db, "salesOrderLine", {
             companyId,
             salesOrderId,
-            salesOrderLineType: [
-              "Part",
-              "Material",
-              "Tool",
-              "Fixture",
-              "Consumable"
-            ],
+            salesOrderLineType: [...schedulableLineTypes],
             locationId
           }),
         () =>
@@ -15963,11 +15945,7 @@ export async function createDocument(
       // A new shipment with nothing due would be empty: say when the next
       // delivery is due instead. A rebuilt Draft shipment may end up empty.
       if (dueBy !== null && !existingShipmentId) {
-        const open = salesOrderLines.data.filter(
-          (line) =>
-            line.salesOrderLineType !== "Service" &&
-            Number(line.saleQuantity ?? 0) > Number(line.quantitySent ?? 0)
-        );
+        const open = salesOrderLines.data.filter(isOpenGoodsLine);
         const later = open.filter((line) => isDeliveryAfterDueBy(line, dueBy));
         const assetToShip = (fixedAssetSoLines.data ?? []).some(
           (line) =>
@@ -16037,6 +16015,45 @@ export async function createDocument(
       let warnings: string[] = [];
 
       await db.transaction().execute(async (trx) => {
+        // The lines were read before this transaction. A schedule change
+        // holds the order's row lock while it rewrites deliveries: wait for
+        // it, then refuse if the lines read are no longer what the order has.
+        await trx
+          .selectFrom("salesOrder")
+          .select("id")
+          .where("id", "=", salesOrderId)
+          .where("companyId", "=", companyId)
+          .forShare()
+          .execute();
+        const readLines = salesOrderLines.data;
+        const currentLines = await trx
+          .selectFrom("salesOrderLine")
+          .select(["id", "promisedDate", "saleQuantity"])
+          .where("salesOrderId", "=", salesOrderId)
+          .where("companyId", "=", companyId)
+          .where("salesOrderLineType", "in", [...schedulableLineTypes])
+          .where("locationId", "=", locationId)
+          .execute();
+        const currentById = new Map(currentLines.map((l) => [l.id, l]));
+        const changed =
+          currentLines.length !== readLines.length ||
+          readLines.some((line) => {
+            const current = currentById.get(line.id);
+            return (
+              !current ||
+              String(current.promisedDate ?? "").slice(0, 10) !==
+                String(line.promisedDate ?? "").slice(0, 10) ||
+              Number(current.saleQuantity ?? 0) !==
+                Number(line.saleQuantity ?? 0)
+            );
+          });
+        if (changed) {
+          throw new RuleError({
+            message:
+              "The order's lines changed while the shipment was made. Ship again."
+          });
+        }
+
         if (hasShipment) {
           // update existing shipment
           await trx

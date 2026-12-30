@@ -59,6 +59,7 @@ import {
 } from "~/types/validators";
 import {
   deliveryScheduleFrequencies,
+  MAX_DELIVERIES,
   priceOverrideScopeError,
   pricingRuleConfigurationPriceValidator
 } from "./sales.utils";
@@ -3287,7 +3288,9 @@ export const deliveryRowsSchema = z
     })
   )
   .min(1, { message: "Add a delivery" })
-  .max(120, { message: "A delivery schedule has at most 120 deliveries" });
+  .max(MAX_DELIVERIES, {
+    message: `A delivery schedule has at most ${MAX_DELIVERIES} deliveries`
+  });
 
 /** The input of `scheduleSalesOrderLineDeliveries` and
  *  `rescheduleSalesOrderDeliveries`: how the rows were generated, and the

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database, Json } from "@carbon/database";
+import { Constants } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import { Permissions } from "@carbon/database/access";
 import { invoiceLinePricing } from "@carbon/database/contract-schedule";
@@ -1572,12 +1573,24 @@ export function contractBackBillingRefusal(args: {
 
 /** How often a sales order line's deliveries come. Mirrors the Postgres enum
  *  "deliveryScheduleFrequency". */
-export const deliveryScheduleFrequencies = [
-  "Week",
-  "2 Weeks",
-  "Month",
-  "Quarter"
-] as const;
+export const deliveryScheduleFrequencies =
+  Constants.public.Enums.deliveryScheduleFrequency;
+
+/**
+ * The line types a delivery schedule splits: goods counted in units. A
+ * service is not shipped, a comment has no quantity, and a fixed asset is one
+ * asset that cannot be sold twice.
+ */
+export const schedulableLineTypes = [
+  "Part",
+  "Material",
+  "Tool",
+  "Fixture",
+  "Consumable"
+] as const satisfies readonly Database["public"]["Enums"]["salesOrderLineType"][];
+
+export const LOCKED_SALES_ORDER_MESSAGE =
+  "Cannot change a locked sales order. Reopen it first.";
 export type DeliveryScheduleFrequency =
   (typeof deliveryScheduleFrequencies)[number];
 
@@ -1589,8 +1602,26 @@ export type PlannedDelivery = {
   quantity: number;
 };
 
-const MIN_DELIVERIES = 2;
-const MAX_DELIVERIES = 120;
+export const MIN_DELIVERIES = 2;
+export const MAX_DELIVERIES = 120;
+
+/**
+ * Why a schedule cannot be planned. A code, not a sentence: the dialog words
+ * each one in the user's language.
+ */
+export type DeliveryPlanError =
+  | {
+      code:
+        | "firstDate"
+        | "quantity"
+        | "frequency"
+        | "countNotWhole"
+        | "countRange"
+        | "endDate"
+        | "endBeforeFirst"
+        | "tooSmall";
+    }
+  | { code: "noWorkingDay"; date: string };
 // A year of holidays in a row is a data error, not a schedule to search past.
 const MAX_WORKING_DAY_SEARCH = 366;
 
@@ -1657,36 +1688,37 @@ export function planDeliverySchedule(args: {
   end: { endDate: string } | { count: number };
   totalQuantity: number;
   holidays: ReadonlySet<string>;
-}): { data: PlannedDelivery[]; error: null } | { data: null; error: string } {
-  const refuse = (error: string) => ({ data: null, error }) as const;
-  const countError = `A delivery schedule has ${MIN_DELIVERIES} to ${MAX_DELIVERIES} deliveries.`;
+}):
+  | { data: PlannedDelivery[]; error: null }
+  | { data: null; error: DeliveryPlanError } {
+  const refuse = (error: DeliveryPlanError) => ({ data: null, error }) as const;
   const { frequency, end, totalQuantity, holidays } = args;
 
   const anchor = parseIsoDate(args.firstDate);
-  if (!anchor) return refuse("Enter a valid first delivery date.");
+  if (!anchor) return refuse({ code: "firstDate" });
   if (!Number.isFinite(totalQuantity) || totalQuantity <= 0) {
-    return refuse("Enter a total quantity above zero.");
+    return refuse({ code: "quantity" });
   }
   if (!deliveryScheduleFrequencies.includes(frequency)) {
-    return refuse("Choose how often the deliveries come.");
+    return refuse({ code: "frequency" });
   }
 
   const calculated: CalendarDate[] = [];
   if ("count" in end) {
     if (!Number.isInteger(end.count)) {
-      return refuse("Enter a whole number of deliveries.");
+      return refuse({ code: "countNotWhole" });
     }
     if (end.count < MIN_DELIVERIES || end.count > MAX_DELIVERIES) {
-      return refuse(countError);
+      return refuse({ code: "countRange" });
     }
     for (let k = 0; k < end.count; k++) {
       calculated.push(scheduledDeliveryDate(anchor, frequency, k));
     }
   } else {
     const endDate = parseIsoDate(end.endDate);
-    if (!endDate) return refuse("Enter a valid end date.");
+    if (!endDate) return refuse({ code: "endDate" });
     if (endDate.compare(anchor) < 0) {
-      return refuse("The end date is before the first delivery.");
+      return refuse({ code: "endBeforeFirst" });
     }
     // One row past the most allowed, so a longer schedule is refused rather
     // than cut short.
@@ -1699,7 +1731,7 @@ export function planDeliverySchedule(args: {
       calculated.length < MIN_DELIVERIES ||
       calculated.length > MAX_DELIVERIES
     ) {
-      return refuse(countError);
+      return refuse({ code: "countRange" });
     }
   }
 
@@ -1712,9 +1744,7 @@ export function planDeliverySchedule(args: {
   const extra = steps % rows;
   const stepsPerRow = (steps - extra) / rows;
   if (stepsPerRow === 0) {
-    return refuse(
-      "The total quantity is too small for this number of deliveries."
-    );
+    return refuse({ code: "tooSmall" });
   }
 
   const data: PlannedDelivery[] = [];
@@ -1731,7 +1761,10 @@ export function planDeliverySchedule(args: {
           ? before
           : nearestWorkingDay(calculatedDate, 1, holidays);
       if (!date) {
-        return refuse(`There is no working day near ${calculatedDate}.`);
+        return refuse({
+          code: "noWorkingDay",
+          date: calculatedDate.toString()
+        });
       }
     }
     data.push({
@@ -1742,6 +1775,94 @@ export function planDeliverySchedule(args: {
     previous = date;
   }
   return { data, error: null };
+}
+
+/**
+ * A delivery of a scheduled sales order line promised after `dueBy` waits for
+ * a later shipment. Past-due and undated deliveries ship, and so does every
+ * line outside a delivery schedule (`dueBy` is null for an unscheduled order).
+ */
+export function isDeliveryAfterDueBy(
+  line: { deliveryScheduleId: string | null; promisedDate: string | null },
+  dueBy: string | null
+): boolean {
+  return (
+    dueBy !== null &&
+    !!line.deliveryScheduleId &&
+    !!line.promisedDate &&
+    line.promisedDate.slice(0, 10) > dueBy
+  );
+}
+
+/**
+ * A goods line with quantity left to ship: what a shipment from its order
+ * takes. Quantities may arrive as NUMERIC strings from the database.
+ */
+export function isOpenGoodsLine(line: {
+  salesOrderLineType: string | null;
+  saleQuantity: number | string | null;
+  quantitySent: number | string | null;
+}): boolean {
+  return (
+    (schedulableLineTypes as readonly string[]).includes(
+      line.salesOrderLineType ?? ""
+    ) && Number(line.saleQuantity ?? 0) > Number(line.quantitySent ?? 0)
+  );
+}
+
+/** What ordering and grouping deliveries reads from a sales order line. */
+type DeliveryLineFields = {
+  deliveryScheduleId: string | null;
+  promisedDate: string | null;
+  sortOrder: number;
+};
+
+/** The deliveries of a schedule in order: by promised date, then line order. */
+export function compareDeliveries(
+  a: DeliveryLineFields,
+  b: DeliveryLineFields
+) {
+  return (
+    (a.promisedDate ?? "\uffff").localeCompare(b.promisedDate ?? "\uffff") ||
+    a.sortOrder - b.sortOrder
+  );
+}
+
+export type ScheduledLineEntry<L> =
+  | { type: "line"; line: L }
+  | { type: "schedule"; scheduleId: string; lines: L[] };
+
+/**
+ * Unscheduled lines in their order; the deliveries of a schedule together,
+ * where its first line sits, by promised date then line order.
+ */
+export function groupLinesBySchedule<L extends DeliveryLineFields>(
+  lines: L[]
+): ScheduledLineEntry<L>[] {
+  const byScheduleId = new Map<string, L[]>();
+  for (const line of lines) {
+    if (!line.deliveryScheduleId) continue;
+    const group = byScheduleId.get(line.deliveryScheduleId) ?? [];
+    group.push(line);
+    byScheduleId.set(line.deliveryScheduleId, group);
+  }
+  const entries: ScheduledLineEntry<L>[] = [];
+  const placed = new Set<string>();
+  for (const line of lines) {
+    const scheduleId = line.deliveryScheduleId;
+    if (!scheduleId) {
+      entries.push({ type: "line", line });
+      continue;
+    }
+    if (placed.has(scheduleId)) continue;
+    placed.add(scheduleId);
+    entries.push({
+      type: "schedule",
+      scheduleId,
+      lines: (byScheduleId.get(scheduleId) ?? []).toSorted(compareDeliveries)
+    });
+  }
+  return entries;
 }
 
 type DeliveryLineAmounts = Record<

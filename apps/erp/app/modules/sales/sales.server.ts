@@ -2953,8 +2953,7 @@ export const createSalesOrderLine = defineServiceFn({
   }
 });
 
-const deliveryScheduleRowsMessage =
-  "A delivery schedule has 2 to 120 deliveries.";
+const deliveryScheduleRowsMessage = `A delivery schedule has ${utils.MIN_DELIVERIES} to ${utils.MAX_DELIVERIES} deliveries.`;
 
 /**
  * Split a sales order line into dated delivery lines.
@@ -2962,22 +2961,28 @@ const deliveryScheduleRowsMessage =
  * @remarks
  * The line becomes the first delivery and one line is added for each other
  * row: every delivery keeps the line's unit price, and its shipping and
- * add-on costs split by quantity (the rounding difference on the last), so
- * the order total does not change. `rows` are the deliveries as the user
- * left them; they are written in date order. `frequency`, `startDate` and
- * `endDate` record how the rows were generated.
+ * add-on costs split by quantity (the rounding difference on the last).
+ * `rows` are the deliveries as the user left them; they are written in date
+ * order. Their total may differ from the line's quantity, which then changes
+ * it, and the order total with it. `frequency`, `startDate` and `endDate`
+ * record how the rows were generated.
  *
- * Refused while the order is locked, and for a line that has shipped, has a
- * job, or is in a schedule already. Each distinct delivery quantity is
- * checked against the sales rules first: an error, or a warning not
- * `acknowledged`, returns `violations` and changes nothing.
+ * Refused while the order is locked; for a line that is not a part,
+ * material, tool, fixture or consumable, or has no quantity; for a line that
+ * has shipped or is in a schedule already; and for one a reschedule would
+ * keep (`keptDeliveryLineIds`: a job, a shipment, an invoice and so on).
+ * Each distinct delivery quantity is checked against the sales rules first:
+ * an error, or a warning not `acknowledged`, returns `violations` and changes
+ * nothing.
  *
  * @mcp
  */
 export const scheduleSalesOrderLineDeliveries = defineServiceFn({
   input: deliveryScheduleInput.extend({
     salesOrderLineId: z.string().min(1),
-    rows: deliveryRowsSchema.min(2, { message: deliveryScheduleRowsMessage })
+    rows: deliveryRowsSchema
+      .min(utils.MIN_DELIVERIES, { message: deliveryScheduleRowsMessage })
+      .max(utils.MAX_DELIVERIES, { message: deliveryScheduleRowsMessage })
   }),
   permission: Permissions.Sales.SalesOrders.Create,
 
@@ -3000,7 +3005,7 @@ export const scheduleSalesOrderLineDeliveries = defineServiceFn({
     const locked = await service.unlockedSalesOrder(
       ctx,
       line.data.salesOrderId,
-      "Cannot change a locked sales order. Reopen it first."
+      utils.LOCKED_SALES_ORDER_MESSAGE
     );
     if (locked) return locked;
 
@@ -3043,14 +3048,15 @@ export const scheduleSalesOrderLineDeliveries = defineServiceFn({
  * Replace the deliveries of a delivery schedule.
  *
  * @remarks
- * A delivery that has shipped (any `quantitySent`) or has a job is kept as it
- * is. The other deliveries are replaced by `rows`, in date order: updated,
- * then added when there are more rows, or deleted when there are fewer. Their
- * shipping and add-on costs are split again over the new rows. Refused while
- * the order is locked. Sales rules are checked as in
- * `scheduleSalesOrderLineDeliveries`.
+ * A delivery another record names is kept as it is (`keptDeliveryLineIds`:
+ * shipped or invoiced, or on a job, a shipment, an invoice, a contract, a
+ * return or a non-conformance). The other deliveries are replaced by `rows`,
+ * in date order: updated, then added when there are more rows, or deleted
+ * when there are fewer. Their shipping and add-on costs are split again over
+ * the new rows. Refused while the order is locked. Sales rules are checked as
+ * in `scheduleSalesOrderLineDeliveries`.
  *
- * @mcp
+ * @mcp destructive
  */
 export const rescheduleSalesOrderDeliveries = defineServiceFn({
   input: deliveryScheduleInput.extend({
@@ -3080,7 +3086,7 @@ export const rescheduleSalesOrderDeliveries = defineServiceFn({
     const locked = await service.unlockedSalesOrder(
       ctx,
       salesOrderId,
-      "Cannot change a locked sales order. Reopen it first."
+      utils.LOCKED_SALES_ORDER_MESSAGE
     );
     if (locked) return locked;
 
@@ -3153,8 +3159,7 @@ export const deleteSalesOrderDeliverySchedule = defineServiceFn({
  * Each schedule has its `frequency`, `startDate` and `endDate`. Its deliveries
  * are the order's lines whose `deliveryScheduleId` is the schedule's id; the
  * schedule total is the sum of their `saleQuantity`. `keptLineIds` are the
- * deliveries a reschedule keeps: shipped or invoiced, or named by a job, a
- * shipment, an invoice, a contract, a return or a non-conformance.
+ * deliveries a reschedule keeps, as `keptDeliveryLineIds` decides them.
  *
  * @mcp read
  */
@@ -3193,6 +3198,8 @@ export const getSalesOrderDeliverySchedules = defineServiceFn({
  * The last day of the current planning week at the order's location. A
  * shipment from an order with a delivery schedule holds the deliveries due
  * by this date when no `dueBy` is given.
+ *
+ * @mcp read
  */
 export const getSalesOrderShipDueBy = defineServiceFn({
   input: z.object({ salesOrderId: z.string().min(1) }),
@@ -7289,13 +7296,17 @@ export const deleteSalesOrderLine = defineServiceFn({
   input: z.looseObject({ salesOrderLineId: z.string() }),
   permission: Permissions.Sales.SalesOrders.Full,
   async run(ctx, input) {
-    return unwrap(
+    const deleted = unwrap(
       ctx,
       await service.deleteSalesOrderLine(
         ctx.asCaller.supabase,
         input.salesOrderLineId
       )
     );
+    if (isServiceError(deleted)) return deleted;
+    // The last delivery of a schedule takes its schedule with it.
+    await service.deleteEmptyDeliverySchedules(ctx.asSystem.pg, ctx.company.id);
+    return deleted;
   }
 });
 
