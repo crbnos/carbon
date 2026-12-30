@@ -473,10 +473,16 @@ export class Part extends TestRecord<Made<typeof create>, Context> {
       await this.ui.sees("No data exists");
     },
 
-    /** What one storage unit holds of it: lots and quantities. */
+    /**
+     * What one storage unit holds of it: lots and quantities. A step marked
+     * done in the MES issues its parts in a background job, so the page is
+     * read again until it shows `texts`.
+     */
     holds: async (storageUnit: string, ...texts: string[]) => {
-      await this.app.goto(`/x/part/${this.made.id}/inventory`);
-      await this.ui.in("group", storageUnit).sees(...texts);
+      await expect(async () => {
+        await this.app.goto(`/x/part/${this.made.id}/inventory`);
+        await this.ui.in("group", storageUnit).sees(...texts);
+      }).toPass({ timeout: 30_000 });
     },
 
     /** Its lots of one batch number, each by its quantity and status. */
