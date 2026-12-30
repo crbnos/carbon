@@ -237,7 +237,7 @@ import {
   toStripeInvoiceLines
 } from "@carbon/stripe/send-sales-invoice.server";
 import { credit, debit } from "@carbon/utils/accounting";
-import { chunkArray } from "@carbon/utils/arrays";
+import { chunkArray, indexBy } from "@carbon/utils/arrays";
 import { calculateDueDate } from "@carbon/utils/calculate-due-date";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
@@ -16473,6 +16473,8 @@ async function readReopenedControls(
       .execute()
   ]);
 
+  const bookedByTarget = indexBy(booked, (row) => row.targetId);
+  const linesByTarget = Map.groupBy(paymentLines, (line) => line.targetId);
   const reopened = new Map<string, ReopenedControl>();
   for (const targetId of targetIds) {
     const rows = settlements.filter(
@@ -16481,16 +16483,15 @@ async function readReopenedControls(
     const settledByRows = rows
       .filter((row) => row.wasSettled)
       .reduce((total, row) => total + settledAmount(row), 0);
-    const lines = paymentLines.filter((line) => line.targetId === targetId);
+    const lines = linesByTarget.get(targetId) ?? [];
     // A force deleted payment left its journal and no row. One from after
     // the cutover comes to zero.
     const settledByDeleted = lines
       .filter((line) => !rows.some((row) => row.paymentId === line.paymentId))
       .reduce((total, line) => total + Math.abs(line.amount), 0);
-    const own = booked.find((row) => row.targetId === targetId);
     const settled = Math.max(
       settledByRows + settledByDeleted,
-      Math.abs(own?.amount ?? 0)
+      Math.abs(bookedByTarget.get(targetId)?.amount ?? 0)
     );
     if (settled <= EPSILON) continue;
     const amountByAccount = new Map<string | null, number>();

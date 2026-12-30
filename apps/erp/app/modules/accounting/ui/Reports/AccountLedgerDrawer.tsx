@@ -91,14 +91,14 @@ const AccountLedgerDrawer = ({
     navigate(search ? `${backTo}?${search}` : backTo);
   };
 
-  const periodLabel =
-    startDate && endDate
-      ? `${formatDate(startDate, undefined, locale)} – ${formatDate(endDate, undefined, locale)}`
-      : endDate
-        ? t`Through ${formatDate(endDate, undefined, locale)}`
-        : startDate
-          ? t`From ${formatDate(startDate, undefined, locale)}`
-          : t`All Time`;
+  const periodLabel = () => {
+    if (startDate && endDate) {
+      return `${formatDate(startDate, undefined, locale)} – ${formatDate(endDate, undefined, locale)}`;
+    }
+    if (endDate) return t`Through ${formatDate(endDate, undefined, locale)}`;
+    if (startDate) return t`From ${formatDate(startDate, undefined, locale)}`;
+    return t`All Time`;
+  };
 
   const accountClass = (account.class ?? "Asset") as AccountClass;
 
@@ -117,7 +117,7 @@ const AccountLedgerDrawer = ({
             {account.class && (
               <Badge variant="secondary">{account.class}</Badge>
             )}
-            <span>{periodLabel}</span>
+            <span>{periodLabel()}</span>
           </div>
         </DrawerHeader>
         <DrawerBody className="p-0 max-md:p-0">

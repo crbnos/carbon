@@ -70,18 +70,18 @@ const TrialBalanceList = memo(
       () => hasYearEndClose(getTrialBalanceRows(data, "")),
       [data]
     );
-    const columnLabels = translatedOnly
-      ? [t`Ending (${parentCurrency ?? "Translated"})`]
+    const nativeLabels = translatedOnly
+      ? []
       : [
           t`Beginning`,
           t`Debits`,
           t`Credits`,
           ...(showClose ? [t`Year-End Close`] : []),
-          t`Ending`,
-          ...(showTranslated
-            ? [t`Ending (${parentCurrency ?? "Translated"})`]
-            : [])
+          t`Ending`
         ];
+    const columnLabels = showTranslated
+      ? [...nativeLabels, t`Ending (${parentCurrency ?? "Translated"})`]
+      : nativeLabels;
     // Phones: one value column at a time, starting on Ending.
     const {
       isPhone,
@@ -90,7 +90,7 @@ const TrialBalanceList = memo(
       stepper
     } = useReportColumnStep({
       count: columnLabels.length,
-      initial: translatedOnly ? 0 : showClose ? 4 : 3,
+      initial: Math.max(0, nativeLabels.length - 1),
       label: (index) => columnLabels[index]
     });
     useRealtime("journal");

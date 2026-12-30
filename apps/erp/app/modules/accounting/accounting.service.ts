@@ -2228,8 +2228,9 @@ export async function getConsolidatedPeriodSeries(
 
   // An elimination entity has no books setup. Close it on its parent's
   // calendar so intercompany profit and its elimination move together.
+  const selectedIds = new Set(allIds);
   const selectedEliminations = (elimRows ?? []).filter((row) =>
-    allIds.includes(row.id)
+    selectedIds.has(row.id)
   );
   const parentByElimination = indexByMapped(
     selectedEliminations,
@@ -25861,9 +25862,7 @@ export async function resetAndRecostInventory(
   const preservedBySourceId = new Map(
     preservedLayers.map((layer) => [layer.sourceLayerId, layer])
   );
-  const postCutoverLayerIds = new Set(
-    ledger.filter((row) => Number(row.quantity) > 0).map((row) => row.id)
-  );
+  const ledgerById = indexBy(ledger, (row) => row.id);
   const postCutoverChildrenToRepoint: {
     childId: string;
     sourceLayerId: string;
@@ -25993,8 +25992,8 @@ export async function resetAndRecostInventory(
     for (const child of children) {
       const parentId = child.appliesToCostLedgerId;
       if (!parentId) continue;
-      if (postCutoverLayerIds.has(parentId)) {
-        const parentRow = ledger.find((row) => row.id === parentId)!;
+      const parentRow = ledgerById.get(parentId);
+      if (parentRow && Number(parentRow.quantity) > 0) {
         postEvents.push({
           kind: "child",
           createdAt: child.createdAt,
@@ -26206,7 +26205,6 @@ export async function resetAndRecostInventory(
   }
   const recost = recostOutbound(events, methodByPool, unitCostByPool);
 
-  const ledgerById = new Map(ledger.map((row) => [row.id, row]));
   const changed = recost.movements.filter(
     (movement) =>
       Math.abs(movement.delta) > EPSILON &&

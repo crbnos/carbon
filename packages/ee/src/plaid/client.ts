@@ -20,6 +20,14 @@ export function isPlaidConfigured() {
 export class PlaidSyncChanged extends Error {}
 export class PlaidItemGone extends BankFeedLoginRequired {}
 
+async function readPlaidBody(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    throw new Error("Plaid request failed");
+  }
+}
+
 /** Keep access tokens and upstream error details out of job results and logs. */
 export async function postPlaid<T>(
   path: string,
@@ -30,7 +38,6 @@ export async function postPlaid<T>(
     throw new Error("Plaid is not configured");
   }
   let response: Response;
-  let payload: unknown;
   try {
     response = await fetch(origin + path, {
       method: "POST",
@@ -44,12 +51,14 @@ export async function postPlaid<T>(
       redirect: "error",
       signal: AbortSignal.timeout(30_000)
     });
-    payload = await response.json();
   } catch {
     throw new Error("Plaid request failed");
   }
   if (!response.ok) {
-    const error = z.object({ error_code: z.string() }).safeParse(payload);
+    // Plaid returns retry and reconnect codes in the error body.
+    const error = z
+      .object({ error_code: z.string() })
+      .safeParse(await readPlaidBody(response));
     switch (error.data?.error_code) {
       case "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION":
         throw new PlaidSyncChanged("Plaid data changed during sync");
@@ -65,7 +74,7 @@ export async function postPlaid<T>(
         throw new Error(`Plaid request failed (HTTP ${response.status})`);
     }
   }
-  const result = schema.safeParse(payload);
+  const result = schema.safeParse(await readPlaidBody(response));
   if (!result.success) throw new Error("Plaid returned an invalid response");
   return result.data;
 }
