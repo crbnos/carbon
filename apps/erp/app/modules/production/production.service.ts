@@ -16,6 +16,7 @@ import {
   triggerReworkInput
 } from "@carbon/api/postings";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
+import { loadDemandStripes } from "@carbon/api/stock-stripes";
 import {
   type Database,
   fetchAllByIds,
@@ -96,6 +97,7 @@ import {
   productionRecordChanged,
   productionRecordSnapshotColumns
 } from "@carbon/database/production-record-reads";
+import { readRefill } from "@carbon/database/refill-reads";
 import type * as rows from "@carbon/database/rows";
 import {
   inOrder,
@@ -197,6 +199,7 @@ import {
 } from "@carbon/lib/production/refusal";
 import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
 import type { TimerDeps } from "@carbon/lib/production/timer";
+import { resolveWorkUnit } from "@carbon/lib/production/work-unit-resolve";
 import {
   asJobSource,
   type JobSource,
@@ -210,6 +213,8 @@ import {
   closeHolidays,
   downtimeOutages,
   type LadderShiftRow,
+  PLANNING_RUN_CHANGE_LIMIT,
+  type PlanningRunTrigger,
   remainingWorkHours,
   resolveLocationWindows,
   resolveWorkCenterWindows,
@@ -325,7 +330,7 @@ import {
   invokePosting,
   updateSortOrder
 } from "~/modules/shared/shared.service";
-import type { MethodType } from "~/modules/shared/types";
+import { DataType, type MethodType } from "~/modules/shared/types";
 import type { StorageItem } from "~/types";
 import { type Cursor, encodeCursor } from "~/utils/cursor";
 import { PAGE_SIZE } from "~/utils/pagination";
@@ -334,7 +339,8 @@ import {
   getGenericFilter,
   LIST_COUNT,
   listCount,
-  setGenericQueryFilters
+  setGenericQueryFilters,
+  takeQueryFilter
 } from "~/utils/query";
 import { ruleError, sanitize } from "~/utils/supabase";
 import {
@@ -3311,6 +3317,104 @@ export const PRODUCTION_PLANNING_PAGING: Paging = {
   ]
 };
 
+export const PLANNING_RUNS_PAGING: Paging = {
+  defaultSorts: [{ column: "startedAt", ascending: false }]
+};
+
+/**
+ * A run's columns, as the list and the drawer read them. One constant, so the
+ * item-filtered list (cast to the plain one's type) cannot drift from it.
+ */
+const PLANNING_RUN_COLUMNS =
+  "id, trigger, triggerReason, status, startedAt, completedAt, itemCount, plannedOrdersCreated, plannedOrdersUpdated, plannedOrdersDeleted, planningActionsCreated, planningActionsUpdated, planningActionsDeleted, openActionCount, errorMessage, createdBy" as const;
+const PLANNING_RUN_LIST_COLUMNS = `${PLANNING_RUN_COLUMNS}, createdAt` as const;
+
+/**
+ * The MRP run log, newest first. `search` matches the reason or the error. An
+ * `itemId` filter keeps the runs that changed a planned order of one of those
+ * items: an empty inner embed of `planningRunChange`, so a run's changes are
+ * matched but never read.
+ */
+export async function getPlanningRuns(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  args?: GenericQueryFilters & { search: string | null }
+) {
+  const { values: itemIds, filters } = takeQueryFilter(args?.filters, "itemId");
+  const unfiltered = client
+    .from("planningRun")
+    .select(PLANNING_RUN_LIST_COLUMNS, { count: listCount(args) });
+  let query = (
+    itemIds.length > 0
+      ? // the same columns; an empty embed adds no field to a row. A run
+        // matches when it changed the item's planned orders or its actions.
+        (client
+          .from("planningRun")
+          .select(
+            `${PLANNING_RUN_LIST_COLUMNS}, changedOrder:planningRunChange(), changedAction:planningRunActionChange()` as const,
+            { count: listCount(args) }
+          )
+          .in("changedOrder.itemId", itemIds)
+          .in("changedAction.itemId", itemIds)
+          .or(
+            "changedOrder.not.is.null,changedAction.not.is.null"
+          ) as unknown as typeof unfiltered)
+      : unfiltered
+  ).eq("companyId", companyId);
+
+  if (args?.search) {
+    query = query.or(
+      searchFilter(["triggerReason", "errorMessage"], args.search)
+    );
+  }
+
+  if (args) {
+    query = setGenericQueryFilters(
+      query,
+      { ...args, filters },
+      PLANNING_RUNS_PAGING
+    );
+  }
+
+  return query;
+}
+
+/** One MRP run of the log. */
+export async function getPlanningRun(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  planningRunId: string
+) {
+  return client
+    .from("planningRun")
+    .select(PLANNING_RUN_COLUMNS)
+    .eq("companyId", companyId)
+    .eq("id", planningRunId)
+    .single();
+}
+
+/**
+ * The planned orders one MRP run changed, by item and due date. A run keeps at
+ * most PLANNING_RUN_CHANGE_LIMIT of them, so one read has them all.
+ */
+export async function getPlanningRunChanges(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  planningRunId: string
+) {
+  return client
+    .from("planningRunChange")
+    .select(
+      "id, change, plannedOrderId, orderType, planningSegmentId, quantity, previousQuantity, scrapQuantity, previousScrapQuantity, dueDate, previousDueDate, releaseDate, previousReleaseDate, supplierId, previousSupplierId, itemId, locationId, item(readableIdWithRevision, name), location(name), supplier:supplier!planningRunChange_supplierId_fkey(name), previousSupplier:supplier!planningRunChange_previousSupplierId_fkey(name)"
+    )
+    .eq("companyId", companyId)
+    .eq("planningRunId", planningRunId)
+    .order("itemId")
+    .order("dueDate")
+    .order("id")
+    .limit(PLANNING_RUN_CHANGE_LIMIT);
+}
+
 export async function getProductionPlanning(
   client: SupabaseClient<Database>,
   locationId: string,
@@ -4220,6 +4324,9 @@ export async function runMRP(
     id: string;
     companyId: string;
     userId: string;
+    /** What started the run, for the MRP run log. */
+    trigger: PlanningRunTrigger;
+    triggerReason?: string;
   }
 ) {
   // Run MRP IN-PROCESS (Node). The caller's service-role client does
@@ -4257,7 +4364,8 @@ export async function requestMrpRun(ctx: ServiceContext, reason: string) {
     const { trigger } = await import("@carbon/jobs");
     await trigger("mrp-requested", {
       companyId: ctx.company.id,
-      userId: ctx.auditUserId
+      userId: ctx.auditUserId,
+      reason
     });
   } catch (error) {
     logger.error("Failed to queue an MRP run", {
@@ -4284,7 +4392,9 @@ export async function replanAfterChange(
     type: "company",
     id: ctx.company.id,
     companyId: ctx.company.id,
-    userId: ctx.auditUserId
+    userId: ctx.auditUserId,
+    trigger: "Replan",
+    triggerReason: reason
   });
   if (mrp.error) {
     logger.error("MRP failed after a planning input changed", {
@@ -18328,7 +18438,7 @@ export async function getJobToResume(
   return client
     .from("job")
     .select(
-      "status, quantity, salesOrderLineId, fixedAssetClassId, fixedAssetId, item!job_itemId_fkey(itemTrackingType, itemReplenishment(manufacturingBlocked))"
+      "status, jobId, quantity, salesOrderLineId, fixedAssetClassId, fixedAssetId, item!job_itemId_fkey(itemTrackingType, itemReplenishment(manufacturingBlocked))"
     )
     .eq("id", jobId)
     .eq("companyId", companyId)
@@ -35813,8 +35923,228 @@ export async function getJobMaterialIssue(
   return job && item ? { job, item, lines } : null;
 }
 
+/** A batch issue needs one open serial at the operation or one live output lot. */
+export async function resolveIssueOutput(
+  ctx: ServiceContext,
+  args: { jobOperationId: string; jobMakeMethodId: string; jobName?: string }
+) {
+  const companyId = ctx.company.id;
+  const work = await resolveWorkUnit({
+    client: ctx.asSystem.supabase,
+    companyId,
+    operationId: args.jobOperationId,
+    mode: "require"
+  });
+  if (work.kind === "refuse") return new RuleError({ message: work.message });
+  if (work.kind === "unit") return work.unitId;
+
+  const units = await getLiveMakeMethodUnits(ctx.asSystem.pg, {
+    companyId,
+    jobMakeMethodId: args.jobMakeMethodId
+  });
+  if (units.length === 1) return units[0]!;
+  return new RuleError({
+    message: !args.jobName
+      ? "The job must have one open output unit. Issue the material at the station."
+      : units.length === 0
+        ? `${args.jobName} has no unit to issue into.`
+        : `${args.jobName} has more than one unit to issue into. Issue it at the station.`
+  });
+}
+
+/** A refill belongs to the bin on a single material line. Serializing on the
+ * transfer also makes a retried workflow see the first run's Consume activity. */
+export async function applyBatchRefill(
+  ctx: ServiceContext,
+  input: {
+    stockTransferId: string;
+    jobId: string;
+    itemId: string;
+    jobOperationId?: string;
+    rateField?: string;
+  },
+  consume: boolean
+) {
+  const { jobId, stockTransferId, itemId, jobOperationId, rateField } = input;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  const db = ctx.asSystem.pg;
+  return withTransaction(db, async (trx) => {
+    const transfer = await trx
+      .selectFrom("stockTransfer")
+      .select(["status", "locationId", "completedAt"])
+      .where("companyId", "=", companyId)
+      .where("id", "=", stockTransferId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!transfer)
+      throw new NotFoundError({ message: "Stock transfer not found." });
+    if (transfer.status !== "Completed" || !transfer.completedAt)
+      throw new RuleError({ message: "The stock transfer must be completed." });
+    const job = await trx
+      .selectFrom("job")
+      .select(["id", "jobId", "status", "locationId", "projectId"])
+      .where("companyId", "=", companyId)
+      .where("id", "=", jobId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!job) throw new NotFoundError({ message: "Job not found." });
+    if (transfer.locationId !== job.locationId)
+      return {
+        id: jobId,
+        skipped: true,
+        summary: "The transfer is outside the job’s location. Nothing changed."
+      };
+    const lines = await trx
+      .selectFrom("jobMaterial as m")
+      .select([
+        "m.id",
+        "m.storageUnitId",
+        "m.jobOperationId",
+        "m.jobMakeMethodId",
+        "m.unitOfMeasureCode as stockUnit"
+      ])
+      .where("m.companyId", "=", companyId)
+      .where("m.jobId", "=", jobId)
+      .where("m.itemId", "=", itemId)
+      .where("m.methodType", "!=", "Make to Order")
+      .$if(!!jobOperationId, (q) =>
+        q.where("m.jobOperationId", "=", jobOperationId!)
+      )
+      .limit(2)
+      .execute();
+    const [line] = lines;
+    if (
+      !line ||
+      lines.length !== 1 ||
+      !line.jobOperationId ||
+      !line.stockUnit ||
+      !line.storageUnitId
+    )
+      throw new ValidationError({
+        message:
+          "Choose one job material with an operation and an assigned storage unit."
+      });
+    const keys = {
+      companyId,
+      jobId,
+      itemId,
+      stockTransferId,
+      materialId: line.id,
+      jobOperationId: line.jobOperationId,
+      jobMakeMethodId: line.jobMakeMethodId,
+      stockUnit: line.stockUnit,
+      storageUnitId: line.storageUnitId,
+      locationId: job.locationId
+    };
+    const refill = await readRefill(trx, keys);
+    if (refill.kind === "skip")
+      return { id: jobId, skipped: true, summary: refill.message };
+    if (refill.kind === "refuse")
+      throw new ValidationError({ message: refill.message });
+    // The original output may have finished since this transfer was posted.
+    if (consume) {
+      const replay = await trx
+        .selectFrom("trackedActivity")
+        .select([
+          sql<string>`attributes ->> 'Previous Batch'`.as("previous"),
+          sql<string>`attributes ->> 'Incoming Batch'`.as("incoming")
+        ])
+        .where("companyId", "=", companyId)
+        .where("type", "=", "Consume")
+        .where("sourceDocument", "=", "Job Material")
+        .where("sourceDocumentId", "=", line.id)
+        .where(
+          sql<string>`attributes ->> 'Refill Transfer'`,
+          "=",
+          stockTransferId
+        )
+        .executeTakeFirst();
+      if (replay) {
+        if (
+          replay.previous !== refill.trackedEntityId ||
+          replay.incoming !== refill.incomingId
+        )
+          throw new ValidationError({
+            message: "This transfer already closed a different batch."
+          });
+        return {
+          id: jobId,
+          skipped: true,
+          summary: "This refill already consumed the previous batch."
+        };
+      }
+    }
+    if (!jobStatus.is("issuable", job.status))
+      throw new RuleError({ message: "This job no longer accepts material." });
+
+    let fieldName: string | undefined;
+    if (rateField) {
+      const field = await trx
+        .selectFrom("customField")
+        .select("name")
+        .where("companyId", "=", companyId)
+        .where("table", "=", "job")
+        .where("id", "=", rateField)
+        .where("active", "=", true)
+        .where("dataTypeId", "=", DataType.Numeric)
+        .forShare()
+        .executeTakeFirst();
+      if (!field)
+        throw new ValidationError({
+          message: "Select an active numeric Job custom field."
+        });
+      fieldName = field.name;
+    }
+    let summary = "";
+    if (consume && refill.remaining > 0) {
+      const parentTrackedEntityId = await resolveIssueOutput(ctx, keys);
+      if (parentTrackedEntityId instanceof RuleError)
+        throw parentTrackedEntityId;
+      const { issued } = await inventoryPostings.consumeRefillRemainder(trx, {
+        ...keys,
+        db,
+        userId,
+        parentTrackedEntityId,
+        trackedEntityId: refill.trackedEntityId,
+        incomingId: refill.incomingId,
+        projectId: refill.projectId,
+        remaining: refill.remaining
+      });
+      summary = `Issued ${issued} ${line.stockUnit} from the previous batch to ${job.jobId}.`;
+    } else {
+      await inventoryPostings.lockRefillMaterial(trx, keys);
+      const stripes = await loadDemandStripes(trx, companyId, job.projectId);
+      if (!stripes.includes(refill.projectId))
+        throw new ValidationError({
+          message: "This stock belongs to another project."
+        });
+      // A fully used batch still has a rate for the next workflow step to calculate.
+      if (consume) summary = "The previous batch was already empty.";
+    }
+    if (rateField) {
+      // A repeated calculation must not emit another job change.
+      const value = JSON.stringify({ [rateField]: refill.rate });
+      await trx
+        .updateTable("job")
+        .set({
+          customFields: sql`coalesce("customFields", '{}'::jsonb) || ${value}::jsonb`,
+          updatedBy: userId,
+          updatedAt: datetime.timestamp()
+        })
+        .where("companyId", "=", companyId)
+        .where("id", "=", jobId)
+        .where(sql<boolean>`("customFields" @> ${value}::jsonb) IS NOT TRUE`)
+        .execute();
+      summary =
+        `${summary} ${fieldName}: ${refill.rate} ${line.stockUnit} per day.`.trim();
+    }
+    return { id: jobId, summary };
+  });
+}
+
 /** The ids of a make method's units that are not consumed, rejected or scrapped. */
-export async function getLiveMakeMethodUnits(
+async function getLiveMakeMethodUnits(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; jobMakeMethodId: string }
 ): Promise<string[]> {
@@ -35886,4 +36216,103 @@ export async function auditTraceabilityCorrection(
       error
     });
   }
+}
+
+/**
+ * The planned orders a run's changes name, as they are now: still Planned,
+ * Firm, or Converted to a job or a purchase order line. An id not found was
+ * deleted since. `plannedOrderIds` is bounded by PLANNING_RUN_CHANGE_LIMIT.
+ */
+export async function getPlannedOrdersNow(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  plannedOrderIds: string[]
+) {
+  return fetchAllByIds(plannedOrderIds, (batch) =>
+    client
+      .from("plannedOrder")
+      .select(
+        "id, status, job!plannedOrder_jobId_fkey(id, jobId), purchaseOrderLine!plannedOrder_purchaseOrderLineId_fkey(purchaseOrder!purchaseOrderLine_purchaseOrderId_fkey(id, purchaseOrderId))"
+      )
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
+}
+
+/**
+ * The planning actions one MRP run created, updated or deleted
+ * (`planningRunActionChange`), by item and date, the run's first
+ * PLANNING_RUN_CHANGE_LIMIT.
+ */
+export async function getPlanningRunActionChanges(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  planningRunId: string
+) {
+  return client
+    .from("planningRunActionChange")
+    .select(
+      "id, change, planningActionId, type, status, planningSegmentId, suggestedQuantity, suggestedDate, latestOrderDate, supplierId, plannedOrderId, jobId, purchaseOrderLineId, policyName, reason, routine, fieldChanges, itemId, locationId, item(readableIdWithRevision, name, replenishmentSystem), location(name), supplier:supplier!planningRunActionChange_supplierId_fkey(name)"
+    )
+    .eq("companyId", companyId)
+    .eq("planningRunId", planningRunId)
+    .order("itemId")
+    .order("suggestedDate")
+    .order("id")
+    .limit(PLANNING_RUN_CHANGE_LIMIT);
+}
+
+/**
+ * The planning actions a run's changes name, as they are now: Open,
+ * Dismissed or Actioned. An id not found was deleted since.
+ * `planningActionIds` is bounded by PLANNING_RUN_CHANGE_LIMIT.
+ */
+export async function getPlanningActionsNow(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  planningActionIds: string[]
+) {
+  return fetchAllByIds(planningActionIds, (batch) =>
+    client
+      .from("planningAction")
+      .select("id, status")
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
+}
+
+/** Jobs by id, for the readable number a run's change names. */
+export async function getJobNumbers(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  jobIds: string[]
+) {
+  return fetchAllByIds(jobIds, (batch) =>
+    client
+      .from("job")
+      .select("id, jobId")
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
+}
+
+/** Purchase order lines by id, with their order's number. */
+export async function getPurchaseOrderLineNumbers(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  purchaseOrderLineIds: string[]
+) {
+  return fetchAllByIds(purchaseOrderLineIds, (batch) =>
+    client
+      .from("purchaseOrderLine")
+      .select(
+        "id, purchaseOrder:purchaseOrder!purchaseOrderLine_purchaseOrderId_fkey(id, purchaseOrderId)"
+      )
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
 }

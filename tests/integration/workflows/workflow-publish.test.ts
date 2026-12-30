@@ -6,6 +6,7 @@
 
 // A published workflow runs as its owner, so only its owner publishes it.
 import { type Company, USER, seedBatch } from "@tests/helpers/company";
+import { refillSteps } from "@tests/helpers/refill";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import {
@@ -14,7 +15,7 @@ import {
   publishWorkflowVersion
 } from "~/modules/workflows/workflows.service";
 
-/** A workflow of `USER`'s with one version holding only a trigger. */
+/** A workflow of `USER`'s with one draft version. */
 async function workflow(company: Company, key: string) {
   const workflowId = `${company.prefix}-wf-${key}`;
   const versionId = `${company.prefix}-wfv-${key}`;
@@ -82,6 +83,59 @@ test("a workflow editor can look up records but cannot run another owner's draft
     status: 404,
     message: "Workflow not found"
   });
+});
+
+test("publishing a rate condition requires the company's active job field", async ({
+  company,
+  client,
+  db
+}) => {
+  const draft = await workflow(company, "rate");
+  const { companyId } = company;
+  const rateField = company.prefix + "-rate";
+  const { definition } = refillSteps(
+    company,
+    { jobId: "job", itemId: "item", stockTransferId: "transfer", rateField },
+    USER,
+    "combined"
+  );
+  await seedBatch(company, async (trx) => {
+    await trx
+      .insertInto("customField")
+      .values({
+        id: rateField,
+        name: "Daily usage",
+        table: "job",
+        dataTypeId: 4,
+        active: false,
+        companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .updateTable("workflowVersion")
+      .set({
+        formatVersion: definition.formatVersion,
+        nodes: JSON.stringify(definition.nodes),
+        edges: JSON.stringify(definition.edges)
+      })
+      .where("companyId", "=", companyId)
+      .where("id", "=", draft.versionId)
+      .execute();
+  });
+  const publish = () =>
+    publishWorkflowVersion(client, db, { ...draft, companyId, userId: USER });
+  expect(await publish()).toMatchObject({
+    ok: false,
+    issues: [{ code: "UNKNOWN_VARIABLE", nodeId: "rate" }]
+  });
+  await db
+    .updateTable("customField")
+    .set({ active: true })
+    .where("companyId", "=", companyId)
+    .where("id", "=", rateField)
+    .execute();
+  expect(await publish()).toEqual({ ok: true, issues: [], scheduled: false });
 });
 
 test("only the owner publishes a workflow, and only its own version in its own company", async ({

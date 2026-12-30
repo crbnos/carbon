@@ -16,6 +16,13 @@ export type PinnedInUser = {
   pinnedAt: number;
 };
 
+/** A person the console operator picker lists. */
+export type ConsoleOperator = {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+};
+
 export type UserContext = {
   locationId: string;
   companyId: string;

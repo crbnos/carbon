@@ -56,6 +56,15 @@ export function pickControl(
   return "literal";
 }
 
+/** An empty picker still holds its saved value until the author removes it. */
+export function canClearUnavailableOption(input: {
+  value: ValueOrRef | undefined;
+  required?: boolean;
+  isReadOnly?: boolean;
+}): boolean {
+  return input.value !== undefined && !input.required && !input.isReadOnly;
+}
+
 const BARE_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Stored dates are the `YYYY-MM-DD` the picker itself writes. Anything else is a

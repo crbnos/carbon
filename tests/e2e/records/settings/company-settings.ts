@@ -72,6 +72,20 @@ export function companySettings({ app, ui }: RecordContext) {
       await app.goto("/x/settings/accounting");
       await ui.save(leasePolicy, { leaseShortTermExpedient: on });
     },
+    /** The title the company's `documentType` template prints in its
+     *  header, in Settings → Templates. The editor names the title's box by
+     *  its default, `named`; typed back to it, the title follows the
+     *  default again. */
+    async templateTitle(
+      documentType: "serviceJobEstimate",
+      named: string,
+      title: string
+    ) {
+      await app.goto(`/x/templates/${documentType}`);
+      await ui.press("Header");
+      await ui.type(named, title);
+      await ui.press("Save", { saves: true });
+    },
     /** Turns pre-selecting tracked material in the MES on or off. */
     async preselectMaterial(on: boolean) {
       await app.goto(production);

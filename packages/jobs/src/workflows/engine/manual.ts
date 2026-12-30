@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  createWorkflowCatalog,
-  type RunTrigger,
-  type WorkflowDefinition
+import type {
+  RunTrigger,
+  WorkflowCatalog,
+  WorkflowDefinition
 } from "@carbon/ee/workflows";
 import { datetime } from "@carbon/utils/datetime";
 import { nanoid } from "nanoid";
@@ -27,6 +27,7 @@ export type ManualRunResult = {
  * those side effects are real — the same run history, flagged `isTest`.
  */
 export async function executeManualWorkflowRun(params: {
+  catalog: WorkflowCatalog;
   definition: WorkflowDefinition;
   companyId: string;
   companyGroupId: string;
@@ -87,7 +88,7 @@ export async function executeManualWorkflowRun(params: {
         runId: run.id,
         companyId: params.companyId
       }),
-      catalog: createWorkflowCatalog(),
+      catalog: params.catalog,
       logger: params.logger,
       triggerNodeId: params.triggerNodeId
     });

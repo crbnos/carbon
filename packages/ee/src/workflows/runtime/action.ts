@@ -38,6 +38,9 @@ export const actionExecutor: NodeExecutor<ActionNode> = {
     if (!outcome.ok) {
       return { status: "Failed", error: outcome.error, handle: FAILURE_HANDLE };
     }
+    if ("skipped" in outcome) {
+      return { status: "Skipped", reason: outcome.summary };
+    }
 
     return {
       status: "Succeeded",

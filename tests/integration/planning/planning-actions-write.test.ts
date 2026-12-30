@@ -331,12 +331,73 @@ describe("writePlanningActions", () => {
     expect(stored.map((a) => a.id)).toContain(actioned);
   });
 
-  // Assign and Action do not take the run's lock.
+  // What the run log keeps of the write (`planningRunActionChange`): a
+  // deleted action is gone from `planningAction`, so its row there is the
+  // only record of it.
+  test("reports each action it wrote: a new action's id, every column an update changed, and a deleted action's values", async () => {
+    await seedPlanningAction(f, {
+      key: "updated",
+      type: "Order",
+      periodId: week.id,
+      suggestedQuantity: 10,
+      reason: "Below reorder point"
+    });
+    const gone = await seedPlanningAction(f, {
+      key: "gone",
+      type: "Make",
+      periodId: week.id,
+      status: "Dismissed"
+    });
+
+    const diff = await write([
+      candidate({
+        type: "Order",
+        suggestedQuantity: 12,
+        reason: "Below reorder point"
+      }),
+      candidate({ type: "Order", planningSegmentId: "segment" })
+    ]);
+
+    const inserted = await f.db
+      .selectFrom("planningAction")
+      .select("id")
+      .where("companyId", "=", f.companyId)
+      .where("planningSegmentId", "=", "segment")
+      .executeTakeFirstOrThrow();
+    expect(diff?.changes).toMatchObject([
+      {
+        change: "Created",
+        planningActionId: inserted.id,
+        type: "Order",
+        planningSegmentId: "segment",
+        status: "Open",
+        fieldChanges: null
+      },
+      {
+        change: "Updated",
+        planningActionId: `${f.prefix}-action-updated`,
+        suggestedQuantity: 12,
+        reason: "Below reorder point",
+        routine: false,
+        fieldChanges: { suggestedQuantity: { from: 10, to: 12 } }
+      },
+      {
+        change: "Deleted",
+        planningActionId: gone,
+        type: "Make",
+        status: "Dismissed",
+        fieldChanges: null
+      }
+    ]);
+  });
+
+  // Assign and Action do not take the run's lock. The run log reports what
+  // the statements did, not what the diff asked.
   for (const [name, candidates] of [
     ["update", () => [candidate({ type: "Order" })]],
     ["delete", () => []]
   ] as const) {
-    test(`its ${name} leaves an action a person actioned after the read`, async ({
+    test(`its ${name} leaves an action a person actioned after the read, and does not report it`, async ({
       connect
     }) => {
       const id = await seedPlanningAction(f, {
@@ -344,7 +405,7 @@ describe("writePlanningActions", () => {
         type: "Order",
         periodId: week.id
       });
-      await whilePersonChanges(
+      const written = await whilePersonChanges(
         connect,
         (trx) =>
           trx
@@ -357,10 +418,15 @@ describe("writePlanningActions", () => {
       expect(await actionsOf(f.companyId)).toMatchObject([
         { id, status: "Actioned", suggestedQuantity: 10 }
       ]);
+      expect(written).toMatchObject({
+        updates: [],
+        deleteIds: [],
+        changes: []
+      });
     });
   }
 
-  test("keeps the assignee a person chose after the read, and updates the rest", async ({
+  test("keeps the assignee a person chose after the read, updates the rest, and reports only the rest", async ({
     connect
   }) => {
     const id = await seedPlanningAction(f, {
@@ -368,7 +434,7 @@ describe("writePlanningActions", () => {
       type: "Order",
       periodId: week.id
     });
-    await whilePersonChanges(
+    const written = await whilePersonChanges(
       connect,
       (trx) =>
         trx
@@ -385,6 +451,11 @@ describe("writePlanningActions", () => {
         .where("id", "=", id)
         .execute()
     ).toEqual([{ assignee: null, suggestedQuantity: 5 }]);
+    expect(written?.changes).toHaveLength(1);
+    expect(written?.changes[0]?.fieldChanges).toHaveProperty(
+      "suggestedQuantity"
+    );
+    expect(written?.changes[0]?.fieldChanges).not.toHaveProperty("assignee");
   });
 
   // A run that started later read newer inputs: this one's plan is older.

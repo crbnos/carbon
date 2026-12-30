@@ -22,7 +22,7 @@ cd tests && pnpm exec vitest list integration/planning
 ```
 
 - More database tests: `tests/integration/production/`, `tests/integration/projects/` and `tests/integration/resources/` (the files named settle-new-supply, transfer-planning-actions, move-action-pegs and location-planning-fence).
-- Browser tests of Material Planning: `tests/e2e/purchasing/planning.e2e.ts` (a reorder policy's order; Order from the drawer after Reschedule from today; Apply of a Cancel; Dismiss and Reopen; Firm and Unfirm), `tests/e2e/production/planning.e2e.ts` (Make from the drawer, then Release) and `tests/e2e/items/supersession.e2e.ts`.
+- Browser tests of Material Planning: `tests/e2e/purchasing/planning.e2e.ts` (a reorder policy's order; Order from the drawer after Reschedule from today; Apply of a Cancel; Dismiss and Reopen; Firm and Unfirm), `tests/e2e/production/planning.e2e.ts` (Make from the drawer, then Release), `tests/e2e/production/planning-run.e2e.ts` (an MRP run lists the part it planned, which opens it in Material Planning) and `tests/e2e/items/supersession.e2e.ts`.
 
 ## Rules no test proves yet
 
@@ -37,10 +37,12 @@ cd tests && pnpm exec vitest list integration/planning
 ## Where to start reading
 
 - How a key nets and explodes: `explodeBom`.
+- What a run reports: `writePlanningRun`, read by `getPlanningRuns`; the planned orders it changed: `plannedOrderChanges`, read by `getPlanningRunChanges`; the actions it changed: `planningActionChanges`, read by `getPlanningRunActionChanges`.
 - Which planned orders a run suggests: `createPlanSupply`, then `writePlannedOrderDiff`.
 - The worklist: `generatePlanningActions`, one row in `deriveRowActions`.
 - Ordering from the grid: `orderPlannedJobs`, `orderPlannedPurchases`, then `settleNewSupplyPlanningActions`.
 - What the drawers suggest: `plannedOrdersFromActions`, `productionOrdersFromActions`.
+- Firm / Unfirm in the drawers: on the suggested row that stands for a planned order (`useSuggestedPlannedOrders`, `plannedOrderChangeOf`), which also keeps the planner's draft through the re-plan (`draftChangesOf`); the reads and the view held while a change settles in `useDrawerPlannedOrders`; the rest, inside the horizon, in Not being ordered (`notOrderedPlannedOrderRows`).
 - Grid state: `usePlanningActions`, `usePlanningRowDrafts`.
 
 ## Domain terms
@@ -50,6 +52,7 @@ cd tests && pnpm exec vitest list integration/planning
 - Reorder-point items — Fixed Reorder Quantity and Maximum Quantity. They never plan a forecast (`planDemandForecast`). With the company's `planReorderPointItemsFromStock` on, their common segment plans from on-hand and open supply alone: no demand nets (`demandExcluded` in `explodeBom`, the `stock_only` CTE of the planning RPCs, `generatePlanningActions`). Their demand rows are still written, and their own planned orders still explode to children. An item that gets no planned order (built inline as Make to Order, superseded) still nets and explodes its demand. A project without project stock is demand in the common segment, so it is excluded too. Delivery date promising still counts the demand.
 - `supplyForecast` — the Order buttons write it; a run only deletes it.
 - Planned orders — `plannedOrder`: Make or Buy supply MRP suggests, in the common segment, for an item on the planning grid (`eligibleOf`). The week's Order / Make action sums them and names none; a change action on a held one carries `plannedOrderId`. An order placed converts them (`convertPlannedOrdersForActions`). A planned order is never frozen.
+- Pull-in limit — `companySettings.reschedulePullInLimitDays` (default 14, NULL no limit; `pullInLimitOf`). In the coverage walk (`walkOrderCoverage`), an open or held order landing more than the limit after a need does not cover it when a new order could arrive first (today plus the lead time, or the fence). The need becomes new supply, and the order is matched to later needs: no Expedite, but a Defer or Cancel when they are further off or none is left. The earliest new arrival is the fence end plus the lead time to the day (`earliestNewSupplyDate`), not its week's start, so the order the fence moved stays the need's cover. A limit under the tolerance is read as the tolerance (`pullInOf`).
 - Fence and horizon — the time fence (`planningTimeFenceDays`) holds planned orders in the engine. The horizon (`planningHorizonDays`) only filters what the grids show. At both, 0 means none.
 - Horizon gap — the engine plans 72 weeks, the worklist 48. A planned order due after week 48 gets no Order / Make.
 - Plan-line demand — `openProjectMaterialLines`: plan-line materials of open elements, every method but Make to Order. A PO line the project consumes at receipt is not supply, so it comes off the line's demand (`purchase_order_line_consumed_by_project`).
@@ -69,7 +72,7 @@ cd tests && pnpm exec vitest list integration/planning
 ## How it connects
 
 - @carbon/planning — the engine; its guide has the run, lock and snapshot.
-- production — `runMRP` is the one way in; owns planned order changes.
+- production — `runMRP` is the one way in; owns planned order changes; lists the run log (`planning-runs.tsx`) and one run's changes (`planning-runs.$runId.tsx`, loaded by `loadPlanningRun`); purchasing lists the same log at `/x/purchasing/planning-runs`.
 - purchasing — one PO per supplier per week (`findPlanningPurchaseOrder`).
 - projects — a Transfer action becomes a Draft transfer (`applyTransferPlanningActions`); pegs follow the order (`moveActionPegsToSupply`).
 - inventory — on-hand is `itemStockQuantities` less `quantityNonNettable`.

@@ -1677,6 +1677,8 @@ function SerialForm({
   const latestBoxes = useRef(serialBoxes);
   latestBoxes.current = serialBoxes;
   const dateTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  // The boxes whose date waits to be saved: busy, as one on its way is.
+  const [datesWaiting, setDatesWaiting] = useState<number[]>([]);
   useEffect(() => {
     const timers = dateTimers.current;
     return () => {
@@ -1689,11 +1691,13 @@ function SerialForm({
     onDateEdit(box.index, date, box.unit?.expirationDate ?? "");
     const key = `date:${line.id}:${box.index}`;
     saves?.mark(key);
+    setDatesWaiting((prev) => [...new Set(prev).add(box.index)]);
     clearTimeout(dateTimers.current.get(box.index));
     dateTimers.current.set(
       box.index,
       setTimeout(() => {
         dateTimers.current.delete(box.index);
+        setDatesWaiting((prev) => prev.filter((index) => index !== box.index));
         const current = latestBoxes.current[box.index];
         if (current?.number.trim()) {
           updateSerialNumber(box.index, current.number, date);
@@ -1802,7 +1806,11 @@ function SerialForm({
               <Input
                 placeholder={`Serial ${index + 1}`}
                 aria-label={t`Serial number ${index + 1} for ${itemReadableId}`}
-                aria-busy={saving.includes(index) || undefined}
+                aria-busy={
+                  saving.includes(index) ||
+                  datesWaiting.includes(index) ||
+                  undefined
+                }
                 isDisabled={isReadOnly}
                 value={box.number}
                 onChange={(e) => {

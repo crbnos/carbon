@@ -16,6 +16,7 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 
 - Who may read an edit, and that no role can write one or a template: `tests/integration/sql/document-edit-authz.test.sql`.
 - A production record's edit: one per job, saved on any status and after Confirm, printed by every version, deleted with the job: `tests/integration/production/production-record-document-edit.test.ts`.
+- A service job's estimate edit: printed over the company template, deleted with the job: `tests/integration/service/service-job-estimate-document-edit.test.ts`.
 - A rental agreement's invoice edit: the sample invoice, the copy onto each drafted invoice (every saved row value on each rent line, a user's Line Details kept, charge lines unchanged, no saved Issue Date or Due Date), a later change leaving drafted invoices as they were, deleted with the agreement: `tests/integration/sales/rental-agreement-invoice-edit.test.ts`.
 - Every word each sample document prints: `packages/documents/src/pdf/preview-documents.test.ts` (snapshots).
 - The tracking label in ZPL: `packages/documents/src/zpl/productLabelZPL.test.ts`.
@@ -73,7 +74,7 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 
 - settings — `saveDocumentTemplate`, `saveDocumentEdit`, `getDocumentEditor` (`settings.server.ts`); the server saves both tables as the system after it validates.
 - file routes — every page document's renderer applies the edit, so the PDF, the PDF saved at send time and the email attachment print the same words (`.claude/rules/pdf-generation-patterns.md`).
-- printing — the queued `trackingLabel` uses the company template (`renderItemBuiltIn`, `packages/printing/docs/printing-system.md`).
+- printing — the queued `trackingLabel` uses the company template (`documentTypePrinters`, `packages/printing/docs/printing-system.md`).
 - sales — a quote revision copies the edit in the transaction that makes it (`copyDocumentEdit`, whose `mapValueEdits` rewrites its row keys with `rewriteValueEditRowKeys`), as a company restore does.
 - sales — a rental agreement has one invoice edit (`documentId` is the agreement's id). Each invoice the agreement drafts gets a copy in the drafting transaction (`copyDocumentEdit`, whose `mapValueEdits` is `rentalInvoiceValueEdits`). Each unit row goes, with every saved value, to each rent line of that unit (`rentalInvoiceValueEdits`). Changed wording prints the line's period below it, unless the row sets its own Line Details. The copy drops the Issue Date and the Due Date. The Next Invoice preview and the editor's sample print with the same mapping (`renderRentalInvoicePreviewPdf`).
 - production — a job has one production record edit (`documentId` is the job's id), never locked. The live record and every version print the company template with it (`renderProductionRecordPdf`).

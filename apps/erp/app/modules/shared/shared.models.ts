@@ -17,6 +17,7 @@ import {
   inspectionSpecSchema
 } from "@carbon/utils/inspection-spec";
 import { photoCapturesSchema } from "@carbon/utils/photo-captures";
+import { sanitizeVideoEmbeds } from "@carbon/utils/video-embed";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -292,7 +293,8 @@ export const oAuthCallbackSchema = z.object({
  * the Postgres driver sends that string as raw text and Postgres rejects it
  * with `invalid input syntax for type json`. The server functions serialise on
  * their side too (`@carbon/database/json`), but the write side must never store the
- * scalar in the first place. Never drops content to `{}`.
+ * scalar in the first place. Never drops content to `{}`. The document is
+ * untrusted, so its video embeds are rebuilt from allowlisted players only.
  *
  * Returns `any`: the doc is consumed both as a DB Json value and as editor
  * JSONContent, and a narrower type breaks one of the two call sites.
@@ -301,7 +303,7 @@ export function toTiptapDoc(
   value: unknown,
   format: "markdown" | "text" = "markdown"
 ): any {
-  return TiptapText(value, { format }).toDocument();
+  return sanitizeVideoEmbeds(TiptapText(value, { format }).toDocument());
 }
 
 /**
@@ -345,6 +347,24 @@ const tiptapDocInput = (format?: "markdown" | "text") =>
 
 /** Text read as Markdown. */
 export const optionalTiptapDoc = tiptapDocInput();
+
+/**
+ * An optional document posted as JSON, for the unauthenticated supplier pages.
+ * Unlike `optionalTiptapDoc`, a value that is not JSON is refused.
+ */
+export const tiptapDocJson = z
+  .string()
+  .optional()
+  .transform((value, ctx): unknown => {
+    if (!value) return undefined;
+    try {
+      return JSON.parse(value);
+    } catch {
+      ctx.addIssue({ code: "custom", message: "Invalid JSON" });
+      return z.NEVER;
+    }
+  })
+  .pipe(optionalTiptapDoc);
 
 /**
  * Text stored as typed, for a field edited in a plain textarea that reads it

@@ -3,6 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  buildCatalogOverlay,
+  createWorkflowCatalog,
   entityValue,
   listValue,
   nullValue,
@@ -23,6 +25,32 @@ const criterion = (overrides: Partial<SearchCriterion>): SearchCriterion => ({
 });
 
 describe("planSearch", () => {
+  it.each([
+    [true, ["customFields"]],
+    [false, []]
+  ] as const)(
+    "with a job field's active flag set to %s, Find includes %j in its query",
+    (active, expected) => {
+      const catalog = createWorkflowCatalog(
+        buildCatalogOverlay([
+          {
+            table: "job",
+            id: "daily",
+            name: "Daily usage",
+            active,
+            dataTypeId: 4,
+            listOptions: null
+          }
+        ])
+      );
+      const plan = planSearch("job", "list", [], catalog);
+      if ("answer" in plan) throw new Error("Expected a query");
+      expect(
+        plan.columns.split(", ").filter((key) => key.startsWith("customFields"))
+      ).toEqual(expected);
+    }
+  );
+
   it.each<[string, SearchCriterion, string]>([
     [
       "an operator it cannot express",

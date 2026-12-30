@@ -171,6 +171,12 @@ jobs:
           cat "$RUNNER_TEMP/test-files"
           echo "TEST_FILES=$(wc -l < "$RUNNER_TEMP/test-files")" >> "$GITHUB_ENV"
 
+      # CI skips this during postinstall. Workflow tests call the ERP dispatcher,
+      # which reads the generated operation manifest when it loads.
+      - name: Generate the operation manifest
+        if: env.TEST_FILES != '0' || env.CHECK_GENERATED
+        run: pnpm run generate:mcp
+
       - name: Wait for the snapshot's load
         wait: load
 

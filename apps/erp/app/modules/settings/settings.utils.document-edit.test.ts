@@ -24,7 +24,8 @@ describe("documentEditPermissions", () => {
       jobTraveler: Permissions.Production.Jobs.Edit,
       issue: Permissions.Quality.Issues.Edit,
       productionRecord: Permissions.Production.Jobs.Edit,
-      rentalAgreementInvoice: Permissions.Sales.RentalAgreements.Edit
+      rentalAgreementInvoice: Permissions.Sales.RentalAgreements.Edit,
+      serviceJobEstimate: Permissions.Service.Jobs.Edit
     });
   });
 

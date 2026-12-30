@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
+import { oncePerRequest } from "@carbon/logger/context.server";
 
 const log = getLogger("auth", "events");
 
@@ -71,6 +72,26 @@ export function logAuthEvent(
   } else {
     log.info("Auth event {authEvent}", payload);
   }
+}
+
+/**
+ * `permission_denied`, once per request for one refusal (the same user,
+ * company and reason). A refused index route's loader runs twice in one
+ * request (`redirectBeforeLoaders`), and SIEM metric filters count each
+ * `authEvent` line as a refusal. A different reason is another refusal.
+ */
+export function logPermissionDenied(fields: {
+  actor: string;
+  userId: string;
+  companyId: string;
+  reason: string;
+  ip?: string;
+}): void {
+  const { userId, companyId, reason } = fields;
+  oncePerRequest(
+    `authEvent:permission_denied:${userId}:${companyId}:${reason}`,
+    () => logAuthEvent("permission_denied", fields)
+  );
 }
 
 /**

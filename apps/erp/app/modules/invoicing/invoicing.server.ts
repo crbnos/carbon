@@ -1315,12 +1315,13 @@ export const checkPurchaseInvoicePostingDate = defineServiceFn({
  * another post holds it) and posted by the `post-purchase-invoice` server
  * function, which receives its lines; with `skipReceiptPost` the receipt is
  * created but not posted, for tracked items, and its id is returned as
- * `receiptId`. When the company updates purchase prices on invoice post, they
- * are updated next. A failed post returns the invoice to Draft; a failed
- * price update is logged and leaves the posted invoice Open. After the post it
- * may queue a Ramp payment-request push (when the post made a Ready request)
- * and fires the purchase-invoice-posted workflow. Returns `postingDate`, the
- * day it posted on.
+ * `receiptId`; goods on no purchase order then need a location. When the
+ * company updates purchase prices on invoice post, they are updated next. A
+ * failed post returns the invoice to Draft; a failed price update is logged
+ * and leaves the posted invoice Open. After the post it may queue a Ramp
+ * payment-request push (when the post made a Ready request) and fires the
+ * purchase-invoice-posted workflow. Returns `postingDate`, the day it posted
+ * on.
  *
  * @param postingDate - The day to post on (YYYY-MM-DD). Left out, today, in the company's time zone. Refused after today. A past date needs Edit on Journal Entries. Once accounting is enabled, a past date is the day the supplier issued the invoice: on or after the accounting cutover, in an open period, it books the journal on that day. Goods on a purchase order line may take that date when they are not yet received, or were received at the invoice's price on or before it. That invoice may not receive stock on a line with no purchase order line, differ in price from its receipt, buy a fixed asset, pay a lease or charge a project; those post today. `invoicing_checkPurchaseInvoicePostingDate` returns the same check without posting. Before accounting is enabled, a past date loads an open invoice: it may not move stock, bill an order line, lease or project, or change a fixed asset. Either way the invoice keeps its due date and its date issued (this date when it has none; before accounting is enabled, also when this date is later).
  * @param ifDateRefused - `today`: when `postingDate` cannot be used, post today instead of refusing. The result's `refusedDate` gives the `reason` and the `rule` (`date`, `line`, `permission` or `disabled`). Before accounting is enabled a past date then posts today and loads no open invoice.
@@ -1524,8 +1525,10 @@ export const postPurchaseInvoice = defineServiceFn({
  * @remarks
  * Refused for an invoice that was never posted, is already voided, or has a
  * payment applied (reverse the payment first). The `post-purchase-invoice`
- * server function reverses its journal and its receipts; its refusal is
- * returned as it is.
+ * server function reverses its journal and its receipts, those posted later
+ * on their own included; it refuses when the stock of such a receipt has left
+ * where it was received. Its refusal is returned as it is. A Draft receipt of
+ * the invoice stays, and can only be deleted.
  *
  * @mcp destructive
  */
@@ -2986,12 +2989,15 @@ export const updateSalesInvoiceExchangeRate = defineServiceFn({
  * Changes the purchase invoice `id`. Once the invoice is posted, a different
  * supplier, currency or exchange rate is refused. A header change that sends
  * one of those on a Draft is written only while the invoice is still a
- * Draft.
+ * Draft. Header changes cannot change the invoice's status. Use
+ * `postPurchaseInvoice` to post it.
+ *
+ * @param datePaid - The Date Paid value shown in Properties. Null clears it.
  *
  * @mcp
  */
 export const updatePurchaseInvoice = defineServiceFn({
-  input: z.looseObject({
+  input: z.strictObject({
     id: z.string(),
     invoiceId: z.string().optional(),
     supplierId: z.string().optional(),
@@ -3004,6 +3010,7 @@ export const updatePurchaseInvoice = defineServiceFn({
     invoiceSupplierLocationId: z.string().nullable().optional(),
     dateIssued: z.string().nullable().optional(),
     dateDue: z.string().nullable().optional(),
+    datePaid: z.string().nullable().optional(),
     exchangeRate: z.number().optional(),
     exchangeRateUpdatedAt: z.string().optional(),
     customFields: customFieldValues.optional()
@@ -3133,7 +3140,7 @@ export const upsertPurchaseInvoiceDelivery = defineServiceFn({
  * @mcp
  */
 export const createPurchaseInvoiceLine = defineServiceFn({
-  input: z.looseObject({
+  input: z.strictObject({
     invoiceId: z.string().min(1),
     invoiceLineType: z.enum([
       "Part",
@@ -3277,7 +3284,7 @@ export const createPurchaseInvoiceLine = defineServiceFn({
  */
 export const updatePurchaseInvoiceLine = defineServiceFn({
   input: z
-    .looseObject({
+    .strictObject({
       invoiceId: z.string().min(1),
       invoiceLineType: z.enum([
         "Part",
@@ -3943,15 +3950,17 @@ export const getAvailableOnAccountCreditSources = defineServiceFn({
  * Change a payment's party, date, currency, amount and bank account.
  *
  * @remarks
- * Changes the payment `id` and clears its last post error. A party or
+ * Changes a Draft payment and clears its last post error. A party or
  * deposit document (sales order, rental agreement, customer contract,
  * purchase order) that is not sent is cleared. Does not post the payment.
+ * To edit custom fields on a posted payment, use
+ * `settings_setRecordCustomFields` with the same Edit permission.
  *
  * @mcp
  */
 export const updatePayment = defineServiceFn({
   input: z
-    .looseObject({
+    .strictObject({
       paymentType: z.enum(["Receipt", "Disbursement"]),
       customerId: z.string().optional(),
       supplierId: z.string().optional(),
@@ -3969,6 +3978,8 @@ export const updatePayment = defineServiceFn({
       memo: z.string().optional(),
       salesOrderId: z.string().optional(),
       rentalAgreementId: z.string().optional(),
+      customerContractId: z.string().nullable().optional(),
+      purchaseOrderId: z.string().nullable().optional(),
       paymentId: z.string().optional(),
       customFields: customFieldValues.optional(),
       id: z.string().describe("The payment to change.").optional()
@@ -3980,7 +3991,8 @@ export const updatePayment = defineServiceFn({
       ctx,
       await service.upsertPayment(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate()
+        payload(ctx, input).forUpdate(),
+        { draftOnly: true, companyId: ctx.company.id }
       )
     );
   }
@@ -4111,7 +4123,7 @@ export const getMemos = defineServiceFn({
  * @mcp
  */
 export const createMemo = defineServiceFn({
-  input: z.looseObject({
+  input: z.strictObject({
     direction: z.enum(["Credit", "Debit"]),
     customerId: z.string().optional(),
     supplierId: z.string().optional(),
@@ -4181,14 +4193,16 @@ export const createMemo = defineServiceFn({
  * Change a credit or debit memo.
  *
  * @remarks
- * Changes the memo `id`. Takes the same fields as `createMemo`. The memo
+ * Changes the Draft memo `id`. Takes the same fields as `createMemo`. The memo
  * keeps the tax it already stores unless its tax code changes.
+ * To edit custom fields on a posted memo, use
+ * `settings_setRecordCustomFields` with the same Edit permission.
  *
  * @mcp
  */
 export const updateMemo = defineServiceFn({
   input: z
-    .looseObject({
+    .strictObject({
       direction: z.enum(["Credit", "Debit"]),
       customerId: z.string().optional(),
       supplierId: z.string().optional(),
@@ -4225,10 +4239,14 @@ export const updateMemo = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertMemo(ctx.asCaller.supabase, {
-        ...payload(ctx, input).forUpdate(),
-        companyGroupId: ctx.company.groupId
-      })
+      await service.upsertMemo(
+        ctx.asCaller.supabase,
+        {
+          ...payload(ctx, input).forUpdate(),
+          companyGroupId: ctx.company.groupId
+        },
+        { draftOnly: true }
+      )
     );
   }
 });
@@ -4514,8 +4532,9 @@ const forceDeleteRule = {
  * who can approve, it is approved at once. Approving
  * (`decideDocumentForceDelete`)
  * unapplies what is applied to the document, voids it (or reverses it by
- * journal when the void refuses) and deletes it. Refused only while the
- * document is being posted. One open request per document.
+ * journal when the void refuses) and deletes it. Refused while the document is
+ * being posted, and for a receipt that brought in a purchase invoice's goods
+ * on its own: force delete the invoice. One open request per document.
  *
  * @returns `requestId`, `status` (Pending, or Executed when approved at once)
  * and `documentReadableId`.

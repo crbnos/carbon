@@ -1,6 +1,6 @@
 # @carbon/database
 
-The schema and its generated types, the Postgres clients, the migrations, the managed SQL (row-level security, event system), and the pure rules that the apps, the jobs and SQL must agree on (posting, costing, planning, access).
+Schema, types, Postgres clients, migrations, managed SQL and rules shared by apps, jobs and SQL.
 
 ## The rules are the test titles
 
@@ -29,6 +29,7 @@ cd packages/database && pnpm exec vitest list src/access
 
 ## Where to start reading
 
+- Previous load and daily usage: `src/refill-reads.ts`.
 - Which subpaths exist: `exports` in `package.json`. Each maps to one file.
 - A Postgres handle, the pool, a transaction: `getProcessPool`, `withTransaction` (`src/client.ts`).
 - PostgREST-shaped reads and writes over Kysely: `selectRows` (`src/rows.ts`).

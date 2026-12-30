@@ -75,6 +75,7 @@ import {
   type PlanningActionPegging,
   writePlanningActions
 } from "./planning-action-write.ts";
+import type { PlanningActionWriteCounts } from "./planning-run-log.ts";
 import { loadResponsibleEmployeeResolver } from "./responsible-employee.ts";
 import {
   deriveRowActions,
@@ -86,6 +87,7 @@ import {
   DAYS_PER_PERIOD,
   daysBetween,
   laterDate,
+  pullInLimitOf,
   weekIndexOn
 } from "./row-sizing.ts";
 
@@ -384,6 +386,13 @@ function engineRowOf(
   return supply && changeActions ? { supply, changeActions } : undefined;
 }
 
+/**
+ * Diff-writes the company's planning actions (the worklist) for this run.
+ * @returns the diff's counts, or null when a newer run had already saved its
+ * worklist and this one wrote nothing (`writePlanningActions`).
+ * @throws `PlannedOrdersChangedError` when the planned orders moved since the
+ * plan committed; any write error.
+ */
 export async function generatePlanningActions(
   client: SupabaseClient<Database>,
   db: Kysely<DB>,
@@ -422,7 +431,7 @@ export async function generatePlanningActions(
     /** MRP v2: the engine's planned-order outputs, as the run wrote them. */
     plannedOrders?: PlannedOrderWorklistInputs;
   }
-): Promise<{ inserted: number; updated: number; deleted: number }> {
+): Promise<PlanningActionWriteCounts | null> {
   const { companyId, userId, weekStartDay } = args;
 
   const timeZone = await getCompanyTimeZone(db, companyId);
@@ -435,7 +444,11 @@ export async function generatePlanningActions(
   const [settings, locations, periodRows] = await Promise.all([
     db
       .selectFrom("companySettings")
-      .select(["rescheduleToleranceDays", "planReorderPointItemsFromStock"])
+      .select([
+        "rescheduleToleranceDays",
+        "reschedulePullInLimitDays",
+        "planReorderPointItemsFromStock"
+      ])
       .where("id", "=", companyId)
       .executeTakeFirst(),
     db
@@ -460,6 +473,7 @@ export async function generatePlanningActions(
   ]);
 
   const toleranceDays = Number(settings?.rescheduleToleranceDays ?? 7);
+  const pullInLimitDays = pullInLimitOf(settings);
   const periods = periodRows.map((p) => ({
     id: p.id,
     startDate: toIsoDate(p.startDate as unknown as string | Date)!
@@ -469,7 +483,20 @@ export async function generatePlanningActions(
   const periodById = new Map(periods.map((p) => [p.id, p]));
 
   if (periods.length === 0 || locations.length === 0) {
-    return { inserted: 0, updated: 0, deleted: 0 };
+    // nothing to write: the worklist stays as it is
+    const open = await db
+      .selectFrom("planningAction")
+      .select(sql<number>`count(*)::int`.as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Open")
+      .executeTakeFirstOrThrow();
+    return {
+      inserted: 0,
+      updated: 0,
+      deleted: 0,
+      changes: [],
+      openActionCount: open.count
+    };
   }
 
   // Every read below is independent of the others, so they run together in
@@ -708,6 +735,7 @@ export async function generatePlanningActions(
         onHand: onHandByItemLocation.get(key) ?? 0,
         draws: drawsByItemLocation.get(key) ?? [],
         toleranceDays,
+        pullInLimitDays,
         todayDate,
         engine: engineRowOf(args.plannedOrders, key)
       });
@@ -796,7 +824,7 @@ export async function generatePlanningActions(
     runStartedAt: args.runStartedAt,
     weekStartDay
   });
-  if (!diff) return { inserted: 0, updated: 0, deleted: 0 };
+  if (!diff) return null;
 
   logger.info("planning actions written", {
     companyId,
@@ -808,6 +836,8 @@ export async function generatePlanningActions(
   return {
     inserted: diff.inserts.length,
     updated: diff.updates.length,
-    deleted: diff.deleteIds.length
+    deleted: diff.deleteIds.length,
+    changes: diff.changes,
+    openActionCount: diff.openActionCount
   };
 }

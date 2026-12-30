@@ -4,7 +4,11 @@
 
 import type { ValueType } from "@carbon/ee/workflows";
 import { describe, expect, it } from "vitest";
-import { asCalendarDateTime, pickControl } from "./control";
+import {
+  asCalendarDateTime,
+  canClearUnavailableOption,
+  pickControl
+} from "./control";
 
 const STRING_LIST: ValueType = {
   kind: "list",
@@ -62,6 +66,29 @@ describe("pickControl", () => {
       pickControl({ kind: "primitive", of: "string" }, undefined, undefined)
     ).toBe("inline");
   });
+});
+
+describe("when a picker has no choices left", () => {
+  const value = {
+    kind: "literal",
+    type: { kind: "primitive", of: "string" },
+    value: "inactive-field"
+  } as const;
+
+  it("lets the author remove the saved selection from an optional input", () => {
+    expect(canClearUnavailableOption({ value })).toBe(true);
+  });
+
+  it.each([
+    { value: undefined },
+    { value, required: true },
+    { value, isReadOnly: true }
+  ])(
+    "offers no clear action for an empty, required or read-only input",
+    (input) => {
+      expect(canClearUnavailableOption(input)).toBe(false);
+    }
+  );
 });
 
 describe("asCalendarDateTime", () => {

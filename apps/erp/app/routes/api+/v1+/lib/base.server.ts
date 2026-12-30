@@ -37,6 +37,8 @@ export interface AuthedContext {
    *  authenticated (`apiKeyContext`, `oauthContext`). A workflow passes
    *  `NO_ORIGIN`. */
   origin: RequestOrigin;
+  /** Set only by the in-process workflow dispatcher. */
+  workflowRunId?: string;
 }
 
 export const base = os.$context<AuthedContext>();

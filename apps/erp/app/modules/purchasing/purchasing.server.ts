@@ -3313,7 +3313,7 @@ export const reopenPurchaseOrder = defineServiceFn({
 
     const current = await ctx.asCaller.supabase
       .from("purchaseOrder")
-      .select("status, orderDate")
+      .select("status, orderDate, purchaseOrderId")
       .eq("id", purchaseOrderId)
       .eq("companyId", companyId)
       .maybeSingle();
@@ -3443,7 +3443,9 @@ export const reopenPurchaseOrder = defineServiceFn({
         type: "purchaseOrder",
         id: purchaseOrderId,
         companyId,
-        userId
+        userId,
+        trigger: "Document",
+        triggerReason: `purchase order ${current.data.purchaseOrderId} planned`
       });
     }
     return { purchaseOrderId, status, revision: false };

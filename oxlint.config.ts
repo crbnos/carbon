@@ -487,6 +487,10 @@ export default defineConfig({
       }
     },
     {
+      files: ["tests/e2e/**"],
+      rules: { "carbon/no-wait-for-response": "error" }
+    },
+    {
       files: ["docs/scripts/**"],
       rules: { "no-console": "off" }
     },

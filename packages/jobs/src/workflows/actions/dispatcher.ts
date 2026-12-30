@@ -11,6 +11,7 @@ export interface DispatchContext {
   companyId: string;
   companyGroupId: string;
   userId: string;
+  workflowRunId: string;
   /** The owner's permissions, read for this run. The API gate checks the
    *  operation's own permission against them. */
   permissions: ExpandedClaims;

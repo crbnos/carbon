@@ -179,6 +179,12 @@ const documentEditReader = or(
       eb("documentType", "=", "rentalAgreementInvoice")
     ),
     inCompany("companyId", "sales.rentalAgreements_view")
+  ),
+  and(
+    where<"documentEdit">((eb) =>
+      eb("documentType", "=", "serviceJobEstimate")
+    ),
+    inCompany("companyId", anyPageOf("service"))
   )
 );
 
@@ -1310,6 +1316,25 @@ export const manifest = {
   // the planning routes firm, edit and convert it with the service role after
   // their own checks.
   plannedOrder: company({
+    create: false,
+    update: false,
+    delete: false
+  }),
+  // The MRP run log. Read-only through the API: `runMrp` writes it (Kysely)
+  // once at the end of every run.
+  planningRun: company({
+    create: false,
+    update: false,
+    delete: false
+  }),
+  // The planned orders each logged run changed; written with its run's row.
+  planningRunChange: company({
+    create: false,
+    update: false,
+    delete: false
+  }),
+  // The planning actions each logged run changed; written with its run's row.
+  planningRunActionChange: company({
     create: false,
     update: false,
     delete: false

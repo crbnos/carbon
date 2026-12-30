@@ -3,6 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { DEFAULT_LABEL_DPI, type LabelSize } from "@carbon/utils/labels";
+import {
+  charactersThatFit,
+  fitLabelText,
+  isAtLeast3x2
+} from "../labels/label-fit";
+import { zplQrCodeInSlot } from "./qr";
 import { zplFieldData } from "./utils";
 
 export type KanbanLabelItem = {
@@ -80,42 +86,31 @@ export function kanbanLabelQuantityLines(item: KanbanLabelItem): string[] {
     : [quantity];
 }
 
-/** The smallest label a card fits on: 3" x 2" (100 x 50 mm passes). */
-export function canHoldKanbanLabel(size: Pick<LabelSize, "width" | "height">) {
-  return size.width >= 2.9 && size.height >= 1.9;
-}
-
-/** Average glyph width as a share of the font height (Helvetica and ZPL font 0). */
-const GLYPH_WIDTH = 0.55;
-
-/** Cut `text` to what fits in `width` at a font `fontSize` high (both in inches). */
-export function fitKanbanLabelText(
-  text: string,
-  width: number,
-  fontSize: number
-): string {
-  const max = Math.max(1, Math.floor(width / (fontSize * GLYPH_WIDTH)));
-  return text.length <= max ? text : `${text.slice(0, max - 3)}...`;
+/** Whether a label is large enough for a card: 3" x 2" (100 x 50 mm passes). */
+export function canHoldKanbanLabel(
+  size: Pick<LabelSize, "width" | "height">
+): boolean {
+  return isAtLeast3x2(size);
 }
 
 /**
  * The part name in at most two lines of `width` inches, broken at a space;
  * the second line is cut when the name is longer still. Every other field
- * is one line (`fitKanbanLabelText`).
+ * is one line (`fitLabelText`).
  */
 export function wrapKanbanLabelText(
   text: string,
   width: number,
   fontSize: number
 ): string[] {
-  const max = Math.max(1, Math.floor(width / (fontSize * GLYPH_WIDTH)));
+  const max = charactersThatFit(width, fontSize);
   const name = text.trim();
   if (name.length <= max) return name ? [name] : [];
   const space = name.lastIndexOf(" ", max);
   const cut = space > 0 ? space : max;
   return [
     name.slice(0, cut).trimEnd(),
-    fitKanbanLabelText(name.slice(cut).trimStart(), width, fontSize)
+    fitLabelText(name.slice(cut).trimStart(), width, fontSize)
   ];
 }
 
@@ -197,16 +192,6 @@ export function getKanbanLabelLayout(
   };
 }
 
-/** QR byte capacity at error-correction level M, versions 1 to 10. */
-const QR_CAPACITY_M = [14, 26, 42, 62, 84, 106, 122, 152, 180, 213];
-
-/** Modules across the smallest QR (level M) that holds `data`. */
-function qrModules(data: string): number {
-  const bytes = new TextEncoder().encode(data).length;
-  const version = QR_CAPACITY_M.findIndex((capacity) => capacity >= bytes) + 1;
-  return 17 + 4 * (version > 0 ? version : QR_CAPACITY_M.length);
-}
-
 /** Generate the ZPL for one kanban card, sized to a thermal label. */
 export function generateKanbanLabelZPL(
   item: KanbanLabelItem,
@@ -248,7 +233,7 @@ export function generateKanbanLabelZPL(
     (fieldWidth === undefined ? "" : `^FB${dots(fieldWidth)},1,0,${align}`) +
     zplFieldData(value);
   const line = (y: number, size: number, value: string) =>
-    text(margin, y, size, fitKanbanLabelText(value, textWidth, size));
+    text(margin, y, size, fitLabelText(value, textWidth, size));
 
   let zpl = `^XA^PW${dots(width)}^LL${dots(height)}^MNW^CI28`;
 
@@ -276,14 +261,11 @@ export function generateKanbanLabelZPL(
   }
 
   // A thermal printer prints black only: the caption names the action.
-  const slot = dots(layout.codeSize);
-  const modules = qrModules(code.url);
-  const magnification = Math.max(2, Math.min(10, Math.floor(slot / modules)));
-  // Right-align the code in its slot: ZPL sizes it by whole modules.
-  const offset = slot - magnification * modules;
-  zpl +=
-    `^FO${dots(layout.codeX) + offset},${dots(layout.codeY)}` +
-    `^BQN,2,${magnification}^FDMA,${code.url}^FS`;
+  zpl += zplQrCodeInSlot(code.url, {
+    x: dots(layout.codeX),
+    y: dots(layout.codeY),
+    slot: dots(layout.codeSize)
+  });
   zpl += text(
     layout.codeX,
     layout.captionY,

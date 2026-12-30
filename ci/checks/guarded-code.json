@@ -123,6 +123,11 @@
       "tests": ["tests/integration/sales/sales-invoice-field.test.ts"]
     },
     {
+      "file": "apps/erp/app/modules/invoicing/invoicing.service.ts",
+      "functions": ["upsertPayment", "upsertMemo"],
+      "tests": ["tests/integration/invoicing/draft-header-edits.test.ts"]
+    },
+    {
       "file": "apps/erp/app/modules/items/items.service.ts",
       "functions": [
         "lockMaterialReadableId",

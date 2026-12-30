@@ -9,6 +9,11 @@ import {
   Button,
   Input,
   MultiSelect,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Status,
   Table,
   Tbody,
@@ -24,13 +29,20 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuSearch } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import {
+  data,
+  Link,
+  useLoaderData,
+  useNavigation,
+  useSearchParams
+} from "react-router";
 import { DateTime } from "#/components";
 import EmployeeAvatar from "#/components/EmployeeAvatar";
 import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
 import { MesEmptyState } from "#/components/MesEmptyState";
 import { userContext } from "#/context";
 import { useUser } from "#/hooks";
+import { resolveJobSort } from "#/services/jobSort.server";
 import {
   getOpenJobs,
   getOpenWorkCenterIdsByJob,
@@ -38,6 +50,12 @@ import {
   getWorkCenterOptionsByLocation
 } from "#/services/operations.service";
 import type { Handle } from "#/utils/handle";
+import {
+  JOB_SORT_PARAM,
+  type JobSort,
+  jobSorts,
+  parseJobSort
+} from "#/utils/jobSort";
 import { pageMeta } from "#/utils/meta";
 import { path } from "#/utils/path";
 import { QUEUES } from "#/utils/queues";
@@ -54,9 +72,10 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const { companyId } = await authorize(request, QUEUES.jobs.gate);
   const serviceRole = getCarbonServiceRole();
   const locationId = context.get(userContext)?.locationId;
+  const { sort, cookie } = resolveJobSort(request);
 
   const [jobs, workCenters] = await Promise.all([
-    getOpenJobs(serviceRole, { companyId, locationId }),
+    getOpenJobs(serviceRole, { companyId, locationId, sort }),
     getWorkCenterOptionsByLocation(serviceRole, { companyId, locationId })
   ]);
 
@@ -85,14 +104,18 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     getOpenWorkCenterIdsByJob(serviceRole, { companyId, jobIds })
   ]);
 
-  return {
-    jobs: (jobs.data ?? []).map((job) => ({
-      ...job,
-      workCenterIds: (job.id && workCenterIdsByJob[job.id]) || []
-    })),
-    workCenters: workCenters.data ?? [],
-    trackedEntities
-  };
+  return data(
+    {
+      jobs: (jobs.data ?? []).map((job) => ({
+        ...job,
+        workCenterIds: (job.id && workCenterIdsByJob[job.id]) || []
+      })),
+      workCenters: workCenters.data ?? [],
+      trackedEntities,
+      sort
+    },
+    cookie ? { headers: { "Set-Cookie": cookie } } : undefined
+  );
 }
 
 const WORK_CENTER_FILTER_KEY = "mes-jobs-work-center-filter";
@@ -138,11 +161,29 @@ export default function JobsRoute() {
   const { isPhone } = useViewport();
   const { t } = useLingui();
   const { id: userId, company } = useUser();
-  const { jobs, workCenters, trackedEntities } = useLoaderData<typeof loader>();
+  const {
+    jobs,
+    workCenters,
+    trackedEntities,
+    sort: loadedSort
+  } = useLoaderData<typeof loader>();
   const [searchTerm, setSearchTerm] = useState("");
   const [storedWorkCenterIds, setStoredWorkCenterIds] = useLocalStorage<
     string[]
   >(`${WORK_CENTER_FILTER_KEY}:${userId}:${company.id}`, []);
+
+  const [, setSearchParams] = useSearchParams();
+  const navigation = useNavigation();
+  // Show the pick at once, while its rows load.
+  const sort =
+    parseJobSort(
+      new URLSearchParams(navigation.location?.search).get(JOB_SORT_PARAM)
+    ) ?? loadedSort;
+  const sortLabels: Record<JobSort, string> = {
+    newest: t`Newest first`,
+    oldest: t`Oldest first`,
+    due: t`Due first`
+  };
 
   const workCenterOptions = useMemo(
     () => workCenters.map((wc) => ({ label: wc.name, value: wc.id })),
@@ -206,6 +247,32 @@ export default function JobsRoute() {
                 maxPreview={2}
               />
             </div>
+            <Select
+              value={sort}
+              onValueChange={(value) =>
+                setSearchParams(
+                  (params) => {
+                    params.set(JOB_SORT_PARAM, value);
+                    return params;
+                  },
+                  { replace: true, preventScrollReset: true }
+                )
+              }
+            >
+              <SelectTrigger
+                aria-label={t`Sort jobs`}
+                className="sm:w-48 sm:shrink-0"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {jobSorts.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {sortLabels[value]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {filteredJobs.length > 0 ? (

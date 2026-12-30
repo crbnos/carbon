@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { NeedsAccessReason } from "@carbon/database/access";
 import type { OptionsSource } from "@carbon/ee/workflows";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useFetcher } from "react-router";
@@ -12,6 +13,7 @@ export type WorkflowOptions = {
   options: { label: string; value: string }[];
   emptyHref?: string;
   errorCode?: OptionsErrorCode;
+  reason?: NeedsAccessReason | null;
   /** Where the author can go to fix what the error describes. */
   errorHref?: string;
   noticeCode?: OptionsErrorCode;
@@ -101,6 +103,7 @@ export function useWorkflowOptions(
     options: fetcher.data?.options ?? [],
     emptyHref: fetcher.data?.emptyHref,
     errorCode: fetcher.data?.errorCode,
+    reason: fetcher.data?.reason,
     errorHref: fetcher.data?.errorHref,
     noticeCode: fetcher.data?.noticeCode,
     noticeHref: fetcher.data?.noticeHref,

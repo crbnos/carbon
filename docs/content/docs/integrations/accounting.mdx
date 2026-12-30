@@ -59,8 +59,8 @@ Rillet's connection fields:
   <Field name="Webhook token">Optional secret. Inbound payment write-back stays off until this is set.</Field>
 </FieldTable>
 
-<Callout type="warn" title="QuickBooks Online is not available yet">
-The QuickBooks Online card reads **Not Configured** and cannot be installed. On a self-hosted deployment, Xero needs `XERO_CLIENT_ID` and `XERO_CLIENT_SECRET`; without them the connection fails with *Xero OAuth not configured*. See [Environment variables](/docs/platform/self-hosting/environment-variables). Rillet is always available because it authenticates with a per-company API key.
+<Callout type="warn" title="Self-hosted deployments need OAuth credentials">
+On a self-hosted deployment, Xero needs `XERO_CLIENT_ID` and `XERO_CLIENT_SECRET`; without them the connection fails with *Xero OAuth not configured*. QuickBooks Online needs `QUICKBOOKS_CLIENT_ID` and `QUICKBOOKS_CLIENT_SECRET` in the same way. See [Environment variables](/docs/platform/self-hosting/environment-variables). Rillet is always available because it authenticates with a per-company API key.
 </Callout>
 
 ## Configure the sync

@@ -4,3 +4,14 @@
 
 export type { ResolvedLabelLogo } from "./labelLogo";
 export { resolveLabelLogo } from "./labelLogo";
+export type {
+  PickLabelLayout,
+  PickLabelSettings,
+  PickLabelTextLine
+} from "./PickLabelLayout";
+export {
+  canHoldPickLabel,
+  DEFAULT_PICK_LABEL_SIZE_ID,
+  getPickLabelLayout,
+  pickLabelPdfPageSize
+} from "./PickLabelLayout";

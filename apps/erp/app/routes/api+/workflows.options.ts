@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { holdsGate, Permissions } from "@carbon/database/access";
+import {
+  holdsGate,
+  Permissions,
+  refusalReason,
+  userActor
+} from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
 import { OPTIONS_PROVIDERS } from "~/modules/workflows/workflows.service";
@@ -59,7 +64,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // anyone who can open the builder holds it. The provider's own gate is checked
   // below rather than here: `authorize` answers a denial with a redirect, and a
   // fetcher follows it as a navigation — a viewer opening a node was sent home.
-  const { companyId, permissions } = await authorize(
+  const { companyId, permissions, role } = await authorize(
     request,
     Permissions.Workflows.Workflows.View
   );
@@ -70,7 +75,17 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   const allowed = holdsGate(permissions, provider.permission, companyId);
-  if (!allowed) return { options: [], errorCode: FORBIDDEN };
+  if (!allowed) {
+    return {
+      options: [],
+      errorCode: FORBIDDEN,
+      reason: refusalReason(
+        provider.permission,
+        userActor({ role, permissions }),
+        companyId
+      )
+    };
+  }
 
   try {
     return await provider.resolve({

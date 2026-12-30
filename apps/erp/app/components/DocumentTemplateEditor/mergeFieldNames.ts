@@ -88,6 +88,7 @@ export const MERGE_FIELD_NAMES: Record<string, MessageDescriptor> = {
   Disposition: msg`Disposition`,
   "Due Date": msg`Due Date`,
   "End Date": msg`End Date`,
+  Estimate: msg`Estimate`,
   "Expiration Date": msg`Expiration Date`,
   "Expiry Date": msg`Expiry Date`,
   Fees: msg`Fees`,
@@ -112,6 +113,7 @@ export const MERGE_FIELD_NAMES: Record<string, MessageDescriptor> = {
   "Job Number": msg`Job Number`,
   Label: msg`Label`,
   "Labor Time": msg`Labor Time`,
+  "Labor Warranty": msg`Labor Warranty`,
   "Lead Time": msg`Lead Time`,
   Line: msg`Line`,
   "Line Add-On": msg`Line Add-On`,
@@ -147,6 +149,7 @@ export const MERGE_FIELD_NAMES: Record<string, MessageDescriptor> = {
   "Ordered Quantity": msg`Ordered Quantity`,
   "PO Number": msg`PO Number`,
   "PO Number (no revision)": msg`PO Number (no revision)`,
+  "Parts Warranty": msg`Parts Warranty`,
   "Payment Terms": msg`Payment Terms`,
   Price: msg`Price`,
   "Procedure Step": msg`Procedure Step`,
@@ -189,6 +192,7 @@ export const MERGE_FIELD_NAMES: Record<string, MessageDescriptor> = {
   "Seller Tax ID": msg`Seller Tax ID`,
   Sequence: msg`Sequence`,
   "Serial / Batch Number": msg`Serial / Batch Number`,
+  "Serial Number": msg`Serial Number`,
   "Setup Time": msg`Setup Time`,
   "Shelf Life Type": msg`Shelf Life Type`,
   "Ship From": msg`Ship From`,
@@ -212,6 +216,8 @@ export const MERGE_FIELD_NAMES: Record<string, MessageDescriptor> = {
   Shipping: msg`Shipping`,
   "Shipping Method": msg`Shipping Method`,
   "Shipping Terms": msg`Shipping Terms`,
+  "Site Address": msg`Site Address`,
+  "Site Name": msg`Site Name`,
   "Source Document Number": msg`Source Document Number`,
   "Source Document Type": msg`Source Document Type`,
   "Start Date": msg`Start Date`,
@@ -254,7 +260,8 @@ export const MERGE_FIELD_NAMES: Record<string, MessageDescriptor> = {
   "Traveler Link": msg`Traveler Link`,
   "Unit Price": msg`Unit Price`,
   "Unit of Measure": msg`Unit of Measure`,
-  Version: msg`Version`
+  Version: msg`Version`,
+  Warranty: msg`Warranty`
 };
 
 /** Turns a merge field's or group's English name into the reader's language. */

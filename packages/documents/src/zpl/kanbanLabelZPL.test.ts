@@ -32,15 +32,17 @@ const size = (id: string): LabelSize => {
   return found;
 };
 
-/** Each QR's left edge, magnification and data. */
+/** Each QR's left edge, magnification and data, its ^FH escapes read back. */
 function qrCodes(zpl: string) {
-  return [...zpl.matchAll(/\^FO(\d+),\d+\^BQN,2,(\d+)\^FDMA,([^^]+)\^FS/g)].map(
-    ([, x, magnification, url]) => ({
-      x: Number(x),
-      magnification: Number(magnification),
-      url
-    })
-  );
+  return [
+    ...zpl.matchAll(/\^FO(\d+),\d+\^BQN,2,(\d+)\^FH\^FDMA,([^^]+)\^FS/g)
+  ].map(([, x, magnification, url]) => ({
+    x: Number(x),
+    magnification: Number(magnification),
+    url: url!.replace(/_([0-9A-F]{2})/g, (_, hex: string) =>
+      String.fromCharCode(Number.parseInt(hex, 16))
+    )
+  }));
 }
 
 describe("generateKanbanLabelZPL", () => {
