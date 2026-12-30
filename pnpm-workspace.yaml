@@ -38,6 +38,8 @@ permissions:
     skills: false
   "@marsidev/react-turnstile":
     skills: false
+  "@tanstack/ai":
+    skills: false
   e2e:
     skills: false
 
@@ -62,6 +64,10 @@ allowBuilds:
   # `crbn test` talks to the local socket.
   cpu-features: false
   esbuild: true
+  # The Gemini and OpenRouter SDKs' scripts are a no-op echo and a type check
+  # that ignores its own failure.
+  "@google/genai": false
+  "@openrouter/sdk": false
   protobufjs: true
   sharp: true
   simple-git-hooks: false
@@ -248,6 +254,14 @@ catalog:
   '@supabase/supabase-js': 2.117.2
   '@tailwindcss/typography': 0.5.19
   '@tailwindcss/vite': 4.3.0
+  '@tanstack/ai': 1.16.0
+  '@tanstack/ai-anthropic': 1.4.2
+  '@tanstack/ai-bedrock': 1.5.1
+  '@tanstack/ai-client': 1.6.0
+  '@tanstack/ai-gemini': 1.8.0
+  '@tanstack/ai-openai': 1.5.0
+  '@tanstack/ai-openrouter': 1.4.1
+  '@tanstack/ai-react': 1.5.0
   '@tanstack/react-query': 5.104.0
   '@tanstack/react-query-devtools': 5.104.0
   '@tiptap/core': 2.27.3

@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// Client-safe: the settings drawer and the ERP hooks import this file. It must
+// never import `@tanstack/*` or `@carbon/env`.
+
+export const AI_PROVIDERS = [
+  "openai",
+  "anthropic",
+  "gemini",
+  "bedrock",
+  "azure",
+  "openrouter",
+  "compatible"
+] as const;
+export type AiProviderId = (typeof AI_PROVIDERS)[number];
+
+export const AI_PROVIDER_LABELS: Record<AiProviderId, string> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  gemini: "Google Gemini",
+  bedrock: "Amazon Bedrock",
+  azure: "Azure OpenAI",
+  openrouter: "OpenRouter",
+  compatible: "OpenAI-compatible server"
+};
+
+export type AiCapability = "structured" | "images" | "tools";
+
+/**
+ * `smart` and `fast` are the company's two model choices. `instance` features
+ * serve Carbon itself, so they always use the server's key and never show in
+ * the AI settings.
+ */
+export type AiSlot = "smart" | "fast" | "instance";
+
+type AiFeatureDefinition = {
+  label: string;
+  slot: AiSlot;
+  needs: readonly AiCapability[];
+  /** The plan feature that gates the instance key. A company key skips it. */
+  gate: "AI_AGENT" | null;
+};
+
+export const AI_FEATURES = {
+  agentChat: {
+    label: "Assistant chat",
+    slot: "smart",
+    needs: ["tools"],
+    gate: "AI_AGENT"
+  },
+  agentTitle: {
+    label: "Assistant thread titles",
+    slot: "fast",
+    needs: [],
+    gate: "AI_AGENT"
+  },
+  documentExtraction: {
+    label: "Document extraction",
+    slot: "smart",
+    needs: ["structured"],
+    gate: null
+  },
+  inspectionBalloon: {
+    label: "Inspection balloon reading",
+    slot: "smart",
+    needs: ["structured", "images"],
+    gate: null
+  },
+  quoteLineFromFile: {
+    label: "Quote line from file name",
+    slot: "fast",
+    needs: ["structured"],
+    gate: null
+  },
+  importColumnMapping: {
+    label: "CSV import column mapping",
+    slot: "fast",
+    needs: ["structured"],
+    gate: null
+  },
+  accountMapping: {
+    label: "Accounting account mapping",
+    slot: "smart",
+    needs: ["structured"],
+    gate: null
+  },
+  materialLookup: {
+    label: "Paperless Parts materials",
+    slot: "smart",
+    needs: ["structured"],
+    gate: null
+  },
+  leadClassification: {
+    label: "Onboarding lead type",
+    slot: "instance",
+    needs: ["structured"],
+    gate: null
+  }
+} as const satisfies Record<string, AiFeatureDefinition>;
+
+export type AiFeature = keyof typeof AI_FEATURES;
+
+export const ALL_AI_FEATURES = Object.keys(AI_FEATURES) as AiFeature[];
+
+/** The features the AI settings show: every feature but the instance ones. */
+export const CONFIGURABLE_AI_FEATURES = ALL_AI_FEATURES.filter(
+  (feature) => AI_FEATURES[feature].slot !== "instance"
+);
+
+export type ModelRef = { provider: AiProviderId; model: string };
+
+export function isAiProviderId(value: string): value is AiProviderId {
+  return (AI_PROVIDERS as readonly string[]).includes(value);
+}
+
+/**
+ * "anthropic:claude-sonnet-5-6" → { provider, model }. Splits on the first
+ * colon only, so "compatible:llama3.3:70b" keeps its tag. A value whose prefix
+ * is not a provider is a bare model id, which takes `fallbackProvider`.
+ */
+export function parseModelRef(
+  value: string | null | undefined,
+  fallbackProvider?: AiProviderId
+): ModelRef | null {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed) return null;
+
+  const colon = trimmed.indexOf(":");
+  if (colon > 0) {
+    const prefix = trimmed.slice(0, colon);
+    if (isAiProviderId(prefix)) {
+      const model = trimmed.slice(colon + 1).trim();
+      return model ? { provider: prefix, model } : null;
+    }
+  }
+
+  return fallbackProvider
+    ? { provider: fallbackProvider, model: trimmed }
+    : null;
+}
+
+export function formatModelRef(ref: ModelRef): string {
+  return `${ref.provider}:${ref.model}`;
+}
+
+/**
+ * The settings keys the descriptor builds per feature, shared with the hook
+ * that reads them. Flat keys: the secret helpers read a dot as a path.
+ */
+export const featureEnabledKey = (feature: AiFeature) =>
+  `${feature}Enabled` as const;
+export const featureModelKey = (feature: AiFeature) =>
+  `${feature}Model` as const;
+
+/** False only when the stored metadata switches the feature off. Missing means on. */
+export function isAiFeatureEnabled(
+  metadata: Record<string, unknown> | null | undefined,
+  feature: AiFeature
+): boolean {
+  const value = metadata?.[featureEnabledKey(feature)];
+  return value !== false && value !== "false";
+}
