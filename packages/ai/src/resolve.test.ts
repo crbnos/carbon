@@ -159,24 +159,51 @@ describe("resolveModel", () => {
     });
   });
 
-  it("is off when the server has no key, or AI_MODEL names a provider it has no key for", () => {
+  it("uses the Smart model for a smart feature and the Fast model for a fast one", () => {
+    const both = company({
+      providers: { anthropic },
+      smart: { provider: "anthropic", model: "claude-sonnet-5-6" },
+      fast: { provider: "anthropic", model: "claude-haiku-5-5" }
+    });
     expect(
-      resolveModel("documentExtraction", inputs({ instance: null }))
-    ).toEqual({ kind: "off", reason: "AI is not set up" });
+      resolveModel("documentExtraction", inputs({ company: both }))
+    ).toMatchObject({ ref: { model: "claude-sonnet-5-6" } });
+    expect(
+      resolveModel("importColumnMapping", inputs({ company: both }))
+    ).toMatchObject({ ref: { model: "claude-haiku-5-5" } });
+  });
+
+  it("uses the default model of the first provider in the providers' order", () => {
+    expect(
+      resolveModel(
+        "documentExtraction",
+        inputs({ company: company({ providers: { gemini, anthropic } }) })
+      )
+    ).toMatchObject({
+      ref: { provider: "anthropic", model: "claude-sonnet-5-6" }
+    });
+  });
+
+  it("uses the server's key for a company with no provider of its own", () => {
+    expect(
+      resolveModel("documentExtraction", inputs({ company: company() }))
+    ).toMatchObject({
+      kind: "model",
+      keySource: "instance",
+      ref: { provider: "openai", model: "gpt-6-luna" }
+    });
+  });
+
+  it("serves a controlled environment from the company's own provider", () => {
     expect(
       resolveModel(
         "documentExtraction",
         inputs({
-          instance: {
-            creds: { provider: "openai", apiKey: "sk" },
-            model: { provider: "anthropic", model: "claude-sonnet-5-6" }
-          }
+          company: company({ providers: { anthropic } }),
+          controlled: true
         })
       )
-    ).toEqual({
-      kind: "off",
-      reason: "AI_MODEL names a provider that this server has no key for"
-    });
+    ).toMatchObject({ kind: "model", keySource: "company" });
   });
 
   it("is off when the model cannot read the images a feature needs", () => {

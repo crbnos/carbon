@@ -34,6 +34,21 @@ describe("readInstanceAiConfig", () => {
     expect(readInstanceAiConfig({ AI_API_KEY: "  " })).toBeNull();
   });
 
+  it("is null when AI_MODEL names a provider the key is not for", () => {
+    expect(
+      readInstanceAiConfig({
+        AI_API_KEY: "sk-test",
+        AI_MODEL: "anthropic:claude-sonnet-5-6"
+      })
+    ).toBeNull();
+    expect(
+      readInstanceAiConfig({
+        AI_BASE_URL: "http://localhost:11434/v1",
+        AI_MODEL: "openai:gpt-6-luna"
+      })
+    ).toBeNull();
+  });
+
   it("is null for a compatible server with no AI_MODEL", () => {
     expect(
       readInstanceAiConfig({ AI_BASE_URL: "http://localhost:11434/v1" })

@@ -19,12 +19,9 @@ export {
   readInstanceAiConfig
 } from "./instance";
 export {
-  builtInModels,
-  createAdapter,
   listProviderModels,
   PROVIDER_DEFAULT_MODELS,
-  type ProviderCredentials,
-  providerCapabilities
+  type ProviderCredentials
 } from "./providers";
 export {
   type AiGates,

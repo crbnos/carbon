@@ -49,6 +49,13 @@ export function readInstanceAiConfig(env: InstanceEnv): InstanceAiConfig {
     );
     return null;
   }
+  if (model.provider !== provider) {
+    getLogger("ai", "instance").warning(
+      "AI_MODEL names {named}, but the server's key is for {provider}, so the server has no AI model",
+      { named: model.provider, provider }
+    );
+    return null;
+  }
 
   return { creds, model };
 }

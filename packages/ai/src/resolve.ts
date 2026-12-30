@@ -9,6 +9,7 @@ import {
   type AiCapability,
   type AiFeature,
   type AiProviderId,
+  type AiSlot,
   type ModelRef
 } from "./features";
 import type { InstanceAiConfig } from "./instance";
@@ -47,7 +48,10 @@ export type Resolution =
 export type ResolveInputs = {
   company: CompanyAiConfig | null;
   instance: InstanceAiConfig;
-  /** A controlled (ITAR) environment: the instance key is never used. */
+  /**
+   * A controlled (ITAR) environment: a company feature never falls back to
+   * the instance key. An instance feature (`slot: "instance"`) still uses it.
+   */
   controlled: boolean;
   gates: AiGates;
 };
@@ -60,14 +64,18 @@ const CAPABILITY_VERB: Record<AiCapability, string> = {
 
 const off = (reason: string): AiOff => ({ kind: "off", reason });
 
+/** The company setting each slot reads. A new slot fails to compile here. */
+const SLOT_SETTING = {
+  smart: "smart",
+  fast: "fast"
+} as const satisfies Record<Exclude<AiSlot, "instance">, keyof CompanyAiConfig>;
+
 function companyModel(
   feature: AiFeature,
+  slot: Exclude<AiSlot, "instance">,
   company: CompanyAiConfig
 ): ModelRef | null {
-  const { slot } = AI_FEATURES[feature];
-  const chosen =
-    company.pins[feature] ??
-    (slot === "smart" ? company.smart : slot === "fast" ? company.fast : null);
+  const chosen = company.pins[feature] ?? company[SLOT_SETTING[slot]];
   if (chosen) return chosen;
 
   for (const provider of AI_PROVIDERS) {
@@ -86,7 +94,7 @@ function pick(
   const { slot, gate } = AI_FEATURES[feature];
 
   if (slot !== "instance" && company) {
-    const ref = companyModel(feature, company);
+    const ref = companyModel(feature, slot, company);
     if (ref) {
       const creds = company.providers[ref.provider];
       if (!creds) {
@@ -107,9 +115,6 @@ function pick(
   if (gate && !gates[gate]) return off("Not included in your plan");
 
   if (!instance) return off("AI is not set up");
-  if (instance.model.provider !== instance.creds.provider) {
-    return off("AI_MODEL names a provider that this server has no key for");
-  }
 
   return {
     kind: "model",

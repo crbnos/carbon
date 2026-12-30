@@ -75,6 +75,11 @@ class BundledBedrockConverse extends BedrockConverseTextAdapter<BedrockConverseM
   }
 }
 
+const isBedrockConverseModel = (
+  model: string
+): model is BedrockConverseModels =>
+  (BEDROCK_CONVERSE_MODELS as readonly string[]).includes(model);
+
 /**
  * Builds the TanStack adapter for one model. Makes no network call. Throws
  * when the adapter refuses the model: the Bedrock adapter knows a fixed list.
@@ -103,14 +108,14 @@ export function createAdapter(
       );
     case "bedrock":
       // Claude on Bedrock is served by Converse only; its list is fixed.
-      if (!(BEDROCK_CONVERSE_MODELS as readonly string[]).includes(model)) {
+      if (!isBedrockConverseModel(model)) {
         throw new Error(
           `Model "${model}" is not available on the Bedrock Converse API.`
         );
       }
       return new BundledBedrockConverse(
         { apiKey: creds.apiKey, region: creds.region },
-        model as BedrockConverseModels
+        model
       );
     case "azure":
       return createAzureOpenaiText(model, creds.apiKey, {
@@ -173,15 +178,27 @@ async function fetchJson(
   signal: AbortSignal
 ): Promise<unknown> {
   const response = await fetch(url, { headers, signal });
-  if (!response.ok) throw new Error(`${response.status} ${url}`);
+  if (!response.ok) {
+    // A compatible server's URL can carry a key in its query or user info,
+    // and this message is logged.
+    const { origin, pathname } = new URL(url);
+    throw new Error(`${response.status} ${origin}${pathname}`);
+  }
   return response.json();
 }
 
-function ids(body: unknown, key: "data" | "models", field: "id" | "name") {
-  const list = (body as Record<string, unknown> | null)?.[key];
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+function entries(body: unknown, key: "data" | "models") {
+  const list = isRecord(body) ? body[key] : undefined;
   if (!Array.isArray(list)) throw new Error("Unexpected model list");
-  return list
-    .map((entry) => (entry as Record<string, unknown>)?.[field])
+  return list.filter(isRecord);
+}
+
+function ids(body: unknown, key: "data" | "models", field: "id" | "name") {
+  return entries(body, key)
+    .map((entry) => entry[field])
     .filter((id): id is string => typeof id === "string");
 }
 
@@ -231,15 +248,11 @@ async function fetchProviderModels(
         { "x-goog-api-key": creds.apiKey },
         signal
       );
-      const list = (body as { models?: unknown }).models;
-      if (!Array.isArray(list)) throw new Error("Unexpected model list");
-      return list
-        .filter((m: { supportedGenerationMethods?: unknown }) =>
-          Array.isArray(m?.supportedGenerationMethods)
-            ? m.supportedGenerationMethods.includes("generateContent")
-            : true
+      return entries(body, "models")
+        .filter(({ supportedGenerationMethods: methods }) =>
+          Array.isArray(methods) ? methods.includes("generateContent") : true
         )
-        .map((m: { name?: unknown }) => m?.name)
+        .map(({ name }) => name)
         .filter((name): name is string => typeof name === "string")
         .map((name) => name.replace(/^models\//, ""));
     }
