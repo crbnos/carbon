@@ -22,16 +22,21 @@ import {
   useFormValues
 } from "@carbon/form";
 import {
-  Collapsible,
-  CollapsibleContent,
+  Badge,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
   cn,
-  Subheading,
+  Status,
   Switch
 } from "@carbon/react";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
+import { LuCircleCheck, LuTriangleAlert } from "react-icons/lu";
 import { FormSwitch } from "./IntegrationForm";
 
 type ModelOption = { value: string; label: string; helper?: string };
@@ -85,18 +90,12 @@ const FEATURE_COPY: Record<
   }
 };
 
-// A Radix Collapsible sets its own height variable; the accordion keyframes
-// read the accordion's, so the expand reuses their 200 ms ease-out. The
-// global reduced-motion rule does not cover height, so it is turned off here.
-const EXPAND =
-  "overflow-hidden [--radix-accordion-content-height:var(--radix-collapsible-content-height)] data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down motion-reduce:animate-none";
-
 const isOn = (value: unknown) => value === true || value === "true";
 
 /**
- * The AI integration's settings: providers, the Smart and Fast models, each
- * feature, and the fallback. Each feature's model field shows, while empty,
- * the model it will use once saved: the server's own choice, run on the form.
+ * The AI integration's settings: a health strip, a grid of provider tiles,
+ * the Smart and Fast models, and one row per feature with its switch and
+ * model. Every readout is the server's own choice, run on the unsaved form.
  */
 export function AiSettings({
   models,
@@ -110,145 +109,410 @@ export function AiSettings({
   const values = useFormValues();
   const preview = context ? previewAiSettings(values, context) : null;
   const savedKeys = new Set(context?.savedKeys ?? []);
-  const anyProviderOn = AI_PROVIDERS.some((provider) =>
-    isOn(values[`${provider}Enabled`])
-  );
+  const routes = CONFIGURABLE_AI_FEATURES.map((feature) => ({
+    feature,
+    on: isOn(values[featureEnabledKey(feature)]),
+    choice: preview?.choose(feature) ?? null
+  }));
+  const onCount = routes.filter((route) => route.on).length;
+  const broken = routes.filter(
+    (route) => route.on && route.choice?.kind === "off"
+  ).length;
   const defaultModel = preview?.providerDefault?.model;
-  let slotPlaceholder = t`Turn on a provider first`;
-  if (defaultModel) slotPlaceholder = t`${defaultModel} (default)`;
-  else if (anyProviderOn) slotPlaceholder = t`Pick a model`;
+  const slotPlaceholder = defaultModel
+    ? t`${defaultModel} (default)`
+    : t`Pick a model`;
 
+  // The grids size to the drawer, not the window: their @md: and @3xl:
+  // variants match this container.
   return (
-    <div className="flex w-full flex-col gap-6">
-      <Section
-        title={t`Providers`}
-        description={t`Turn on each provider you have an account with. Carbon sends its requests there, with your key.`}
-      >
-        {AI_PROVIDERS.map((provider) => (
-          <ProviderRow
-            key={provider}
-            provider={provider}
-            keySaved={savedKeys.has(provider)}
-          />
-        ))}
-      </Section>
+    <div className="@container flex w-full flex-col gap-4">
+      <HealthStrip
+        onCount={onCount}
+        broken={broken}
+        on={onCount > 0}
+        fallback={t`Built-in AI`}
+      />
 
-      <Section
-        title={t`Models`}
-        description={t`Each feature uses the Smart or the Fast model, unless you pick a model for it below.`}
-      >
-        {(["smart", "fast"] as const).map((slot) => (
-          <SlotRow
-            key={slot}
-            slot={slot}
-            models={models}
-            placeholder={slotPlaceholder}
-          />
-        ))}
-      </Section>
+      <ProviderGrid savedKeys={savedKeys} />
 
-      <Section
-        title={t`Features`}
-        description={t`An empty model field shows the model the feature will use once you save.`}
-      >
-        {CONFIGURABLE_AI_FEATURES.map((feature) => (
-          <FeatureRow
-            key={feature}
-            feature={feature}
-            models={models}
-            choice={preview?.choose(feature) ?? null}
-          />
-        ))}
-      </Section>
+      <ModelsCard models={models} slotPlaceholder={slotPlaceholder} />
 
-      <Section title={t`Fallback`}>
-        <FallbackRow context={context} />
-      </Section>
+      <FeaturesCard routes={routes} models={models} />
+
+      <FallbackCard context={context} />
     </div>
   );
 }
 
-function Section({
-  title,
-  description,
-  children
+/** The first thing you see: whether the AI can run, and what it will use. */
+function HealthStrip({
+  onCount,
+  broken,
+  on,
+  fallback
 }: {
-  title: string;
-  description?: string;
-  children: ReactNode;
+  onCount: number;
+  broken: number;
+  on: boolean;
+  fallback: string;
 }) {
+  const { t } = useLingui();
   return (
-    <section className="flex w-full flex-col gap-3 border-t border-border pt-4">
-      <div className="flex flex-col gap-1">
-        <Subheading variant="light" className="block">
-          {title}
-        </Subheading>
-        {description && (
-          <p className="text-xs text-muted-foreground">{description}</p>
+    <Card>
+      <CardContent className="flex-row flex-wrap items-center gap-x-6 gap-y-2 py-3 max-md:py-3">
+        {broken > 0 ? (
+          <Status color="red">{t`${broken} can't run`}</Status>
+        ) : !on ? (
+          <Status color="gray">{t`AI is off`}</Status>
+        ) : (
+          <Status color="green">{t`Ready`}</Status>
+        )}
+        <span className="text-sm text-muted-foreground">
+          {t`${onCount} of ${CONFIGURABLE_AI_FEATURES.length} features on`}
+        </span>
+        <span className="text-sm text-muted-foreground">
+          {t`Fallback: ${fallback}`}
+        </span>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** The providers as a grid of tiles, with one key field open below. */
+function ProviderGrid({ savedKeys }: { savedKeys: Set<AiProviderId> }) {
+  const { t, i18n } = useLingui();
+  const [openId, setOpenId] = useState<AiProviderId | null>(
+    AI_PROVIDERS.find((provider) => savedKeys.has(provider)) ?? null
+  );
+  const open = openId
+    ? AI_PROVIDERS.find((provider) => provider === openId)
+    : null;
+  const values = useFormValues();
+
+  const providerState = (provider: AiProviderId) => {
+    if (!isOn(values[`${provider}Enabled`])) return "off" as const;
+    if (savedKeys.has(provider) || provider === "compatible")
+      return "ready" as const;
+    return "needsKey" as const;
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t`Providers`}</CardTitle>
+        <CardDescription>
+          {t`Turn on a provider you have an account with. Carbon sends requests there with your key.`}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2 @3xl:grid-cols-3">
+          {AI_PROVIDERS.map((provider) => {
+            const state = providerState(provider);
+            const name = AI_PROVIDER_LABELS[provider];
+            const selected = openId === provider;
+            return (
+              <ProviderTile
+                key={provider}
+                name={name}
+                state={state}
+                selected={selected}
+                onSelect={() => setOpenId(selected ? null : provider)}
+                hint={i18n._(PROVIDER_HINTS[provider])}
+                switchControl={
+                  <FormSwitch
+                    name={`${provider}Enabled`}
+                    label={t`Use ${name}`}
+                  />
+                }
+              />
+            );
+          })}
+        </div>
+        {open && (
+          <div
+            className={cn(
+              "rounded-lg border border-border bg-muted/30 p-3",
+              "grid gap-3",
+              open in EXTRA_FIELDS && "@md:grid-cols-2"
+            )}
+          >
+            <ProviderFields provider={open} keySaved={savedKeys.has(open)} />
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+type ProviderState = "off" | "needsKey" | "ready";
+
+function ProviderTile({
+  name,
+  state,
+  selected,
+  onSelect,
+  hint,
+  switchControl
+}: {
+  name: string;
+  state: ProviderState;
+  selected: boolean;
+  onSelect: () => void;
+  hint: string;
+  switchControl: ReactNode;
+}) {
+  const { t } = useLingui();
+  return (
+    <div
+      data-selected={selected}
+      className={cn(
+        "flex flex-col gap-2.5 rounded-lg border border-border bg-card p-3 transition-colors",
+        "cursor-pointer hover:bg-accent/40",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        selected && "border-ring/50 bg-accent/40"
+      )}
+      onClick={(event) => {
+        // The switch toggles on its own; clicking elsewhere selects the tile.
+        if ((event.target as HTMLElement).closest("[data-switch]")) return;
+        onSelect();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect();
+        }
+      }}
+      role="button"
+      tabIndex={0}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-sm font-medium">{name}</span>
+          <span className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            {hint}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-2" data-switch>
+          {state === "ready" && (
+            <LuCircleCheck className="size-4 text-emerald-500" />
+          )}
+          {state === "needsKey" && (
+            <LuTriangleAlert className="size-4 text-amber-500" />
+          )}
+          {switchControl}
+        </div>
+      </div>
+      <div className="flex items-center gap-1.5">
+        {state === "off" && <Badge variant="gray">{t`Off`}</Badge>}
+        {state === "needsKey" && (
+          <Badge variant="orange">{t`Needs a key`}</Badge>
+        )}
+        {state === "ready" && <Badge variant="green">{t`Ready`}</Badge>}
+        {selected && (
+          <span className="text-xs text-muted-foreground">{t`Hide key`}</span>
         )}
       </div>
-      <div className="@container w-full divide-y divide-border rounded-lg border border-border">
-        {children}
-      </div>
-    </section>
-  );
-}
-
-function RowText({
-  title,
-  description,
-  problem
-}: {
-  title: string;
-  description?: string;
-  problem?: string;
-}) {
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="text-sm font-medium">{title}</span>
-      {description && (
-        <span className="text-xs text-muted-foreground">{description}</span>
-      )}
-      {problem && <span className="text-xs text-destructive">{problem}</span>}
     </div>
   );
 }
 
-function ProviderRow({
-  provider,
-  keySaved
+/** Providers with a field besides the key: their fields take two columns. */
+const EXTRA_FIELDS = { bedrock: true, azure: true, compatible: true } as const;
+
+const SLOT_TITLES: Record<"smart" | "fast", MessageDescriptor> = {
+  smart: msg`Smart model`,
+  fast: msg`Fast model`
+};
+
+function ModelsCard({
+  models,
+  slotPlaceholder
 }: {
-  provider: AiProviderId;
-  keySaved: boolean;
+  models: ModelOption[];
+  slotPlaceholder: string;
 }) {
   const { t, i18n } = useLingui();
-  const name = AI_PROVIDER_LABELS[provider];
-  const [enabled] = useControlField<boolean | string>(`${provider}Enabled`);
-
+  const locale = i18n.locale;
+  const slotUsers = useMemo(() => {
+    const list = (slot: "smart" | "fast") => {
+      const titles = CONFIGURABLE_AI_FEATURES.filter(
+        (feature) => AI_FEATURES[feature].slot === slot
+      ).map((feature) => i18n._(FEATURE_COPY[feature].title));
+      return new Intl.ListFormat(locale, {
+        style: "long",
+        type: "conjunction"
+      }).format(titles);
+    };
+    return { smart: list("smart"), fast: list("fast") };
+  }, [i18n, locale]);
   return (
-    <Collapsible open={isOn(enabled)}>
-      <div className="flex items-center gap-4 px-3 py-2.5">
-        <RowText title={name} description={i18n._(PROVIDER_HINTS[provider])} />
-        <div className="shrink-0">
-          <FormSwitch name={`${provider}Enabled`} label={t`Use ${name}`} />
-        </div>
-      </div>
-      <CollapsibleContent className={EXPAND}>
-        <div
-          className={cn(
-            "grid gap-3 border-t border-border bg-muted/30 p-3",
-            provider in EXTRA_FIELDS && "@lg:grid-cols-2"
-          )}
-        >
-          <ProviderFields provider={provider} keySaved={keySaved} />
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
+    <Card>
+      <CardHeader>
+        <CardTitle>{t`Models`}</CardTitle>
+        <CardDescription>
+          {t`Each feature uses the Smart or the Fast model, unless you pick a model for it below.`}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4 @md:grid-cols-2">
+        {(["smart", "fast"] as const).map((slot) => (
+          // justify-between lines both pickers up when one "Used by" list wraps more.
+          <div key={slot} className="flex flex-col justify-between gap-1.5">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm font-medium">
+                {i18n._(SLOT_TITLES[slot])}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {t`Used by ${slotUsers[slot]}.`}
+              </span>
+            </div>
+            <ModelPicker
+              name={slot === "smart" ? "smartModel" : "fastModel"}
+              label={i18n._(SLOT_TITLES[slot])}
+              models={models}
+              placeholder={slotPlaceholder}
+            />
+          </div>
+        ))}
+      </CardContent>
+    </Card>
   );
 }
 
-/** Providers with a field besides the key, laid out in two columns. */
-const EXTRA_FIELDS = { bedrock: true, azure: true, compatible: true } as const;
+/** The features, one row each. */
+function FeaturesCard({
+  routes,
+  models
+}: {
+  routes: Array<{
+    feature: ConfigurableAiFeature;
+    on: boolean;
+    choice: Choice | null;
+  }>;
+  models: ModelOption[];
+}) {
+  const { t } = useLingui();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t`Features`}</CardTitle>
+        <CardDescription>
+          {t`A feature shows the model it will use. Leave it empty to use the Smart or Fast model.`}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2">
+        {routes.map((route) => (
+          <FeatureRow key={route.feature} route={route} models={models} />
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * One feature: its switch, the model it will use (or why none), and a model
+ * field to override it. The "Will use" readout is computed by the server on
+ * the unsaved form, not repeated here.
+ */
+function FeatureRow({
+  route,
+  models
+}: {
+  route: { feature: ConfigurableAiFeature; on: boolean; choice: Choice | null };
+  models: ModelOption[];
+}) {
+  const { t, i18n } = useLingui();
+  const title = i18n._(FEATURE_COPY[route.feature].title);
+  const description = i18n._(FEATURE_COPY[route.feature].description);
+  const hasReason = route.on && route.choice?.kind === "off";
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-sm font-medium">{title}</span>
+          <p className="text-xs text-muted-foreground">{description}</p>
+        </div>
+        <div className="shrink-0">
+          <FormSwitch name={featureEnabledKey(route.feature)} label={title} />
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5 @xl:flex-row @xl:items-center @xl:gap-3">
+        <div className="min-w-0 flex-1">
+          <ModelPicker
+            name={featureModelKey(route.feature)}
+            label={t`Model for ${title}`}
+            models={models}
+            placeholder={
+              route.choice?.kind === "model"
+                ? route.choice.ref.model
+                : t`Pick a model`
+            }
+            isDisabled={!route.on}
+          />
+        </div>
+        <WillUse choice={route.choice} on={route.on} />
+      </div>
+      {hasReason && route.choice?.kind === "off" && (
+        <p className="flex items-start gap-1.5 text-xs text-destructive">
+          <LuTriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+          {route.choice.reason}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function WillUse({ choice, on }: { choice: Choice | null; on: boolean }) {
+  const { t } = useLingui();
+  if (!on)
+    return <span className="text-sm text-muted-foreground">{t`Off`}</span>;
+  if (!choice) return null;
+  if (choice.kind === "off") return null;
+  return (
+    <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
+      <span className="text-muted-foreground">{t`Will use`}</span>
+      <span className="font-mono text-xs text-foreground">
+        {choice.ref.model}
+      </span>
+      <span className="text-xs">
+        {choice.keySource === "instance"
+          ? t`Built-in AI`
+          : AI_PROVIDER_LABELS[choice.ref.provider]}
+      </span>
+    </span>
+  );
+}
+
+function FallbackCard({ context }: { context: AiSettingsContext | null }) {
+  const { t } = useLingui();
+  const title = t`Only use your providers`;
+
+  return (
+    <Card>
+      <CardContent className="flex-row items-center gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="text-sm font-medium">{title}</span>
+          <span className="text-xs text-muted-foreground">
+            {context && !context.instanceModel
+              ? t`This server has no built-in AI, so each feature needs one of your providers either way.`
+              : t`When off, a feature with no model from your providers uses the built-in AI.`}
+          </span>
+        </div>
+        <div className="shrink-0">
+          {context?.controlled ? (
+            <>
+              <Switch checked disabled aria-label={title} />
+              <input type="hidden" name="ownProvidersOnly" value="true" />
+            </>
+          ) : (
+            <FormSwitch name="ownProvidersOnly" label={title} />
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 function ProviderFields({
   provider,
@@ -301,11 +565,13 @@ function ProviderFields({
             isRequired
           />
           {key}
-          <div className="flex items-center gap-4 @lg:col-span-2">
-            <RowText
-              title={t`Models read images`}
-              description={t`Turn on if they do. Balloon reading needs it.`}
-            />
+          <div className="flex items-center gap-4 @md:col-span-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-sm font-medium">{t`Models read images`}</span>
+              <span className="text-xs text-muted-foreground">
+                {t`Turn on if they do. Balloon reading needs it.`}
+              </span>
+            </div>
             <div className="shrink-0">
               <FormSwitch
                 name="compatibleSupportsImages"
@@ -335,7 +601,6 @@ function KeyField({
 }: {
   name: string;
   keySaved: boolean;
-  /** A compatible server may need no key. */
   needed: boolean;
 }) {
   const { t } = useLingui();
@@ -353,136 +618,6 @@ function KeyField({
           {t`A key is saved. Leave this empty to keep it.`}
         </p>
       )}
-    </div>
-  );
-}
-
-function SlotRow({
-  slot,
-  models,
-  placeholder
-}: {
-  slot: "smart" | "fast";
-  models: ModelOption[];
-  placeholder: string;
-}) {
-  const { t, i18n } = useLingui();
-  // The drawer renders again on every keystroke; the list changes only with
-  // the locale. `i18n` keeps its identity when the locale changes.
-  const locale = i18n.locale;
-  const users = useMemo(() => {
-    const titles = CONFIGURABLE_AI_FEATURES.filter(
-      (feature) => AI_FEATURES[feature].slot === slot
-    ).map((feature) => i18n._(FEATURE_COPY[feature].title));
-    const list = new Intl.ListFormat(locale, {
-      style: "long",
-      type: "conjunction"
-    });
-    return list.format(titles);
-  }, [i18n, locale, slot]);
-  const title = slot === "smart" ? t`Smart model` : t`Fast model`;
-
-  return (
-    <div className="flex flex-col gap-2 px-3 py-2.5 @lg:flex-row @lg:items-center @lg:gap-4">
-      <RowText title={title} description={t`Used by ${users}.`} />
-      <div className="w-full shrink-0 @lg:w-72">
-        <ModelPicker
-          name={slot === "smart" ? "smartModel" : "fastModel"}
-          label={title}
-          models={models}
-          placeholder={placeholder}
-        />
-      </div>
-    </div>
-  );
-}
-
-function FeatureRow({
-  feature,
-  models,
-  choice
-}: {
-  feature: ConfigurableAiFeature;
-  models: ModelOption[];
-  choice: Choice | null;
-}) {
-  const { t, i18n } = useLingui();
-  const title = i18n._(FEATURE_COPY[feature].title);
-  const [enabled] = useControlField<boolean | string>(
-    featureEnabledKey(feature)
-  );
-  const on = isOn(enabled);
-  const slot = AI_FEATURES[feature].slot;
-
-  let readout: string;
-  if (!on) readout = t`Off`;
-  else if (!choice) readout = slot === "smart" ? t`Smart model` : t`Fast model`;
-  else if (choice.kind === "off") readout = t`No model`;
-  else {
-    const model = choice.ref.model;
-    readout =
-      choice.keySource === "instance"
-        ? t`Built-in · ${model}`
-        : slot === "smart"
-          ? t`Smart · ${model}`
-          : t`Fast · ${model}`;
-  }
-
-  return (
-    <div className="flex flex-col gap-2 px-3 py-2.5 @lg:flex-row @lg:items-center @lg:gap-4">
-      <RowText
-        title={title}
-        description={i18n._(FEATURE_COPY[feature].description)}
-        problem={on && choice?.kind === "off" ? choice.reason : undefined}
-      />
-      <div className="flex w-full shrink-0 items-center gap-3 @lg:w-72">
-        <div className="min-w-0 flex-1">
-          <ModelPicker
-            name={featureModelKey(feature)}
-            label={t`Model for ${title}`}
-            models={models}
-            placeholder={readout}
-            isDisabled={!on}
-          />
-        </div>
-        <FormSwitch name={featureEnabledKey(feature)} label={title} />
-      </div>
-    </div>
-  );
-}
-
-function FallbackRow({ context }: { context: AiSettingsContext | null }) {
-  const { t } = useLingui();
-  const title = t`Only use your providers`;
-
-  if (context?.controlled) {
-    return (
-      <div className="flex items-center gap-4 px-3 py-2.5">
-        <RowText
-          title={title}
-          description={t`Always on: this is a controlled environment.`}
-        />
-        <div className="shrink-0">
-          <Switch checked disabled aria-label={title} />
-          <input type="hidden" name="ownProvidersOnly" value="true" />
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-4 px-3 py-2.5">
-      <RowText
-        title={title}
-        description={
-          context && !context.instanceModel
-            ? t`This server has no built-in AI, so each feature needs one of your providers either way.`
-            : t`When off, a feature with no model from your providers uses the built-in AI.`
-        }
-      />
-      <div className="shrink-0">
-        <FormSwitch name="ownProvidersOnly" label={title} />
-      </div>
     </div>
   );
 }

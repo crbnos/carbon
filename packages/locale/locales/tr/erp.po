@@ -152,6 +152,10 @@ msgstr "{0, plural, one {# element değişti} other {# elementler değişti}}"
 msgid "{0, plural, one {# element} other {# elements}}"
 msgstr "{0, plural, one {# element} other {# elementler}}"
 
+#. placeholder {0}: fields.length
+msgid "{0, plural, one {# field changed} other {# fields changed}}"
+msgstr "{0, plural, one {# alan değişti} other {# alan değişti}}"
+
 #. placeholder {0}: data.hiddenCount
 msgid "{0, plural, one {# hidden by the type filter} other {# hidden by the type filter}}"
 msgstr "{0, plural, one {# tür filtresi tarafından gizlendi} other {# tür filtresi tarafından gizlendi}}"
@@ -236,6 +240,10 @@ msgstr "{0, plural, one {# ayırma} other {# ayırma}}"
 #. placeholder {0}: counts.resources
 msgid "{0, plural, one {# resource} other {# resources}}"
 msgstr "{0, plural, one {# kaynak} other {# kaynak}}"
+
+#. placeholder {0}: group.routine.length
+msgid "{0, plural, one {# routine update: only dates or the owner moved} other {# routine updates: only dates or the owner moved}}"
+msgstr "{0, plural, one {# rutin güncelleme: yalnızca tarihler veya sahip değişti} other {# rutin güncelleme: yalnızca tarihler veya sahip değişti}}"
 
 #. placeholder {0}: totalScopeRows(run.violationRowsByTable)
 msgid "{0, plural, one {# row links to data outside this company, so a safety copy of your current data can't be made.} other {# rows link to data outside this company, so a safety copy of your current data can't be made.}}"
@@ -748,6 +756,10 @@ msgstr "{0} satır"
 msgid "{0} runs over time"
 msgstr "{0} zamana göre çalıştırmalar"
 
+#. placeholder {0}: formatQuantity(change.scrapQuantity)
+msgid "{0} scrap"
+msgstr "{0} fire"
+
 #. placeholder {0}: member.quantityScrapped
 msgid "{0} scrapped"
 msgstr "{0} hurdaya alındı"
@@ -943,6 +955,9 @@ msgstr "{billedByContract, plural, one {# satır, siparişinden oluşturulan bir
 msgid "{billingReviewCount, plural, one {# billable item waits for review} other {# billable items wait for review}}"
 msgstr "{billingReviewCount, plural, one {# faturalama öğesi inceleme için bekliyor} other {# faturalama öğeleri inceleme için bekliyor}}"
 
+msgid "{broken} can't run"
+msgstr "{broken} çalıştırılamıyor"
+
 msgid "{bucket2Start}-{b2} Days"
 msgstr "{bucket2Start}-{b2} Gün"
 
@@ -1111,6 +1126,9 @@ msgstr "{daysLeft, plural, one {# gün} other {# gün}} {due}'a kadar"
 
 msgid "{daysOff}d off"
 msgstr "{daysOff} g izinli"
+
+msgid "{defaultModel} (default)"
+msgstr "{defaultModel} (varsayılan)"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo} bunu muhasebe defterinize gönderir, bu nedenle Carbon onu göndermez. Kaydedilen seçiminiz değişmesi durumunda korunur."
@@ -1311,6 +1329,9 @@ msgstr "{missingCount} eksik muhasebe fişi ve {mismatchCount} uyumsuz ay"
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# işaretli parça için tedarikçi gerekli. Tedarikçi seçin veya işaretini kaldırın.} other {# işaretli parça için tedarikçi gerekli. Tedarikçi seçin veya işaretlerini kaldırın.}}"
 
+msgid "{more, plural, one {+# more} other {+# more}}"
+msgstr "{more, plural, one {+# daha} other {+# daha}}"
+
 msgid "{more} more"
 msgstr "{more} daha"
 
@@ -1383,6 +1404,9 @@ msgstr "{noPrice, plural, one {# satırda fiyat yok} other {# satırda fiyat yok
 msgid "{noQuantity, plural, one {# line has no quantity} other {# lines have no quantity}}"
 msgstr "{noQuantity, plural, one {# satırda miktar yok} other {# satırda miktar yok}}"
 
+msgid "{number}: open in Material Planning"
+msgstr "{number}: Malzeme Planlama'da aç"
+
 msgid "{numerator} of {denominator}"
 msgstr "{denominator} içinde {numerator}"
 
@@ -1392,6 +1416,10 @@ msgstr "{off} indirim"
 #. placeholder {0}: formatDate(line.discountEndsOn)
 msgid "{off} off until {0}"
 msgstr "{off} indirim {0} tarihine kadar"
+
+#. placeholder {0}: CONFIGURABLE_AI_FEATURES.length
+msgid "{onCount} of {0} features on"
+msgstr "{0} özellikten {onCount} tanesi açık"
 
 msgid "{onHand} on hand"
 msgstr "{onHand} elde"
@@ -1502,6 +1530,9 @@ msgstr "{removed} planlanan fatura kaldırıldı."
 
 msgid "{revisionLabel} will be reopened for planning as its next revision. The document already sent to the supplier is unchanged until you finalize and resend the order."
 msgstr "{revisionLabel} planlama için sonraki revizyonu olarak yeniden açılacak. Tedarikçiye gönderilen belge, siparişi sonuçlandırana ve yeniden gönderene kadar değişmeden kalır."
+
+msgid "{routineCount, plural, one {# of them routine} other {# of them routine}}"
+msgstr "{routineCount, plural, one {bunların # tanesi rutin} other {bunların # tanesi rutin}}"
 
 msgid "{sectionLineCount} lines"
 msgstr "{sectionLineCount} satır"
@@ -2121,6 +2152,9 @@ msgstr "Başlık ve bir nedeni olan taslak plan değişiklikleri seti. Mevcut pl
 msgid "A Draft's lines are edited directly. Once confirmed, changes are made with Amend and recorded here."
 msgstr "Taslak satırları doğrudan düzenlenir. Teyit edildikten sonra, değişiklikler Düzelt ile yapılır ve buraya kaydedilir."
 
+msgid "A feature shows the model it will use. Leave it empty to use the Smart or Fast model."
+msgstr "Bir özellik kullanacağı modeli gösterir. Akıllı veya Hızlı modeli kullanmak için boş bırakın."
+
 #. placeholder {0}: file.name
 msgid "A file named {0} already exists — delete or rename it first"
 msgstr "Adı {0} olan bir dosya zaten var — önce silin veya yeniden adlandırın"
@@ -2202,6 +2236,9 @@ msgstr "Fatura muhasebeleştirme tarihine sahip bir muhasebe fişi, satırın mu
 
 msgid "A kanban creates a stock transfer"
 msgstr "Bir Kanban bir stok transferi oluşturur"
+
+msgid "A key is saved. Leave this empty to keep it."
+msgstr "Bir anahtar kaydedildi. Mevcut anahtarı korumak için bunu boş bırakın."
 
 msgid "A label and a value"
 msgstr "Bir etiket ve bir değer"
@@ -2294,6 +2331,12 @@ msgstr "Yeni bir Stripe müşterisi oluşturulacak"
 
 msgid "A new term of the same length starts when this one ends."
 msgstr "Aynı uzunluktaki yeni bir dönem bu biter biterse başlar."
+
+msgid "A newer run saved first, so this one changed no actions."
+msgstr "Daha yeni bir çalıştırma önce kaydedildi, bu yüzden bu çalıştırma hiçbir eylemi değiştirmedi."
+
+msgid "A newer run saved first, so this one saved no planned orders."
+msgstr "Daha yeni bir çalıştırma önce kaydedildi, bu yüzden bu çalıştırma planlanmış sipariş kaydetmedi."
 
 msgid "A non-cash document that settles an invoice against a reason account: a credit lowers what's owed, a debit raises it."
 msgstr "Bir faturayı bir sebep hesabına karşı ödeyen nakitsiz bir belge: alacak, borçlu olunan tutarı azaltır, borç artırır."
@@ -2957,6 +3000,9 @@ msgstr "Hesap yöneticisi"
 msgid "Account Manager"
 msgstr "Hesap Yöneticisi"
 
+msgid "Account mapping"
+msgstr "Hesap eşleştirme"
+
 msgid "Account Mapping"
 msgstr "Hesap Haritalama"
 
@@ -3159,8 +3205,17 @@ msgstr "Aksiyon Türü"
 msgid "Action Types"
 msgstr "Aksiyon Türleri"
 
+msgid "Actioned"
+msgstr "Eyleme geçirildi"
+
 msgid "Actions"
 msgstr "Eylemler"
+
+msgid "Actions created"
+msgstr "Oluşturulan eylemler"
+
+msgid "Actions deleted"
+msgstr "Silinen eylemler"
 
 #. placeholder {0}: inspection.inspectionId
 msgid "Actions for {0}"
@@ -3186,6 +3241,9 @@ msgstr "{recordName} için işlemler"
 
 msgid "Actions for {rowLabel}"
 msgstr "{rowLabel} için işlemler"
+
+msgid "Actions updated"
+msgstr "Güncellenen eylemler"
 
 msgid "Activate"
 msgstr "Aktif Et"
@@ -4018,6 +4076,9 @@ msgstr "Sözleşmeler"
 msgid "AI couldn't confidently match any accounts"
 msgstr "Yapay Zeka herhangi bir hesapı emin bir şekilde eşleştiremedi"
 
+msgid "AI is off"
+msgstr "Yapay zeka kapalı"
+
 msgid "AI Tokens"
 msgstr "Yapay Zeka Jetonları"
 
@@ -4582,6 +4643,9 @@ msgstr "Bu depolama biriminin yerleştirildiği başka bir depolama birimi (örn
 msgid "Another system is connected to Ramp as its accounting system"
 msgstr "Başka bir sistem Ramp'a muhasebe sistemi olarak bağlı"
 
+msgid "Answers questions in the assistant panel and opens pages."
+msgstr "Asistan panelinde soruları yanıtlar ve sayfaları açar."
+
 msgid "Any"
 msgstr "Herhangi bir"
 
@@ -4641,6 +4705,21 @@ msgstr "API Anahtarı"
 
 msgid "API Key"
 msgstr "API Anahtarı"
+
+msgid "API key and region from the Amazon Bedrock console"
+msgstr "Amazon Bedrock konsolundaki API anahtarı ve bölge"
+
+msgid "API key from console.anthropic.com"
+msgstr "console.anthropic.com adresinden API anahtarı"
+
+msgid "API key from Google AI Studio"
+msgstr "Google AI Studio'dan API anahtarı"
+
+msgid "API key from openrouter.ai"
+msgstr "openrouter.ai adresinden API anahtarı"
+
+msgid "API key from platform.openai.com"
+msgstr "platform.openai.com adresinden API anahtarı"
 
 msgid "API Keys"
 msgstr "API Anahtarları"
@@ -5508,6 +5587,9 @@ msgstr "Şu tarih itibariyle:"
 msgid "As the company owner, you can transfer ownership to another employee. This will give them full access to billing and administrative settings."
 msgstr "Şirket sahibi olarak, sahipliği başka bir çalışana devredebilirsiniz. Bu, onlara faturalandırma ve yönetici ayarlarına tam erişim sağlayacaktır."
 
+msgid "ASAP"
+msgstr "ASAP"
+
 msgid "Ascending"
 msgstr "Artan"
 
@@ -5690,6 +5772,9 @@ msgstr "Bu depolama birimini bir iş merkezine atar (hat yanı)"
 msgid "Assigns this unit to a work center for lineside material, so operators see it on the production view; inherited from the parent unit when set there."
 msgstr "Bu birimi hat yanı malzemesi için bir iş merkezine atar; böylece operatörler bunu üretim görünümünde görürler; orada ayarlandığında ana birimden devralınır."
 
+msgid "Assistant chat"
+msgstr "Asistan sohbeti"
+
 msgid "Association"
 msgstr "İlişki"
 
@@ -5707,6 +5792,9 @@ msgstr "şu istasyonlarda: {elsewhereStationNames}"
 
 msgid "At {locationName}"
 msgstr "{locationName}'da"
+
+msgid "at {oneLocation}"
+msgstr "{oneLocation} konumunda"
 
 msgid "At a station outside this department"
 msgstr "Bu departmanın dışındaki bir istasyonda"
@@ -5952,6 +6040,9 @@ msgstr "Onay bekliyor"
 msgid "Awaiting Approval"
 msgstr "Onay Bekleniyor"
 
+msgid "Azure lists no models. Type a deployment in a model field as azure:name."
+msgstr "Azure model listelemez. Bir model alanına dağıtımı azure:ad biçiminde yazın."
+
 msgid "BAC"
 msgstr "BAC"
 
@@ -6025,6 +6116,9 @@ msgstr "Dengeli"
 
 msgid "Balloon"
 msgstr "Balon"
+
+msgid "Balloon reading"
+msgstr "Balon okuması"
 
 msgid "Ballooned drawings with inspection features."
 msgstr "Muayene özellikleriyle ayrıntılı çizimler."
@@ -6701,6 +6795,9 @@ msgstr "Kendi yöntemi olarak oluşturulmuş ve maliyetlendirilmiş"
 msgid "Built-in"
 msgstr "Yerleşik"
 
+msgid "Built-in AI"
+msgstr "Yerleşik yapay zeka"
+
 msgid "Bulk Import"
 msgstr "Toplu İçe Aktarma"
 
@@ -6764,6 +6861,12 @@ msgstr "Meşgul"
 
 msgid "Buy"
 msgstr "Satın Al"
+
+msgid "Buy {amount} by {due}"
+msgstr "{due} tarihine kadar {amount} satın alma"
+
+msgid "Buy {amount} from {supplier} by {due}"
+msgstr "{due} tarihine kadar {supplier} tedarikçisinden {amount} satın alma"
 
 msgid "Buy and Make"
 msgstr "Satın alma ve üretim"
@@ -8995,6 +9098,9 @@ msgstr "MRP önerilerini satın alma siparişlerine ve iş emirlerine dönüşt�
 msgid "Convert to Quote"
 msgstr "Teklife Dönüştür"
 
+msgid "Converted"
+msgstr "Dönüştürüldü"
+
 msgid "Converted Total Price"
 msgstr "Dönüştürülen Toplam Fiyat"
 
@@ -9908,6 +10014,9 @@ msgstr "Sürüm Oluştur"
 msgid "Create Work Center"
 msgstr "İş Merkezi Oluştur"
 
+msgid "created"
+msgstr "oluşturuldu"
+
 msgid "Created"
 msgstr "Oluşturulma"
 
@@ -10189,6 +10298,9 @@ msgstr "CSV"
 
 msgid "CSV column"
 msgstr "CSV sütunu"
+
+msgid "CSV column matching"
+msgstr "CSV sütun eşleştirme"
 
 msgid "CSV file"
 msgstr "CSV dosyası"
@@ -11519,6 +11631,9 @@ msgstr "İş merkezini Sil"
 msgid "Delete Workflow"
 msgstr "İş Akışını Sil"
 
+msgid "deleted"
+msgstr "silindi"
+
 msgid "Deleted"
 msgstr "Silindi"
 
@@ -12079,6 +12194,9 @@ msgstr "Belge içeriği"
 msgid "Document Control"
 msgstr "Belge Yönetimi"
 
+msgid "Document extraction"
+msgstr "Belge çıkarma"
+
 msgid "Document Language and Formats"
 msgstr "Belge dili ve biçimleri"
 
@@ -12514,6 +12632,9 @@ msgstr "Her hücre, atanmış personeli ile günün işinin gerektirdiği person
 msgid "Each contract modification that funds this line, by ACRN."
 msgstr "Bu satırı finanse eden her sözleşme değişikliği, ACRN'ye göre."
 
+msgid "Each feature uses the Smart or the Fast model, unless you pick a model for it below."
+msgstr "Aşağıda bir model seçmediğiniz sürece her özellik Akıllı veya Hızlı modeli kullanır."
+
 msgid "Each final asset is built in this Construction in Progress class"
 msgstr "Her nihai varlık bu İnşaat Sürüyor sınıfında yapılır"
 
@@ -12618,6 +12739,12 @@ msgstr "Daha önceki haftalar önce tüketilir."
 
 msgid "Earliest {earliest}"
 msgstr "En erken {earliest}"
+
+msgid "Earliest date"
+msgstr "En erken tarih"
+
+msgid "Earliest due"
+msgstr "En erken teslim tarihi"
 
 msgid "Earliest operation start"
 msgstr "En erken operasyon başlangıcı"
@@ -13220,6 +13347,12 @@ msgstr "E-posta Etki Alanları"
 msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
 msgstr "E-posta ayarlanmamış. Faturalar muhasebeleştirilir ancak e-posta ile gönderilmez ve her biri Gönderilmedi olarak görünür."
 
+msgid "Email message"
+msgstr "E-posta mesajı"
+
+msgid "Email message for all suppliers"
+msgstr "Tüm tedarikçiler için e-posta mesajı"
+
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "E-posta bildirimleri şirketinizin mevcut planına dahil değildir; e-posta tercihleriniz etkinleştirildiğinde uygulanacaktır."
 
@@ -13811,6 +13944,9 @@ msgstr "Her öğe, taşındığında bile mevcut WBS kodunu tutar. Kodlar sözle
 
 msgid "Every entry in the range and every change made to it"
 msgstr "Aralıktaki her giriş ve buna yapılan her değişiklik"
+
+msgid "Every field this update changed"
+msgstr "Bu güncellemenin değiştirdiği her alan"
 
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "Kapsamdaki her test, yapılandırılmış sisteminizde, verilerinizle geçer."
@@ -14676,6 +14812,12 @@ msgstr "İş merkezine göre hatalar"
 msgid "Fair Value"
 msgstr "Gerçeğe Uygun Değer"
 
+msgid "Fallback: {fallback}"
+msgstr "Yedek: {fallback}"
+
+msgid "Fast model"
+msgstr "Hızlı model"
+
 msgid "Favorite"
 msgstr "Favori"
 
@@ -14684,6 +14826,9 @@ msgstr "Faks"
 
 msgid "Fax Number"
 msgstr "Faks Numarası"
+
+msgid "Features"
+msgstr "Özellikler"
 
 msgid "Fed by"
 msgstr "Tarafından beslen"
@@ -15973,6 +16118,9 @@ msgstr "Bloğu gizle"
 msgid "Hide calculation"
 msgstr "Hesaplamayı Gizle"
 
+msgid "Hide changes"
+msgstr "Değişiklikleri gizle"
+
 msgid "Hide details for {lineName}"
 msgstr "{lineName} ayrıntılarını gizle"
 
@@ -15987,6 +16135,9 @@ msgstr "Alt bilgiyi gizle"
 
 msgid "Hide Header"
 msgstr "Üstbilgiyi gizle"
+
+msgid "Hide key"
+msgstr "Anahtarı gizle"
 
 msgid "Hide lines"
 msgstr "Satırları Gizle"
@@ -16074,6 +16225,9 @@ msgstr "Umarım işler yolunda gidiyor, {name}."
 
 msgid "Horizon"
 msgstr "Planlama ufku"
+
+msgid "Horizon date"
+msgstr "Ufuk tarihi"
 
 msgid "Host"
 msgstr "Ana bilgisayar"
@@ -17690,6 +17844,9 @@ msgstr "{0} için stok kartları"
 msgid "Items inside this window get a yellow badge."
 msgstr "Bu aralıktaki ürünler sarı bir rozet alır."
 
+msgid "Items planned"
+msgstr "Planlanan stok kartları"
+
 msgid "Items: item master, BOMs, Bill of Process, engineering changes, CAD"
 msgstr "Stok kartları: stok kartı veritabanı, BOM'lar, operasyon listesi, mühendislik değişiklikleri, CAD"
 
@@ -17986,6 +18143,9 @@ msgstr "anahtar"
 
 msgid "Key"
 msgstr "Anahtar"
+
+msgid "Key and resource name from the Azure portal"
+msgstr "Azure portalındaki anahtar ve kaynak adı"
 
 msgid "Key-Value List"
 msgstr "Anahtar-değer listesi"
@@ -18390,9 +18550,6 @@ msgstr "Yorum Bırak"
 
 msgid "Leave a comment..."
 msgstr "Yorum Bırak..."
-
-msgid "Leave any related receipts untouched"
-msgstr "İlgili tüm makbuzları dokunulmamış bırakır"
 
 msgid "Leave blank to use the next revision automatically"
 msgstr "Sonraki revizyonu otomatik olarak kullanmak için boş bırakın"
@@ -19249,6 +19406,9 @@ msgstr "Bu iş emri için {0} × {substitute} üret"
 msgid "Make {0} for this job"
 msgstr "Bu iş için {0} üret"
 
+msgid "Make {amount} by {due}"
+msgstr "{due} tarihine kadar {amount} üretimi"
+
 msgid "Make {amount} for {date}"
 msgstr "{date} için {amount} üretim"
 
@@ -19575,6 +19735,15 @@ msgstr "Eşleştirilen sütunlar"
 
 msgid "matches"
 msgstr "eşleşir"
+
+msgid "Matches a Paperless Parts material to your materials."
+msgstr "Bir Paperless Parts malzemesini kendi malzemelerinizle eşleştirir."
+
+msgid "Matches Carbon's accounts to your accounting system's."
+msgstr "Carbon hesaplarını muhasebe sisteminizdeki hesaplarla eşleştirir."
+
+msgid "Matches the columns of an imported CSV to Carbon's fields."
+msgstr "İçe aktarılan CSV dosyasının sütunlarını Carbon alanlarıyla eşleştirir."
 
 msgid "Matching Pairs"
 msgstr "Eşleştirme Çiftleri"
@@ -20012,6 +20181,9 @@ msgstr "Model önbelleği geçersiz kılındı; kaynak dosyadan yeniden dönüş
 msgid "Model conversion started"
 msgstr "Model dönüştürme başlatıldı"
 
+msgid "Model for {title}"
+msgstr "{title} için model"
+
 msgid "Model Number"
 msgstr "Model Numarası"
 
@@ -20032,6 +20204,12 @@ msgstr "Model satırdan kaldırıldı"
 
 msgid "Model upload"
 msgstr "Model yükleme"
+
+msgid "Models"
+msgstr "Modeller"
+
+msgid "Models read images"
+msgstr "Modeller görselleri okur"
 
 msgid "Modification"
 msgstr "Değişiklik"
@@ -20344,6 +20522,12 @@ msgstr "MRP ve toplama bu birimdeki ve içindeki birimlerdeki stoku yok sayar. K
 msgid "MRP pegs the planning group's orders to its members on its next run."
 msgstr "MRP, bir sonraki çalışmasında planlama grubunun siparişlerini üyelere sabitledi."
 
+msgid "MRP run, <0/>"
+msgstr "MRP çalıştırması, <0/>"
+
+msgid "MRP Runs"
+msgstr "MRP çalıştırmaları"
+
 msgid "MRP runs automatically every 3 hours, but you can run it manually here."
 msgstr "MRP otomatik olarak her 3 saatte bir çalışır, ancak buradan manuel olarak çalıştırabilirsiniz."
 
@@ -20419,6 +20603,9 @@ msgstr "Yeni öğeyi adlandırın, ardından Enter tuşuna basın"
 msgid "name@company.com or @company.com"
 msgstr "name@company.com veya @company.com"
 
+msgid "Names each assistant conversation."
+msgstr "Her asistan görüşmesinin adını belirler."
+
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "Adlar, bu rollerin hub genelinde referans verildiği her yerde doldurulur."
 
@@ -20486,6 +20673,9 @@ msgstr "Business veya Partner planı gereklidir."
 msgid "Needs a chargeable element below a control account"
 msgstr "Kontrol hesabının altında şarj edilebilir bir öğeye ihtiyaç duyar"
 
+msgid "Needs a key"
+msgstr "Anahtar gerekli"
+
 msgid "Needs attention"
 msgstr "Dikkat gerekiyor"
 
@@ -20497,6 +20687,9 @@ msgstr "Onarılması gerekir"
 
 msgid "Needs job"
 msgstr "İş gerekli"
+
+msgid "Needs manual action"
+msgstr "Manuel işlem gerekli"
 
 msgid "Needs ordering or making"
 msgstr "Sipariş veya üretim gerekli"
@@ -20518,6 +20711,10 @@ msgstr "Negatif düzeltme"
 
 msgid "Negative stock setting updated"
 msgstr "Negatif stok ayarı güncellendi"
+
+#. placeholder {0}: net(group)
+msgid "Net {0}"
+msgstr "Net {0}"
 
 msgid "Net Amount"
 msgstr "Net Tutar"
@@ -21332,6 +21529,12 @@ msgstr "Değişiklik isteği yok"
 
 msgid "No change requests yet"
 msgstr "Henüz değişiklik isteği yok"
+
+msgid "No changed actions found."
+msgstr "Değişen eylem bulunamadı."
+
+msgid "No changed planned orders found."
+msgstr "Değişen planlanmış sipariş bulunamadı."
 
 msgid "No changes"
 msgstr "Değişiklik yok"
@@ -22305,6 +22508,9 @@ msgstr "Kullanılabilir sürüm yok"
 msgid "No video added"
 msgstr "Video eklenmedi"
 
+msgid "No visible change"
+msgstr "Görünür değişiklik yok"
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Bu ürün için depoda kayıtlı stok bulunmamaktadır. Sayım yeniden düzenlenene kadar eldeki stok negatif olacaktır, ancak yine de alabilirsiniz."
 
@@ -22425,6 +22631,9 @@ msgstr "Vergi Dışı Ek Maliyet"
 
 msgid "Non-working days that scheduling and capacity respect"
 msgstr "Planlama ve kapasite tarafından dikkate alınan çalışılmayan günler"
+
+msgid "none"
+msgstr "yok"
 
 msgid "None"
 msgstr "Yok"
@@ -22875,6 +23084,9 @@ msgstr "En Eski"
 msgid "Oldest first"
 msgstr "En eski önce"
 
+msgid "Ollama, or any server with an OpenAI-compatible API"
+msgstr "Ollama veya OpenAI uyumlu API sunan herhangi bir sunucu"
+
 msgid "On"
 msgstr "Açık"
 
@@ -23164,6 +23376,9 @@ msgstr "Yalnızca bu çalışanlar DCAA zaman takibinde projeye zaman ücretlend
 msgid "Only this project's demand draws its stock. Another project needs a transfer or a borrow first."
 msgstr "Yalnızca bu projenin talebi stoğunu çeker. Başka bir proje önce bir transfer veya ödünç gereksinimi."
 
+msgid "Only use your providers"
+msgstr "Yalnızca kendi sağlayıcılarınızı kullanın"
+
 msgid "Onshape assembly"
 msgstr "Onshape montajı"
 
@@ -23260,6 +23475,9 @@ msgstr "Bir değişiklik bildirisi aç"
 
 msgid "Open Account Mapping"
 msgstr "Hesap Eşleştirmesini Aç"
+
+msgid "Open actions"
+msgstr "Açık eylemler"
 
 msgid "Open Actions"
 msgstr "Açık Aksiyonlar"
@@ -23753,8 +23971,17 @@ msgstr "Sipariş Verme"
 msgid "Orders"
 msgstr "Siparişler"
 
+msgid "Orders created"
+msgstr "Oluşturulan siparişler"
+
+msgid "Orders deleted"
+msgstr "Silinen siparişler"
+
 msgid "Orders submitted"
 msgstr "Siparişler gönderildi"
+
+msgid "Orders updated"
+msgstr "Güncellenen siparişler"
 
 msgid "Orientation"
 msgstr "Yönlendirme"
@@ -24046,6 +24273,9 @@ msgstr "Carbon dışında ödendi"
 
 msgid "Paid up front; record it as a payment once received"
 msgstr "Peşin ödenen; alındığında bir ödeme olarak kaydedin"
+
+msgid "Paperless Parts materials"
+msgstr "Paperless Parts malzemeleri"
 
 msgid "Parameter"
 msgstr "Parametre"
@@ -24648,6 +24878,9 @@ msgstr "Bir alan seçin…"
 msgid "Pick a list variable…"
 msgstr "Bir liste değişkeni seçin…"
 
+msgid "Pick a model"
+msgstr "Bir model seçin"
+
 msgid "Pick a part and the quantity to issue from stock to this job"
 msgstr "Bu iş emrine stoktan çıkarmak için bir parça ve miktarı seçin"
 
@@ -24889,6 +25122,9 @@ msgstr "Planlanan sipariş kesinleştirildi"
 
 msgid "Planned order returned to MRP"
 msgstr "Planlanan sipariş MRP'ye geri döndürüldü"
+
+msgid "Planned orders"
+msgstr "Planlanmış siparişler"
 
 msgid "Planned purchase order"
 msgstr "Planlanan satın alma siparişi"
@@ -25886,6 +26122,9 @@ msgstr "Sağlayıcı seçeneği"
 msgid "Provider rate"
 msgstr "Sağlayıcı oranı"
 
+msgid "Providers"
+msgstr "Sağlayıcılar"
+
 msgid "Provisional"
 msgstr "Geçici"
 
@@ -26309,6 +26548,9 @@ msgstr "Gelecek miktar — açık satın alma siparişlerinde ve üretim (üretm
 msgid "Quantity Breaks"
 msgstr "Miktar kademeleri"
 
+msgid "Quantity change"
+msgstr "Miktar değişikliği"
+
 msgid "Quantity complete"
 msgstr "Tamamlanan miktar"
 
@@ -26395,6 +26637,9 @@ msgstr "Miktar Türü"
 msgid "Quantity-based pricing tiers for this override; the unit price applied is the row with the largest minimum quantity that the order line satisfies."
 msgstr "Bu geçersiz kılma için miktar tabanlı fiyatlandırma seviyeleri; uygulanan birim fiyat, sipariş satırını karşılayan en büyük minimum miktarı içeren satırdır."
 
+msgid "Quantity, dates and supplier are the same; MRP rewrote how it worked the order out."
+msgstr "Miktar, tarihler ve tedarikçi aynı kaldı; MRP siparişi hesaplama yöntemini yeniden yazdı."
+
 #. placeholder {0}: numberFormatter.format(forecastQuantity)
 msgid "Quantity: {0}"
 msgstr "Miktar: {0}"
@@ -26456,6 +26701,9 @@ msgstr "Teklif Satırı"
 
 msgid "Quote Lines"
 msgstr "Teklif Satırları"
+
+msgid "Quote lines from files"
+msgstr "Dosyalardan teklif satırları"
 
 msgid "Quote lines whose bill of materials includes this item"
 msgstr "Ürün ağacı bu stok kartını içeren teklif satırları"
@@ -26672,6 +26920,15 @@ msgstr "Hazırlık"
 
 msgid "Reading the document..."
 msgstr "Belge okunuyor..."
+
+msgid "Reads a dimension and its tolerances from a drawing."
+msgstr "Bir çizimden boyutu ve toleranslarını okur."
+
+msgid "Reads purchase invoices and RFQs from PDFs."
+msgstr "Alış faturalarını ve teklif taleplerini PDF dosyalarından okur."
+
+msgid "Reads the part number and revision from the name of a file dropped on a quote."
+msgstr "Bir teklife bırakılan dosyanın adından parça numarasını ve revizyonunu okur."
 
 msgid "Ready"
 msgstr "Hazır"
@@ -27191,6 +27448,9 @@ msgstr "{created} adım hareket planından yeniden oluşturuldu"
 msgid "Regenerating thumbnail…"
 msgstr "Küçük resim yenileniyor…"
 
+msgid "Region"
+msgstr "Bölge"
+
 msgid "Register"
 msgstr "Mevcut Varlığı Kayıt Yap"
 
@@ -27621,6 +27881,9 @@ msgstr "Kaldırılan Satır"
 
 msgid "Removed signature"
 msgstr "İmza kaldırıldı"
+
+msgid "Removed since"
+msgstr "Şu tarihten beri kaldırıldı"
 
 msgid "Rename"
 msgstr "Yeniden adlandır"
@@ -28227,6 +28490,9 @@ msgstr "Belirlenmiş Fiyat"
 msgid "Resource"
 msgstr "Kaynak"
 
+msgid "Resource name"
+msgstr "Kaynak adı"
+
 msgid "Resource Planning"
 msgstr "Kaynak Planlama"
 
@@ -28750,6 +29016,9 @@ msgstr "Teklif Talebi Kimliği"
 msgid "RFQ Location"
 msgstr "Tedarikçi İstemi Konumu"
 
+msgid "RFQ notes stay private. Include any supplier instructions in the email message above."
+msgstr "Teklif talebi notları özel kalır. Tedarikçiye ait talimatları yukarıdaki e-posta mesajına ekleyin."
+
 msgid "RFQ Number"
 msgstr "Teklif Numarası"
 
@@ -28922,6 +29191,9 @@ msgstr "Uygulamalı oturumlar düzenleyin ve ekibinizi onaylayın"
 
 msgid "Run hands-on sessions with your champions"
 msgstr "Şampiyonlarınızla uygulamalı oturumlar yürütün"
+
+msgid "Run history"
+msgstr "Çalışma geçmişi"
 
 msgid "Run ID"
 msgstr "Çalıştırma ID'si"
@@ -29673,8 +29945,14 @@ msgstr "Mevcut birini arayın veya yeni bir tane oluşturun"
 msgid "Search gauges..."
 msgstr "Ölçüm aletleri ara..."
 
+msgid "Search items"
+msgstr "Stok kartlarında ara"
+
 msgid "Search items or storage units"
 msgstr "Stok kartlarında veya depolama birimlerinde ara"
+
+msgid "Search items..."
+msgstr "Stok kartlarında ara..."
 
 msgid "Search Jira issues"
 msgstr "Stok kartlarında veya depolama birimlerinde arayın"
@@ -30460,6 +30738,9 @@ msgstr "Seri"
 msgid "Serif"
 msgstr "Serif"
 
+msgid "Server URL"
+msgstr "Sunucu URL'si"
+
 msgid "service"
 msgstr "hizmet"
 
@@ -31133,6 +31414,9 @@ msgstr "Bloğu göster"
 msgid "Show calculation"
 msgstr "Hesaplamayı göster"
 
+msgid "Show changes"
+msgstr "Değişiklikleri göster"
+
 msgid "Show company address"
 msgstr "Şirket adresini göster"
 
@@ -31238,6 +31522,11 @@ msgstr "Sondaki sıfırları göster"
 msgid "Show work instructions"
 msgstr "İş talimatlarını göster"
 
+#. placeholder {0}: count.format(shown)
+#. placeholder {1}: count.format(total)
+msgid "Showing {0} of {1}"
+msgstr "{1} içinden {0} gösteriliyor"
+
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length
 msgid "Showing {0} of {1}. Search to narrow it down."
@@ -31258,6 +31547,16 @@ msgstr "{parentCurrency} cinsinden gösteriliyor"
 
 msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
 msgstr "En erken ihtiyaç duyulan {limit} kalem gösteriliyor. Kalanları görmek için bazılarını sipariş edin veya reddedin."
+
+#. placeholder {0}: formatCount.format(kept)
+#. placeholder {1}: formatCount.format(counted)
+msgid "Showing the first {0} of {1} action changes, routine updates last. The counts are complete."
+msgstr "{1} eylem değişikliğinin ilk {0} tanesi gösteriliyor; rutin güncellemeler sona alındı. Sayılar eksiksiz."
+
+#. placeholder {0}: formatCount.format(kept)
+#. placeholder {1}: formatCount.format(counted)
+msgid "Showing the first {0} of {1} planned-order changes. The counts are complete."
+msgstr "{1} planlanmış sipariş değişikliğinin ilk {0} tanesi gösteriliyor. Sayılar eksiksiz."
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "İlk {limit} satır gösteriliyor. Kalanları görmek için ara veya filtrele."
@@ -31493,6 +31792,9 @@ msgstr "En küçük alt öğe"
 
 msgid "Smallest run worth batching. Leave empty for none."
 msgstr "Partilemeye değer en küçük çalışma. Hiçbiri için boş bırakın."
+
+msgid "Smart model"
+msgstr "Akıllı model"
 
 msgid "Smoke-test the core daily flows end to end"
 msgstr "Temel günlük akışları uçtan uca test et"
@@ -31815,6 +32117,9 @@ msgstr "Başla"
 
 msgid "Started"
 msgstr "Başlangıç"
+
+msgid "Started by"
+msgstr "Başlatan"
 
 msgid "Started. Waiting NCs go to Mount and Mount is read within a minute."
 msgstr "Başlatıldı. Bekleyen NC'ler bir dakika içinde Mount'a gider ve Mount okunur."
@@ -34646,6 +34951,12 @@ msgstr "Kullanım hakkı kıymeti ve kiralama yükümlülüğü bilançoda göst
 msgid "The role this employee gets their access levels from; a later edit of the type reaches them too."
 msgstr "Bu çalışanın erişim düzeylerini aldığı rol. Türde sonradan yapılan düzenlemeler onlara da yansır."
 
+msgid "The run failed before it saved any planned orders."
+msgstr "Çalışma, planlanmış sipariş kaydetmeden önce başarısız oldu."
+
+msgid "The run failed before it wrote the worklist, so it changed no actions."
+msgstr "Çalışma iş listesini yazmadan önce başarısız oldu; bu nedenle hiçbir eylemi değiştirmedi."
+
 msgid "The sales order could not be read, so it was not checked against this invoice."
 msgstr "Satış siparişi okunamadığından bu faturayla karşılaştırılmadı."
 
@@ -35476,8 +35787,17 @@ msgstr "Bu revizyon yayınlanmıştır (Üretim). Değişiklikler normalde bir d
 msgid "This revision is released (Production). Open a change notice to modify it."
 msgstr "Bu revizyon yayınlanmıştır (Üretim). Bunu değiştirmek için bir değişiklik bildirisi açın."
 
+msgid "This run changed no actions."
+msgstr "Bu çalışma hiçbir eylemi değiştirmedi."
+
+msgid "This run changed no planned orders."
+msgstr "Bu çalışma hiçbir planlanmış siparişi değiştirmedi."
+
 msgid "This run has more steps than we show here. Only the first {MAX_RUN_STEPS} are listed."
 msgstr "Bu çalıştırmada burada gösterdiklerimizden daha fazla adım var. Yalnızca ilk {MAX_RUN_STEPS} listelenir."
+
+msgid "This run ran before Carbon kept each change, so only its counts are shown."
+msgstr "Bu çalışma, Carbon her değişikliği kaydetmeden önce çalıştı; bu nedenle yalnızca sayıları gösteriliyor."
 
 msgid "This runs the workflow for real. It will create records, send notifications and call any webhooks exactly as a live run would. This cannot be undone."
 msgstr "Bu iş akışını gerçekten çalıştırır. Kayıtlar oluşturur, bildirimler gönderir ve canlı çalıştırmada olduğu gibi tüm webhook'ları çağırır. Bu geri alınamaz."
@@ -35493,6 +35813,9 @@ msgstr "Bu numune kaldırıldı"
 
 msgid "This serial"
 msgstr "Bu seri numarası"
+
+msgid "This server has no built-in AI, so each feature needs one of your providers either way."
+msgstr "Bu sunucuda yerleşik yapay zeka yok; bu nedenle her özellik yine de sağlayıcılarınızdan birine ihtiyaç duyar."
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "Bu ortak bölüm artık mevcut değil. Bloğu kaldırın veya bölümü yeniden oluşturun."
@@ -35655,6 +35978,9 @@ msgstr "Bu, üretim yönteminin mevcut sürümünü Etkin olarak ayarlayacak ve 
 
 msgid "This will write off the remaining book value of the asset."
 msgstr "Bu, varlığın kalan net defter değerini silebilir."
+
+msgid "Thread titles"
+msgstr "Konu başlıkları"
 
 msgid "Three-way match"
 msgstr "Üçlü eşleştirme"
@@ -36260,6 +36586,12 @@ msgstr "İşlemler muhasebe fişileri oluşturacak ve Büyük defteri güncelley
 msgid "Transfer"
 msgstr "Transfer"
 
+msgid "Transfer {amount}"
+msgstr "{amount} transfer"
+
+msgid "Transfer {amount} by {due}"
+msgstr "{due} tarihine kadar {amount} transfer"
+
 msgid "Transfer {amount} from another project"
 msgstr "Transfer et {amount} başka bir projeden"
 
@@ -36344,6 +36676,9 @@ msgstr "Tetikleyici"
 msgid "Trigger type"
 msgstr "Tetikleyici türü"
 
+msgid "Trigger values"
+msgstr "Tetikleyici değerleri"
+
 msgid "Triggered by"
 msgstr "Tarafından tetiklendi"
 
@@ -36377,8 +36712,14 @@ msgstr "Aç"
 msgid "Turn on <0>Short-Term Lease Expedient in Settings → Accounting</0>, or"
 msgstr "Açın <0>Ayarlar → Muhasebe'de Kısa Vadeli Kiralama Muafiyeti</0> veya"
 
+msgid "Turn on a provider you have an account with. Carbon sends requests there with your key."
+msgstr "Hesabınız olan bir sağlayıcıyı etkinleştirin. Carbon istekleri anahtarınızla oraya gönderir."
+
 msgid "Turn on government contracting"
 msgstr "Hükümet tarafından sağlanan hizmetleri aç"
+
+msgid "Turn on if they do. Balloon reading needs it."
+msgstr "Destekliyorlarsa etkinleştirin. Balon okuması bunu gerektirir."
 
 msgid "Turn on the built-in pieces"
 msgstr "Yerleşik parçaları açın"
@@ -36980,6 +37321,9 @@ msgstr "Satın alma siparişi miktarlarını güncelle"
 msgid "Update the return order quantities"
 msgstr "İade siparişi miktarlarını güncelle"
 
+msgid "updated"
+msgstr "güncellendi"
+
 msgid "Updated"
 msgstr "Güncellendi"
 
@@ -37024,6 +37368,9 @@ msgstr "Başarıyla güncellendi"
 
 msgid "Updated task status"
 msgstr "Görev durumu güncellendi"
+
+msgid "Updates that only moved an action's week, horizon, order-by date or owner. Each item folds them into one line."
+msgstr "Yalnızca bir eylemin haftasını, ufkunu, sıralama tarihini veya sahibini değiştiren güncellemeler. Her öğe bunları tek satırda birleştirir."
 
 msgid "Updating Mount failed, retrying: {problemReason}"
 msgstr "Mount güncellenemedi, yeniden deneniyor: {problemReason}"
@@ -37172,6 +37519,12 @@ msgstr "Sonraki araç kimliğini almak için ..."
 msgid "Use {earliest}"
 msgstr "{earliest} kullan"
 
+msgid "Use {name}"
+msgstr "{name} kullan"
+
+msgid "Use {search}"
+msgstr "{search} kullan"
+
 msgid "Use {suggestedName}"
 msgstr "{suggestedName} kullan"
 
@@ -37238,6 +37591,10 @@ msgstr "Fatura Carbon'da girilmişse ve aynı fatura Ramp'te de bulunuyorsa bunu
 
 msgid "Used by"
 msgstr "Tarafından kullanılan"
+
+#. placeholder {0}: slotUsers[slot]
+msgid "Used by {0}."
+msgstr "{0} tarafından kullanılıyor."
 
 msgid "Used in"
 msgstr "Kullanıldığı Yer"
@@ -37792,6 +38149,9 @@ msgstr "Satış faturasını hükümsüz kıl"
 msgid "Void Shipment"
 msgstr "Sevkiyatı hükümsüz kıl"
 
+msgid "Void the posted receipts it created. Receipts of purchase orders stay as they are"
+msgstr "Oluşturduğu muhasebeleştirilmiş mal kabulleri hükümsüz kıl. Satın alma siparişlerinin mal kabulleri olduğu gibi kalır"
+
 msgid "Voided"
 msgstr "Hükümsüz"
 
@@ -38250,6 +38610,9 @@ msgstr "MRP bu parçayı eski parçanın talebinde kullanmaya başladığında"
 msgid "When MRP uses the successor for new demand"
 msgstr "MRP'nin ardılı yeni talebe kullandığında"
 
+msgid "When off, a feature with no model from your providers uses the built-in AI."
+msgstr "Kapalıyken, sağlayıcılarınızdan modeli olmayan bir özellik yerleşik yapay zekayı kullanır."
+
 msgid "When off, amounts show only the digits they need, like 300."
 msgstr "Kapalıyken tutarlar yalnızca gerekli basamakları gösterir, örneğin 300."
 
@@ -38661,6 +39024,9 @@ msgstr "Bu neden kilitli?"
 msgid "Why stock is changing — Positive (found), Negative (lost/scrap), or Set (replace count with a measured value)."
 msgstr "Stok neden değişiyor — Pozitif (bulundu), Negatif (kayboldu/Fire), veya Ayarla (sayıyı ölçülen bir değerle değiştirin)."
 
+msgid "Why the run failed"
+msgstr "Çalışma neden başarısız oldu"
+
 msgid "Why this backup failed"
 msgstr "Bu yedek neden başarısız oldu"
 
@@ -38678,6 +39044,9 @@ msgstr "Bu neden sipariş edilmeyecek? Talebi açan kişi bunu görür."
 
 msgid "Will remain as a comment line"
 msgstr "Yorum satırı olarak kalacak"
+
+msgid "Will use"
+msgstr "Kullanacak"
 
 msgid "Window:"
 msgstr "Pencere:"

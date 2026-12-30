@@ -152,6 +152,10 @@ msgstr "{0, plural, one {# 元素已更改} other {# 元素已更改}}"
 msgid "{0, plural, one {# element} other {# elements}}"
 msgstr "{0, plural, one {# 元素} other {# 元素}}"
 
+#. placeholder {0}: fields.length
+msgid "{0, plural, one {# field changed} other {# fields changed}}"
+msgstr "{0, plural, one {# 个字段已更改} other {# 个字段已更改}}"
+
 #. placeholder {0}: data.hiddenCount
 msgid "{0, plural, one {# hidden by the type filter} other {# hidden by the type filter}}"
 msgstr "{0, plural, one {# 被类型筛选器隐藏} other {# 被类型筛选器隐藏}}"
@@ -236,6 +240,10 @@ msgstr "{0, plural, one {# 个预留} other {# 个预留}}"
 #. placeholder {0}: counts.resources
 msgid "{0, plural, one {# resource} other {# resources}}"
 msgstr "{0, plural, one {# 个资源} other {# 个资源}}"
+
+#. placeholder {0}: group.routine.length
+msgid "{0, plural, one {# routine update: only dates or the owner moved} other {# routine updates: only dates or the owner moved}}"
+msgstr "{0, plural, one {# 次常规更新：仅日期或负责人变动} other {# 次常规更新：仅日期或负责人变动}}"
 
 #. placeholder {0}: totalScopeRows(run.violationRowsByTable)
 msgid "{0, plural, one {# row links to data outside this company, so a safety copy of your current data can't be made.} other {# rows link to data outside this company, so a safety copy of your current data can't be made.}}"
@@ -748,6 +756,10 @@ msgstr "{0} 行"
 msgid "{0} runs over time"
 msgstr "{0} 随时间的运行情况"
 
+#. placeholder {0}: formatQuantity(change.scrapQuantity)
+msgid "{0} scrap"
+msgstr "{0} 报废"
+
 #. placeholder {0}: member.quantityScrapped
 msgid "{0} scrapped"
 msgstr "{0} 报废"
@@ -943,6 +955,9 @@ msgstr "{billedByContract, plural, one {# 行由其订单创建的合约开票} 
 msgid "{billingReviewCount, plural, one {# billable item waits for review} other {# billable items wait for review}}"
 msgstr "{billingReviewCount, plural, one {# 项计费物料等待评审} other {# 项计费物料等待评审}}"
 
+msgid "{broken} can't run"
+msgstr "{broken} 无法运行"
+
 msgid "{bucket2Start}-{b2} Days"
 msgstr "{bucket2Start}-{b2}天"
 
@@ -1111,6 +1126,9 @@ msgstr "距 {due} 还有 {daysLeft, plural, one {# 天} other {# 天}}"
 
 msgid "{daysOff}d off"
 msgstr "休假 {daysOff} 天"
+
+msgid "{defaultModel} (default)"
+msgstr "{defaultModel}（默认）"
 
 msgid "{delegatedTo} posts this to your ledger, so Carbon doesn't push it. Your saved choice is kept in case that changes."
 msgstr "{delegatedTo}将其发布到您的分类账，因此Carbon不会推送它。您保存的选择将被保留，以防情况发生变化。"
@@ -1311,6 +1329,9 @@ msgstr "缺少{missingCount}个凭证，{mismatchCount}个月的总计不匹配"
 msgid "{missingSupplier, plural, one {# ticked part needs a supplier. Choose one or untick it.} other {# ticked parts need a supplier. Choose one or untick them.}}"
 msgstr "{missingSupplier, plural, one {# 个已勾选的零件需要供应商。请选择一家供应商或取消勾选它。} other {# 个已勾选的零件需要供应商。请为其选择供应商或取消勾选它们。}}"
 
+msgid "{more, plural, one {+# more} other {+# more}}"
+msgstr "{more, plural, one {另有 # 个} other {另有 # 个}}"
+
 msgid "{more} more"
 msgstr "另外 {more} 项"
 
@@ -1383,6 +1404,9 @@ msgstr "{noPrice, plural, one {# 行没有价格} other {# 行没有价格}}"
 msgid "{noQuantity, plural, one {# line has no quantity} other {# lines have no quantity}}"
 msgstr "{noQuantity, plural, one {# 行没有数量} other {# 行没有数量}}"
 
+msgid "{number}: open in Material Planning"
+msgstr "{number}：在物料计划中打开"
+
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} / {denominator}"
 
@@ -1392,6 +1416,10 @@ msgstr "{off} 折扣"
 #. placeholder {0}: formatDate(line.discountEndsOn)
 msgid "{off} off until {0}"
 msgstr "{off} 折扣至 {0}"
+
+#. placeholder {0}: CONFIGURABLE_AI_FEATURES.length
+msgid "{onCount} of {0} features on"
+msgstr "{onCount} / {0} 项功能已开启"
 
 msgid "{onHand} on hand"
 msgstr "{onHand}库存"
@@ -1502,6 +1530,9 @@ msgstr "{removed} 个已计划发票已移除。"
 
 msgid "{revisionLabel} will be reopened for planning as its next revision. The document already sent to the supplier is unchanged until you finalize and resend the order."
 msgstr "{revisionLabel} 将作为其下一个修订版重新打开以进行计划。已发送给供应商的文件在您最终确定并重新发送订单之前保持不变。"
+
+msgid "{routineCount, plural, one {# of them routine} other {# of them routine}}"
+msgstr "{routineCount, plural, one {其中 # 项为常规} other {其中 # 项为常规}}"
 
 msgid "{sectionLineCount} lines"
 msgstr "{sectionLineCount} 行"
@@ -2121,6 +2152,9 @@ msgstr "一份包含标题和原因的草稿计划变更集。当前计划在请
 msgid "A Draft's lines are edited directly. Once confirmed, changes are made with Amend and recorded here."
 msgstr "草稿的行直接编辑。确认后，更改通过修订进行并在此处记录。"
 
+msgid "A feature shows the model it will use. Leave it empty to use the Smart or Fast model."
+msgstr "功能会显示其使用的模型。留空则使用智能模型或快速模型。"
+
 #. placeholder {0}: file.name
 msgid "A file named {0} already exists — delete or rename it first"
 msgstr "文件 {0} 已存在 — 请先删除或重新命名"
@@ -2202,6 +2236,9 @@ msgstr "以发票过账日期入账的凭证会将该行的已过账金额转入
 
 msgid "A kanban creates a stock transfer"
 msgstr "看板创建了库存调拨单"
+
+msgid "A key is saved. Leave this empty to keep it."
+msgstr "密钥已保存。留空则保留原密钥。"
 
 msgid "A label and a value"
 msgstr "一个标签和一个值"
@@ -2294,6 +2331,12 @@ msgstr "将创建新的 Stripe 客户"
 
 msgid "A new term of the same length starts when this one ends."
 msgstr "相同期限的新合同期开始时，该期结束。"
+
+msgid "A newer run saved first, so this one changed no actions."
+msgstr "较新的运行结果先行保存，因此本次未更改任何操作。"
+
+msgid "A newer run saved first, so this one saved no planned orders."
+msgstr "较新的运行结果先行保存，因此本次未保存任何计划订单。"
 
 msgid "A non-cash document that settles an invoice against a reason account: a credit lowers what's owed, a debit raises it."
 msgstr "一份非现金文件，根据原因账户结算发票：贷方降低欠额，借方提高欠额。"
@@ -2957,6 +3000,9 @@ msgstr "账户经理"
 msgid "Account Manager"
 msgstr "账户经理"
 
+msgid "Account mapping"
+msgstr "科目映射"
+
 msgid "Account Mapping"
 msgstr "账户映射"
 
@@ -3159,8 +3205,17 @@ msgstr "操作类型"
 msgid "Action Types"
 msgstr "操作类型"
 
+msgid "Actioned"
+msgstr "已处理"
+
 msgid "Actions"
 msgstr "操作"
+
+msgid "Actions created"
+msgstr "已创建操作"
+
+msgid "Actions deleted"
+msgstr "已删除操作"
 
 #. placeholder {0}: inspection.inspectionId
 msgid "Actions for {0}"
@@ -3186,6 +3241,9 @@ msgstr "{recordName}的操作"
 
 msgid "Actions for {rowLabel}"
 msgstr "{rowLabel}的操作"
+
+msgid "Actions updated"
+msgstr "已更新操作"
 
 msgid "Activate"
 msgstr "激活"
@@ -4018,6 +4076,9 @@ msgstr "协议"
 msgid "AI couldn't confidently match any accounts"
 msgstr "AI 无法自信地匹配任何账户"
 
+msgid "AI is off"
+msgstr "AI 已关闭"
+
 msgid "AI Tokens"
 msgstr "AI 代币"
 
@@ -4582,6 +4643,9 @@ msgstr "此存储单元嵌套在其中的另一个存储单元（例如，架内
 msgid "Another system is connected to Ramp as its accounting system"
 msgstr "另一个系统已连接到 Ramp 作为其会计系统"
 
+msgid "Answers questions in the assistant panel and opens pages."
+msgstr "在助手面板中回答问题并打开页面。"
+
 msgid "Any"
 msgstr "任何"
 
@@ -4641,6 +4705,21 @@ msgstr "API密钥"
 
 msgid "API Key"
 msgstr "API密钥"
+
+msgid "API key and region from the Amazon Bedrock console"
+msgstr "来自 Amazon Bedrock 控制台的 API密钥和区域"
+
+msgid "API key from console.anthropic.com"
+msgstr "来自 console.anthropic.com 的 API密钥"
+
+msgid "API key from Google AI Studio"
+msgstr "来自 Google AI Studio 的 API密钥"
+
+msgid "API key from openrouter.ai"
+msgstr "来自 openrouter.ai 的 API密钥"
+
+msgid "API key from platform.openai.com"
+msgstr "来自 platform.openai.com 的 API密钥"
 
 msgid "API Keys"
 msgstr "API密钥"
@@ -5508,6 +5587,9 @@ msgstr "截至："
 msgid "As the company owner, you can transfer ownership to another employee. This will give them full access to billing and administrative settings."
 msgstr "作为公司所有者，您可以将所有权转移给另一名员工。这将给予他们对账单和管理设置的完全访问权限。"
 
+msgid "ASAP"
+msgstr "尽快"
+
 msgid "Ascending"
 msgstr "升序"
 
@@ -5690,6 +5772,9 @@ msgstr "将此存储单元分配给工作中心（线边）"
 msgid "Assigns this unit to a work center for lineside material, so operators see it on the production view; inherited from the parent unit when set there."
 msgstr "将此库位分配给工作中心以进行线边物料管理，使操作员能在生产视图上看到；从父库位继承该设置。"
 
+msgid "Assistant chat"
+msgstr "助手对话"
+
 msgid "Association"
 msgstr "关联"
 
@@ -5707,6 +5792,9 @@ msgstr "在 {elsewhereStationNames}"
 
 msgid "At {locationName}"
 msgstr "在 {locationName}"
+
+msgid "at {oneLocation}"
+msgstr "位于 {oneLocation}"
 
 msgid "At a station outside this department"
 msgstr "在该部门外的工作站"
@@ -5952,6 +6040,9 @@ msgstr "等待审批"
 msgid "Awaiting Approval"
 msgstr "等待审批"
 
+msgid "Azure lists no models. Type a deployment in a model field as azure:name."
+msgstr "Azure 不列出模型。请在模型字段中以 azure:名称 的形式输入部署名称。"
+
 msgid "BAC"
 msgstr "BAC"
 
@@ -6025,6 +6116,9 @@ msgstr "平衡"
 
 msgid "Balloon"
 msgstr "气球"
+
+msgid "Balloon reading"
+msgstr "气球读数"
 
 msgid "Ballooned drawings with inspection features."
 msgstr "带有检验特性的标注图纸。"
@@ -6701,6 +6795,9 @@ msgstr "作为独立方法构建和计算成本"
 msgid "Built-in"
 msgstr "内置"
 
+msgid "Built-in AI"
+msgstr "内置 AI"
+
 msgid "Bulk Import"
 msgstr "批量导入"
 
@@ -6764,6 +6861,12 @@ msgstr "忙碌"
 
 msgid "Buy"
 msgstr "采购"
+
+msgid "Buy {amount} by {due}"
+msgstr "采购 {amount}，截止 {due}"
+
+msgid "Buy {amount} from {supplier} by {due}"
+msgstr "向 {supplier} 采购 {amount}，截止 {due}"
 
 msgid "Buy and Make"
 msgstr "采购与自制"
@@ -8995,6 +9098,9 @@ msgstr "将MRP建议转换为采购订单和工单。"
 msgid "Convert to Quote"
 msgstr "转换为报价"
 
+msgid "Converted"
+msgstr "已转换"
+
 msgid "Converted Total Price"
 msgstr "转换后的总价格"
 
@@ -9908,6 +10014,9 @@ msgstr "创建版本"
 msgid "Create Work Center"
 msgstr "创建工作中心"
 
+msgid "created"
+msgstr "已创建"
+
 msgid "Created"
 msgstr "已创建"
 
@@ -10189,6 +10298,9 @@ msgstr "CSV"
 
 msgid "CSV column"
 msgstr "CSV 列"
+
+msgid "CSV column matching"
+msgstr "CSV 列匹配"
 
 msgid "CSV file"
 msgstr "CSV文件"
@@ -11519,6 +11631,9 @@ msgstr "删除工作中心"
 msgid "Delete Workflow"
 msgstr "删除工作流"
 
+msgid "deleted"
+msgstr "已删除"
+
 msgid "Deleted"
 msgstr "已删除"
 
@@ -12079,6 +12194,9 @@ msgstr "文件内容"
 msgid "Document Control"
 msgstr "文件控制"
 
+msgid "Document extraction"
+msgstr "文件提取"
+
 msgid "Document Language and Formats"
 msgstr "文档语言和格式"
 
@@ -12514,6 +12632,9 @@ msgstr "每个单元格显示分配的人员与该天工作所需的人员对比
 msgid "Each contract modification that funds this line, by ACRN."
 msgstr "每个为此行提供资金的合同修改（按 ACRN）。"
 
+msgid "Each feature uses the Smart or the Fast model, unless you pick a model for it below."
+msgstr "除非您在下方为功能选择模型，否则每项功能将使用智能模型或快速模型。"
+
 msgid "Each final asset is built in this Construction in Progress class"
 msgstr "每个最终资产都在此\"在建工程\"类别中建立"
 
@@ -12618,6 +12739,12 @@ msgstr "较早的周次先被消耗。"
 
 msgid "Earliest {earliest}"
 msgstr "最早 {earliest}"
+
+msgid "Earliest date"
+msgstr "最早日期"
+
+msgid "Earliest due"
+msgstr "最早到期日"
 
 msgid "Earliest operation start"
 msgstr "最早操作开始"
@@ -13220,6 +13347,12 @@ msgstr "电子邮件域"
 msgid "Email isn't set up. Invoices are posted but not emailed, and each one shows as Not sent."
 msgstr "尚未设置 Email。发票已过账但未通过邮件发送，每张发票均显示“未发送”。"
 
+msgid "Email message"
+msgstr "电子邮件内容"
+
+msgid "Email message for all suppliers"
+msgstr "发送给所有供应商的电子邮件内容"
+
 msgid "Email notifications are not included in your company's current plan; email preferences will apply if they are enabled."
 msgstr "电子邮件通知不包含在贵公司的当前计划中；如果启用电子邮件偏好设置，这些偏好将适用。"
 
@@ -13811,6 +13944,9 @@ msgstr "每个要素保持其当前WBS代码，即使在移动时也是如此。
 
 msgid "Every entry in the range and every change made to it"
 msgstr "范围内的每个条目和对其所做的每项更改"
+
+msgid "Every field this update changed"
+msgstr "本次更新变更的每个字段"
 
 msgid "Every in-scope test passes in your configured system, with your data."
 msgstr "您配置的系统中的每项范围内测试都通过了您的数据。"
@@ -14676,6 +14812,12 @@ msgstr "按工作中心统计的不合格项"
 msgid "Fair Value"
 msgstr "公允价值"
 
+msgid "Fallback: {fallback}"
+msgstr "备用：{fallback}"
+
+msgid "Fast model"
+msgstr "快速模型"
+
 msgid "Favorite"
 msgstr "收藏"
 
@@ -14684,6 +14826,9 @@ msgstr "传真"
 
 msgid "Fax Number"
 msgstr "传真号码"
+
+msgid "Features"
+msgstr "功能"
 
 msgid "Fed by"
 msgstr "由...供给"
@@ -15973,6 +16118,9 @@ msgstr "隐藏块"
 msgid "Hide calculation"
 msgstr "隐藏计算"
 
+msgid "Hide changes"
+msgstr "隐藏变更"
+
 msgid "Hide details for {lineName}"
 msgstr "隐藏 {lineName} 的详情"
 
@@ -15987,6 +16135,9 @@ msgstr "隐藏页脚"
 
 msgid "Hide Header"
 msgstr "隐藏页眉"
+
+msgid "Hide key"
+msgstr "隐藏密钥"
 
 msgid "Hide lines"
 msgstr "隐藏行"
@@ -16074,6 +16225,9 @@ msgstr "希望一切顺利，{name}。"
 
 msgid "Horizon"
 msgstr "计划期"
+
+msgid "Horizon date"
+msgstr "计划范围日期"
 
 msgid "Host"
 msgstr "主机"
@@ -17690,6 +17844,9 @@ msgstr "{0} 的物料"
 msgid "Items inside this window get a yellow badge."
 msgstr "此窗口内的物料将获得黄色徽章。"
 
+msgid "Items planned"
+msgstr "已计划物料"
+
 msgid "Items: item master, BOMs, Bill of Process, engineering changes, CAD"
 msgstr "物料：物料主数据、BOM、工序清单、工程变更、CAD"
 
@@ -17986,6 +18143,9 @@ msgstr "键"
 
 msgid "Key"
 msgstr "钥匙"
+
+msgid "Key and resource name from the Azure portal"
+msgstr "Azure 门户中的密钥和资源名称"
 
 msgid "Key-Value List"
 msgstr "键值列表"
@@ -18390,9 +18550,6 @@ msgstr "留下评论"
 
 msgid "Leave a comment..."
 msgstr "留下评论..."
-
-msgid "Leave any related receipts untouched"
-msgstr "保留任何相关收据不变"
 
 msgid "Leave blank to use the next revision automatically"
 msgstr "留空以自动使用下一个修订版"
@@ -19249,6 +19406,9 @@ msgstr "为此工单生产{0} × {substitute}"
 msgid "Make {0} for this job"
 msgstr "为此作业生产 {0}"
 
+msgid "Make {amount} by {due}"
+msgstr "在 {due} 前自制 {amount}"
+
 msgid "Make {amount} for {date}"
 msgstr "自制 {amount} 件至 {date}"
 
@@ -19575,6 +19735,15 @@ msgstr "已匹配的列"
 
 msgid "matches"
 msgstr "匹配"
+
+msgid "Matches a Paperless Parts material to your materials."
+msgstr "将 Paperless Parts 原材料与您的原材料进行匹配。"
+
+msgid "Matches Carbon's accounts to your accounting system's."
+msgstr "将 Carbon 的账户与您的会计系统账户进行匹配。"
+
+msgid "Matches the columns of an imported CSV to Carbon's fields."
+msgstr "将导入的 CSV 列与 Carbon 字段进行匹配。"
 
 msgid "Matching Pairs"
 msgstr "匹配对"
@@ -20012,6 +20181,9 @@ msgstr "模型缓存已失效；正在从源文件重新转换"
 msgid "Model conversion started"
 msgstr "模型转换已启动"
 
+msgid "Model for {title}"
+msgstr "{title} 的模型"
+
 msgid "Model Number"
 msgstr "型号"
 
@@ -20032,6 +20204,12 @@ msgstr "模型已从行中移除"
 
 msgid "Model upload"
 msgstr "模型上传"
+
+msgid "Models"
+msgstr "模型"
+
+msgid "Models read images"
+msgstr "模型可读取图像"
 
 msgid "Modification"
 msgstr "修改"
@@ -20344,6 +20522,12 @@ msgstr "MRP 和拣货会忽略此单元及其内部单元中的库存。用于�
 msgid "MRP pegs the planning group's orders to its members on its next run."
 msgstr "MRP 将计划组的订单挂钩到其成员，在下次运行时执行。"
 
+msgid "MRP run, <0/>"
+msgstr "MRP 运行，<0/>"
+
+msgid "MRP Runs"
+msgstr "MRP 运行"
+
 msgid "MRP runs automatically every 3 hours, but you can run it manually here."
 msgstr "MRP 每 3 小时自动运行一次，但您也可以在此手动运行。"
 
@@ -20419,6 +20603,9 @@ msgstr "命名新元素，然后按Enter键"
 msgid "name@company.com or @company.com"
 msgstr "name@company.com 或 @company.com"
 
+msgid "Names each assistant conversation."
+msgstr "为每个助手对话命名。"
+
 msgid "Names fill in wherever those roles are referenced across the hub."
 msgstr "名称会在整个中心内引用这些角色的任何地方填入。"
 
@@ -20486,6 +20673,9 @@ msgstr "需要业务或合作伙伴计划。"
 msgid "Needs a chargeable element below a control account"
 msgstr "需要在控制账户下有可计费元素"
 
+msgid "Needs a key"
+msgstr "需要密钥"
+
 msgid "Needs attention"
 msgstr "需要注意"
 
@@ -20497,6 +20687,9 @@ msgstr "需要修复"
 
 msgid "Needs job"
 msgstr "需要工作"
+
+msgid "Needs manual action"
+msgstr "需要手动操作"
 
 msgid "Needs ordering or making"
 msgstr "需要订购或生产"
@@ -20518,6 +20711,10 @@ msgstr "负调整"
 
 msgid "Negative stock setting updated"
 msgstr "负库存设置已更新"
+
+#. placeholder {0}: net(group)
+msgid "Net {0}"
+msgstr "净{0}"
 
 msgid "Net Amount"
 msgstr "净额"
@@ -21332,6 +21529,12 @@ msgstr "没有更改请求"
 
 msgid "No change requests yet"
 msgstr "还没有更改请求"
+
+msgid "No changed actions found."
+msgstr "未找到已变更的操作。"
+
+msgid "No changed planned orders found."
+msgstr "未找到已变更的计划订单。"
 
 msgid "No changes"
 msgstr "没有更改"
@@ -22305,6 +22508,9 @@ msgstr "没有可用的版本"
 msgid "No video added"
 msgstr "未添加视频"
 
+msgid "No visible change"
+msgstr "无可见变更"
+
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "此物料的仓库库存无记录。您仍然可以拣货 — 在手库存将变为负数，直到盘点协调。"
 
@@ -22425,6 +22631,9 @@ msgstr "非应税附加成本"
 
 msgid "Non-working days that scheduling and capacity respect"
 msgstr "不工作日，排班和产能规划会考虑这些日期"
+
+msgid "none"
+msgstr "无"
 
 msgid "None"
 msgstr "无"
@@ -22875,6 +23084,9 @@ msgstr "最旧"
 msgid "Oldest first"
 msgstr "最早优先"
 
+msgid "Ollama, or any server with an OpenAI-compatible API"
+msgstr "Ollama，或任何兼容 OpenAI API 的服务器"
+
 msgid "On"
 msgstr "开"
 
@@ -23164,6 +23376,9 @@ msgstr "只有这些员工可以在DCAA工时记录中向项目计工时。"
 msgid "Only this project's demand draws its stock. Another project needs a transfer or a borrow first."
 msgstr "只有此项目的需求才能消耗其库存。另一个项目需要先进行调拨或借用。"
 
+msgid "Only use your providers"
+msgstr "仅使用您的提供商"
+
 msgid "Onshape assembly"
 msgstr "Onshape 装配体"
 
@@ -23260,6 +23475,9 @@ msgstr "打开变更通知"
 
 msgid "Open Account Mapping"
 msgstr "打开账户映射"
+
+msgid "Open actions"
+msgstr "未结操作"
 
 msgid "Open Actions"
 msgstr "未结操作"
@@ -23753,8 +23971,17 @@ msgstr "订购"
 msgid "Orders"
 msgstr "订单"
 
+msgid "Orders created"
+msgstr "已创建订单"
+
+msgid "Orders deleted"
+msgstr "已删除订单"
+
 msgid "Orders submitted"
 msgstr "订单已提交"
+
+msgid "Orders updated"
+msgstr "已更新订单"
 
 msgid "Orientation"
 msgstr "方向"
@@ -24046,6 +24273,9 @@ msgstr "在 Carbon 外已支付"
 
 msgid "Paid up front; record it as a payment once received"
 msgstr "预付款；收到后将其记录为付款"
+
+msgid "Paperless Parts materials"
+msgstr "Paperless Parts 原材料"
 
 msgid "Parameter"
 msgstr "参数"
@@ -24648,6 +24878,9 @@ msgstr "选择字段…"
 msgid "Pick a list variable…"
 msgstr "选择一个列表变量…"
 
+msgid "Pick a model"
+msgstr "选择模型"
+
 msgid "Pick a part and the quantity to issue from stock to this job"
 msgstr "选择一件零件和从库存领料到此工单的数量"
 
@@ -24889,6 +25122,9 @@ msgstr "计划订单已确认"
 
 msgid "Planned order returned to MRP"
 msgstr "计划订单已退回 MRP"
+
+msgid "Planned orders"
+msgstr "已计划订单"
 
 msgid "Planned purchase order"
 msgstr "计划采购订单"
@@ -25886,6 +26122,9 @@ msgstr "提供商选项"
 msgid "Provider rate"
 msgstr "供应商税率"
 
+msgid "Providers"
+msgstr "提供商"
+
 msgid "Provisional"
 msgstr "临时"
 
@@ -26309,6 +26548,9 @@ msgstr "即将到货的数量——来自未结采购订单以及生产（制造
 msgid "Quantity Breaks"
 msgstr "数量阶梯"
 
+msgid "Quantity change"
+msgstr "数量变更"
+
 msgid "Quantity complete"
 msgstr "数量完成"
 
@@ -26395,6 +26637,9 @@ msgstr "数量类型"
 msgid "Quantity-based pricing tiers for this override; the unit price applied is the row with the largest minimum quantity that the order line satisfies."
 msgstr "此覆盖的基于数量的定价层；应用的单价是满足订单行的最大最小数量的行。"
 
+msgid "Quantity, dates and supplier are the same; MRP rewrote how it worked the order out."
+msgstr "数量、日期和供应商保持不变；MRP 调整了计算订单的方式。"
+
 #. placeholder {0}: numberFormatter.format(forecastQuantity)
 msgid "Quantity: {0}"
 msgstr "数量：{0}"
@@ -26456,6 +26701,9 @@ msgstr "报价行"
 
 msgid "Quote Lines"
 msgstr "报价行"
+
+msgid "Quote lines from files"
+msgstr "从文件导入报价行"
 
 msgid "Quote lines whose bill of materials includes this item"
 msgstr "物料清单中包含此物品的报价行"
@@ -26672,6 +26920,15 @@ msgstr "就绪"
 
 msgid "Reading the document..."
 msgstr "正在读取文件..."
+
+msgid "Reads a dimension and its tolerances from a drawing."
+msgstr "从图纸读取尺寸及其公差。"
+
+msgid "Reads purchase invoices and RFQs from PDFs."
+msgstr "从 PDF 中读取采购发票和询价单。"
+
+msgid "Reads the part number and revision from the name of a file dropped on a quote."
+msgstr "读取拖放到报价单上的文件名中的零件编号和修订版。"
 
 msgid "Ready"
 msgstr "就绪"
@@ -27191,6 +27448,9 @@ msgstr "从动作计划重新生成了 {created} 个步骤"
 msgid "Regenerating thumbnail…"
 msgstr "正在重新生成缩略图…"
 
+msgid "Region"
+msgstr "地区"
+
 msgid "Register"
 msgstr "注册现有资产"
 
@@ -27621,6 +27881,9 @@ msgstr "已移除的行"
 
 msgid "Removed signature"
 msgstr "已移除签名"
+
+msgid "Removed since"
+msgstr "移除时间"
 
 msgid "Rename"
 msgstr "重命名"
@@ -28227,6 +28490,9 @@ msgstr "已解决价格"
 msgid "Resource"
 msgstr "资源"
 
+msgid "Resource name"
+msgstr "资源名称"
+
 msgid "Resource Planning"
 msgstr "资源规划"
 
@@ -28750,6 +29016,9 @@ msgstr "RFQ ID"
 msgid "RFQ Location"
 msgstr "询价单位置"
 
+msgid "RFQ notes stay private. Include any supplier instructions in the email message above."
+msgstr "询价单备注仅内部可见。请在上方的邮件正文中包含供应商的任何说明。"
+
 msgid "RFQ Number"
 msgstr "询价单号"
 
@@ -28922,6 +29191,9 @@ msgstr "运行实操课程并签核您的班组"
 
 msgid "Run hands-on sessions with your champions"
 msgstr "与您的冠军用户进行实践培训课程"
+
+msgid "Run history"
+msgstr "运行历史记录"
 
 msgid "Run ID"
 msgstr "运行ID"
@@ -29673,8 +29945,14 @@ msgstr "搜索现有问题或创建新问题"
 msgid "Search gauges..."
 msgstr "搜索量具..."
 
+msgid "Search items"
+msgstr "搜索物料"
+
 msgid "Search items or storage units"
 msgstr "搜索物料或存储单元"
+
+msgid "Search items..."
+msgstr "搜索物料..."
 
 msgid "Search Jira issues"
 msgstr "搜索 Jira 问题"
@@ -30460,6 +30738,9 @@ msgstr "序列"
 msgid "Serif"
 msgstr "衬线体"
 
+msgid "Server URL"
+msgstr "服务器 URL"
+
 msgid "service"
 msgstr "服务"
 
@@ -31133,6 +31414,9 @@ msgstr "显示块"
 msgid "Show calculation"
 msgstr "显示计算"
 
+msgid "Show changes"
+msgstr "显示变更"
+
 msgid "Show company address"
 msgstr "显示公司地址"
 
@@ -31238,6 +31522,11 @@ msgstr "显示末尾零"
 msgid "Show work instructions"
 msgstr "显示作业指导书"
 
+#. placeholder {0}: count.format(shown)
+#. placeholder {1}: count.format(total)
+msgid "Showing {0} of {1}"
+msgstr "显示 {1} 项中的 {0} 项"
+
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length
 msgid "Showing {0} of {1}. Search to narrow it down."
@@ -31258,6 +31547,16 @@ msgstr "显示货币：{parentCurrency}"
 
 msgid "Showing the {limit} soonest needed. Order or dismiss some to see the rest."
 msgstr "仅显示最早需要的 {limit} 项。请订购或忽略部分申请以查看其余项。"
+
+#. placeholder {0}: formatCount.format(kept)
+#. placeholder {1}: formatCount.format(counted)
+msgid "Showing the first {0} of {1} action changes, routine updates last. The counts are complete."
+msgstr "显示前 {0} 项操作变更（共 {1} 项），常规更新排在最后。计数完整。"
+
+#. placeholder {0}: formatCount.format(kept)
+#. placeholder {1}: formatCount.format(counted)
+msgid "Showing the first {0} of {1} planned-order changes. The counts are complete."
+msgstr "显示前 {0} 项计划订单变更（共 {1} 项）。计数完整。"
 
 msgid "Showing the first {limit} rows. Search or filter to see the rest."
 msgstr "仅显示前 {limit} 行。请搜索或筛选以查看其余行。"
@@ -31493,6 +31792,9 @@ msgstr "最小的子项"
 
 msgid "Smallest run worth batching. Leave empty for none."
 msgstr "最小分批数量。留空表示无。"
+
+msgid "Smart model"
+msgstr "智能模型"
 
 msgid "Smoke-test the core daily flows end to end"
 msgstr "进行核心日常流程的端到端冒烟测试"
@@ -31815,6 +32117,9 @@ msgstr "从以下开始"
 
 msgid "Started"
 msgstr "开始于"
+
+msgid "Started by"
+msgstr "启动人"
 
 msgid "Started. Waiting NCs go to Mount and Mount is read within a minute."
 msgstr "已开始。等待中的 NC 将在一分钟内发送到 Mount，并读取 Mount。"
@@ -34646,6 +34951,12 @@ msgstr "使用权资产和租赁负债在资产负债表上列示，每月预提
 msgid "The role this employee gets their access levels from; a later edit of the type reaches them too."
 msgstr "此员工从中获取访问级别的角色。之后对该类型的编辑同样会对其生效。"
 
+msgid "The run failed before it saved any planned orders."
+msgstr "此次运行在保存任何计划订单之前失败。"
+
+msgid "The run failed before it wrote the worklist, so it changed no actions."
+msgstr "此次运行在写入工作清单之前失败，因此未更改任何操作。"
+
 msgid "The sales order could not be read, so it was not checked against this invoice."
 msgstr "无法读取销售订单，因此未与此发票进行核对。"
 
@@ -35476,8 +35787,17 @@ msgstr "这个修订版已下达（生产）。更改应该通常通过变更通
 msgid "This revision is released (Production). Open a change notice to modify it."
 msgstr "此修订版已下达（生产）。打开变更通知以修改它。"
 
+msgid "This run changed no actions."
+msgstr "此次运行未更改任何操作。"
+
+msgid "This run changed no planned orders."
+msgstr "此次运行未更改任何计划订单。"
+
 msgid "This run has more steps than we show here. Only the first {MAX_RUN_STEPS} are listed."
 msgstr "此运行的步骤比我们此处显示的要多。仅列出前 {MAX_RUN_STEPS} 个。"
+
+msgid "This run ran before Carbon kept each change, so only its counts are shown."
+msgstr "此次运行早于 Carbon 记录每项变更的功能，因此仅显示计数。"
 
 msgid "This runs the workflow for real. It will create records, send notifications and call any webhooks exactly as a live run would. This cannot be undone."
 msgstr "这会实际运行工作流。它将创建记录、发送通知并调用任何 Webhook，就像实际运行一样。这不能撤销。"
@@ -35493,6 +35813,9 @@ msgstr "此样本已被删除"
 
 msgid "This serial"
 msgstr "此序列号"
+
+msgid "This server has no built-in AI, so each feature needs one of your providers either way."
+msgstr "此服务器没有内置 AI，因此无论如何配置，每项功能都需要您自己的提供商。"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "此共享章节已不存在。请移除该区块或重新创建该章节。"
@@ -35655,6 +35978,9 @@ msgstr "这会将制造方法的当前版本设置为启用，使其成为只读
 
 msgid "This will write off the remaining book value of the asset."
 msgstr "这将注销资产的剩余净账面价值。"
+
+msgid "Thread titles"
+msgstr "会话标题"
 
 msgid "Three-way match"
 msgstr "三单匹配"
@@ -36260,6 +36586,12 @@ msgstr "交易将创建凭证并更新总账。"
 msgid "Transfer"
 msgstr "转移"
 
+msgid "Transfer {amount}"
+msgstr "调拨 {amount}"
+
+msgid "Transfer {amount} by {due}"
+msgstr "{due} 前调拨 {amount}"
+
 msgid "Transfer {amount} from another project"
 msgstr "从另一个项目调拨{amount}"
 
@@ -36344,6 +36676,9 @@ msgstr "触发器"
 msgid "Trigger type"
 msgstr "触发器类型"
 
+msgid "Trigger values"
+msgstr "触发值"
+
 msgid "Triggered by"
 msgstr "触发者"
 
@@ -36377,8 +36712,14 @@ msgstr "打开"
 msgid "Turn on <0>Short-Term Lease Expedient in Settings → Accounting</0>, or"
 msgstr "启用<0>设置 → 会计中的短期租赁豁免</0>，或"
 
+msgid "Turn on a provider you have an account with. Carbon sends requests there with your key."
+msgstr "启用您已有账户的提供商。Carbon 会使用您的密钥向其发送请求。"
+
 msgid "Turn on government contracting"
 msgstr "打开政府承包"
+
+msgid "Turn on if they do. Balloon reading needs it."
+msgstr "如果它们支持，请开启。气球标注读取需要此功能。"
 
 msgid "Turn on the built-in pieces"
 msgstr "启用内置功能"
@@ -36980,6 +37321,9 @@ msgstr "更新采购订单数量"
 msgid "Update the return order quantities"
 msgstr "更新退货单数量"
 
+msgid "updated"
+msgstr "已更新"
+
 msgid "Updated"
 msgstr "已更新"
 
@@ -37024,6 +37368,9 @@ msgstr "更新成功"
 
 msgid "Updated task status"
 msgstr "任务状态已更新"
+
+msgid "Updates that only moved an action's week, horizon, order-by date or owner. Each item folds them into one line."
+msgstr "仅调整操作的周次、规划周期、下单日期或负责人的更新。每项将这些更新合并为一行。"
 
 msgid "Updating Mount failed, retrying: {problemReason}"
 msgstr "更新 Mount 失败，正在重试：{problemReason}"
@@ -37172,6 +37519,12 @@ msgstr "使用 ... 获取下一个工具 ID"
 msgid "Use {earliest}"
 msgstr "使用{earliest}"
 
+msgid "Use {name}"
+msgstr "使用 {name}"
+
+msgid "Use {search}"
+msgstr "使用 {search}"
+
 msgid "Use {suggestedName}"
 msgstr "使用 {suggestedName}"
 
@@ -37238,6 +37591,10 @@ msgstr "当发票已在 Carbon 中录入，而同一张账单也存在于 Ramp �
 
 msgid "Used by"
 msgstr "使用情况"
+
+#. placeholder {0}: slotUsers[slot]
+msgid "Used by {0}."
+msgstr "被 {0} 使用。"
 
 msgid "Used in"
 msgstr "用在"
@@ -37792,6 +38149,9 @@ msgstr "作废销售发票"
 msgid "Void Shipment"
 msgstr "作废发货"
 
+msgid "Void the posted receipts it created. Receipts of purchase orders stay as they are"
+msgstr "作废其创建的已过账收货单。采购订单的收货保持不变"
+
 msgid "Voided"
 msgstr "已作废"
 
@@ -38250,6 +38610,9 @@ msgstr "当MRP开始将此零件用于旧零件的需求时"
 msgid "When MRP uses the successor for new demand"
 msgstr "当 MRP 将后继物料用于新需求时"
 
+msgid "When off, a feature with no model from your providers uses the built-in AI."
+msgstr "关闭时，若您的提供商中没有可用模型，功能将使用内置 AI。"
+
 msgid "When off, amounts show only the digits they need, like 300."
 msgstr "关闭时，金额仅显示所需的位数，例如 300。"
 
@@ -38661,6 +39024,9 @@ msgstr "为什么这个被已锁定了?"
 msgid "Why stock is changing — Positive (found), Negative (lost/scrap), or Set (replace count with a measured value)."
 msgstr "为什么库存在变化 — 正向（发现）、负向（丢失/报废）或设置（用测量值替换计数）。"
 
+msgid "Why the run failed"
+msgstr "运行失败的原因"
+
 msgid "Why this backup failed"
 msgstr "备份失败原因"
 
@@ -38678,6 +39044,9 @@ msgstr "为何不予订购？申请人会看到此说明。"
 
 msgid "Will remain as a comment line"
 msgstr "将保留为注释行"
+
+msgid "Will use"
+msgstr "将使用"
 
 msgid "Window:"
 msgstr "窗口："
