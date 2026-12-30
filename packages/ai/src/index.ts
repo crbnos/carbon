@@ -19,15 +19,14 @@ export {
   readInstanceAiConfig
 } from "./instance";
 export {
-  listProviderModels,
-  PROVIDER_DEFAULT_MODELS,
-  type ProviderCredentials
-} from "./providers";
-export {
   type AiGates,
   type AiOff,
+  type Choice,
+  type ChooseInputs,
   type CompanyAiConfig,
-  type KeySource,
-  type Resolution,
-  resolveModel
-} from "./resolve";
+  chooseModel,
+  firstProviderDefault,
+  type KeySource
+} from "./choose";
+export { listProviderModels, type ProviderCredentials } from "./providers";
+export { type Resolution, resolveModel } from "./resolve";

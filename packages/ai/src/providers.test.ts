@@ -3,12 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AI_PROVIDERS } from "./features";
+import { AI_PROVIDERS, PROVIDER_DEFAULT_MODELS } from "./features";
 import {
   builtInModels,
   createAdapter,
   listProviderModels,
-  PROVIDER_DEFAULT_MODELS,
   type ProviderCredentials,
   providerCapabilities
 } from "./providers";

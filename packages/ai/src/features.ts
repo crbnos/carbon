@@ -26,6 +26,23 @@ export const AI_PROVIDER_LABELS: Record<AiProviderId, string> = {
   compatible: "OpenAI-compatible server"
 };
 
+/**
+ * The model a provider uses when a company connects it and picks none, and
+ * the model of the instance key when `AI_MODEL` is not set. Each id is in its
+ * adapter's model list. None is a model OpenAI retires on 2027-01-14
+ * (gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4.1-mini). Azure models are named
+ * deployments and a compatible server names its own, so neither has one.
+ */
+export const PROVIDER_DEFAULT_MODELS: Record<AiProviderId, string | null> = {
+  openai: "gpt-6-luna",
+  anthropic: "claude-sonnet-5-6",
+  gemini: "gemini-3.8-flash",
+  bedrock: "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+  azure: null,
+  openrouter: "openai/gpt-6-luna",
+  compatible: null
+};
+
 export type AiCapability = "structured" | "images" | "tools";
 
 /**
@@ -51,7 +68,7 @@ export const AI_FEATURES = {
     gate: "AI_AGENT"
   },
   agentTitle: {
-    label: "Assistant thread titles",
+    label: "Thread titles",
     slot: "fast",
     needs: [],
     gate: "AI_AGENT"
@@ -63,25 +80,25 @@ export const AI_FEATURES = {
     gate: null
   },
   inspectionBalloon: {
-    label: "Inspection balloon reading",
+    label: "Balloon reading",
     slot: "smart",
     needs: ["structured", "images"],
     gate: null
   },
   quoteLineFromFile: {
-    label: "Quote line from file name",
+    label: "Quote lines from files",
     slot: "fast",
     needs: ["structured"],
     gate: null
   },
   importColumnMapping: {
-    label: "CSV import column mapping",
+    label: "CSV column matching",
     slot: "fast",
     needs: ["structured"],
     gate: null
   },
   accountMapping: {
-    label: "Accounting account mapping",
+    label: "Account mapping",
     slot: "smart",
     needs: ["structured"],
     gate: null
@@ -104,10 +121,18 @@ export type AiFeature = keyof typeof AI_FEATURES;
 
 export const ALL_AI_FEATURES = Object.keys(AI_FEATURES) as AiFeature[];
 
-/** The features the AI settings show: every feature but the instance ones. */
-export const CONFIGURABLE_AI_FEATURES = ALL_AI_FEATURES.filter(
-  (feature) => AI_FEATURES[feature].slot !== "instance"
-);
+/** A feature the AI settings show: every feature but the instance ones. */
+export type ConfigurableAiFeature = {
+  [F in AiFeature]: (typeof AI_FEATURES)[F]["slot"] extends "instance"
+    ? never
+    : F;
+}[AiFeature];
+
+const isConfigurable = (feature: AiFeature): feature is ConfigurableAiFeature =>
+  AI_FEATURES[feature].slot !== "instance";
+
+/** The features the AI settings show, in the order they show them. */
+export const CONFIGURABLE_AI_FEATURES = ALL_AI_FEATURES.filter(isConfigurable);
 
 export type ModelRef = { provider: AiProviderId; model: string };
 

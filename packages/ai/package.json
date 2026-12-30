@@ -6,7 +6,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./features": "./src/features.ts"
+    "./features": "./src/features.ts",
+    "./choose": "./src/choose.ts"
   },
   "scripts": {
     "clean": "rimraf .turbo node_modules",

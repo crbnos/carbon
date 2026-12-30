@@ -10,7 +10,7 @@ cd packages/ai && pnpm exec vitest list
 
 ## Rules no test proves yet
 
-- `./features` is client-safe: it imports nothing. The settings drawer and ERP hooks import it. Never import `@tanstack/*` or `@carbon/env` there.
+- `./features` and `./choose` are client-safe: `./features` imports nothing, and `./choose` imports only `./features` and types. The settings drawer and ERP hooks import them. Never import `@tanstack/*` or `@carbon/env` there.
 - `instanceAiConfig()` reads env once per process.
 - `providerCapabilities` assumes every chat model can return structured output and use tools. Only image input comes from the adapter's model metadata.
 - In a controlled environment (`CONTROLLED_ENVIRONMENT`) a company feature never falls back to the server's key, but an `instance` feature (lead classification) still uses it: `getInstanceAi` passes `controlled: false`. Changing that is an ITAR policy decision, not a fix.
@@ -19,8 +19,8 @@ cd packages/ai && pnpm exec vitest list
 ## Where to start reading
 
 - The features and their slots: `AI_FEATURES` in `src/features.ts`.
-- Which model serves a feature: `resolveModel` in `src/resolve.ts`.
-- The adapters and the default model per provider: `src/providers.ts`.
+- Which model serves a feature: `chooseModel` in `src/choose.ts`. `resolveModel` (`src/resolve.ts`) adds the credentials and the capability check. The settings drawer runs `chooseModel` on the unsaved form, through `previewAiSettings` in `@carbon/ee`, to show each feature's model.
+- The adapters: `src/providers.ts`. The default model per provider: `PROVIDER_DEFAULT_MODELS` in `src/features.ts`.
 - The server's own key: `readInstanceAiConfig` in `src/instance.ts`.
 - The call helpers: `createAi` and `getInstanceAi` in `src/ai.ts`.
 - The span attributes: `src/telemetry.ts`.
@@ -60,7 +60,8 @@ cd packages/ai && pnpm exec vitest list
 
 - @carbon/env — the instance key.
 - @carbon/logger — the tracer (`@carbon/logger/span`) and the logger.
-- @carbon/ee — the AI integration: `getAi` and `listAiModelOptions` read it, and `aiHealthcheck` proves each model it names.
+- @carbon/ee — the AI integration: `getAi` and `getAiSettingsDrawer` read it, and `aiHealthcheck` proves each model it names.
+- apps/erp — the settings drawer body, `AiSettings` (`app/modules/settings/ui/Integrations/AiSettings.tsx`). It owns the drawer's copy; `config.tsx` keeps only the fields and their defaults.
 - apps/erp, @carbon/jobs, @carbon/ee — the call sites.
 
 ## Code outside this folder

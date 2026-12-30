@@ -48,7 +48,7 @@ describe("planAiHealthcheck", () => {
     };
     expect(planAiHealthcheck(compatible)).toEqual({
       healthy: false,
-      reason: "Inspection balloon reading: llama3.3:70b cannot read images"
+      reason: "Balloon reading: llama3.3:70b cannot read images"
     });
     expect(
       planAiHealthcheck({ ...compatible, inspectionBalloonEnabled: "false" })

@@ -4,8 +4,13 @@
 
 import { getEnv } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
-import { type AiProviderId, type ModelRef, parseModelRef } from "./features";
-import { PROVIDER_DEFAULT_MODELS, type ProviderCredentials } from "./providers";
+import {
+  type AiProviderId,
+  type ModelRef,
+  PROVIDER_DEFAULT_MODELS,
+  parseModelRef
+} from "./features";
+import type { ProviderCredentials } from "./providers";
 
 /** The server's own key: one OpenAI-protocol provider and one model. */
 export type InstanceAiConfig = {

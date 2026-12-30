@@ -35,23 +35,6 @@ export type ProviderCredentials =
       supportsImages: boolean;
     };
 
-/**
- * The model a provider uses when a company connects it and picks none, and
- * the model of the instance key when `AI_MODEL` is not set. Each id is in its
- * adapter's model list. None is a model OpenAI retires on 2027-01-14
- * (gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4.1-mini). Azure models are named
- * deployments and a compatible server names its own, so neither has one.
- */
-export const PROVIDER_DEFAULT_MODELS: Record<AiProviderId, string | null> = {
-  openai: "gpt-6-luna",
-  anthropic: "claude-sonnet-5-6",
-  gemini: "gemini-3.8-flash",
-  bedrock: "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
-  azure: null,
-  openrouter: "openai/gpt-6-luna",
-  compatible: null
-};
-
 /** The model ids each adapter knows, for the pickers when a live list fails. */
 const BUILT_IN_MODELS: Record<AiProviderId, readonly string[]> = {
   openai: OPENAI_CHAT_MODELS,
