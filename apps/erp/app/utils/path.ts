@@ -630,6 +630,7 @@ export const path = {
     balanceSheet: `${x}/reports/balance-sheet`,
     balanceSheetLedger: (id: string) =>
       generatePath(`${x}/reports/balance-sheet/${id}`),
+    bankFeeds: `${x}/accounting/bank-accounts/feeds`,
     bankReconciliation: (
       id: string,
       bankAccountId: string,

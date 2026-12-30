@@ -72,13 +72,15 @@ import {
 } from "@carbon/database/accounting-cutover";
 import {
   ACCOUNTING_ALREADY_SET_UP,
+  bankOpeningError,
   CUTOVER_MAX_PERIODS_BACK,
-  cutoverDateReason,
   dayBeforeCutover,
+  eligibleBankOpening,
   getActivationReadiness,
   type getCutoverInventory,
   getCutoverInventoryPlan,
-  getMigrationClearing
+  getMigrationClearing,
+  lockBankCutover
 } from "@carbon/database/accounting-cutover-reads";
 import {
   OPEN_ITEM_JOURNAL_STATUSES,
@@ -94,7 +96,7 @@ import {
   validateMatchGroup
 } from "@carbon/database/banking/match-planner";
 import {
-  computeExternalLineHash,
+  bankStatementRow,
   parseBankStatement
 } from "@carbon/database/banking/parse-statement";
 import {
@@ -30461,34 +30463,12 @@ async function lockBankAccount(
   return account;
 }
 
-// Activation locks settings exclusively before it reads the registers.
-async function lockBankCutover(ctx: ServiceContext) {
-  return ctx.asSystem.pg
-    .selectFrom("companySettings")
-    .select("accountingCutoverDate")
-    .where("id", "=", ctx.company.id)
-    .forShare()
-    .executeTakeFirstOrThrow();
-}
-
-function eligibleBankOpening(date: string | null, timeZone: string) {
-  return (
-    !!date &&
-    !cutoverDateReason(parseDate(date).add({ days: 1 }).toString(), timeZone)
-  );
-}
-
 async function requireEligibleBankOpening(
   ctx: ServiceContext,
   date: string | null
 ) {
-  const timeZone = await getCompanyTimeZone(ctx.asSystem.pg, ctx.company.id);
-  if (!eligibleBankOpening(date, timeZone)) {
-    throw new ValidationError({
-      message:
-        "Set the opening statement to the day before an eligible accounting start date."
-    });
-  }
+  const message = await bankOpeningError(ctx.asSystem.pg, ctx.company.id, date);
+  if (message) throw new ValidationError({ message });
 }
 
 /**
@@ -30502,7 +30482,7 @@ export async function upsertBankAccount(
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   await lockPeriodLifecycle(db, companyId);
-  const settings = await lockBankCutover(ctx);
+  const settings = await lockBankCutover(db, companyId);
   // A new register has no row for a concurrent base change to lock yet.
   const decimals = await bankCurrencyDecimals(ctx, input.currencyCode, true);
   checkBankAmount(input.openingStatementBalance, decimals);
@@ -30621,7 +30601,7 @@ export async function importBankStatement(
   const companyId = ctx.company.id;
   const createdBy = ctx.auditUserId;
   const feed = !("content" in input);
-  const settings = feed ? await lockBankCutover(ctx) : null;
+  const settings = feed ? await lockBankCutover(db, companyId) : null;
   // Lock before reading hashes. Two overlapping imports then agree on what
   // was skipped and the second cannot leave an empty statement behind.
   const bank = await lockBankAccount(ctx, bankAccountId);
@@ -30634,20 +30614,7 @@ export async function importBankStatement(
     "content" in input ? readStatementFile(input, bank, decimals) : input;
   const file = "format" in source ? source : null;
   // Compare only persisted fields. A file and a feed may describe the same line.
-  const rows = source.lines.map((line) => ({
-    externalLineHash:
-      "externalLineHash" in line
-        ? line.externalLineHash
-        : computeExternalLineHash(line),
-    amount: line.amount,
-    transactionDate: line.transactionDate,
-    currencyCode: line.currencyCode,
-    valueDate: line.valueDate ?? null,
-    memo: line.memo ?? null,
-    reference: line.reference ?? null,
-    checkNumber: line.checkNumber ?? null,
-    counterpartyName: line.counterpartyName ?? null
-  }));
+  const rows = source.lines.map(bankStatementRow);
   const stored = await db
     .selectFrom("bankStatementLine")
     .select([
@@ -30972,7 +30939,7 @@ export async function importOpeningUnclearedBankItems(
     journalLineIds,
     expectedJournalLineIds
   } = input;
-  const settings = await lockBankCutover(ctx);
+  const settings = await lockBankCutover(db, companyId);
   const bank = await lockBankAccount(ctx, bankAccountId);
   const { openingStatementDate, glAccountId, currencyCode } = bank;
   if (!openingStatementDate)

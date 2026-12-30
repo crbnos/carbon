@@ -33,6 +33,7 @@ import {
   ONSHAPE_V2_GOVERNMENT_INTEGRATION_ID,
   ONSHAPE_V2_INTEGRATION_ID
 } from "./onshape/lib/integration-id";
+import { plaidHealthcheck, plaidOnUninstall } from "./plaid/hooks.server";
 import {
   quickbooksOnInstall,
   quickbooksOnUninstall
@@ -110,6 +111,10 @@ const pieceHooks: Record<string, IntegrationServerHooks> = Object.fromEntries(
  */
 const serverHooks: Record<string, IntegrationServerHooks> = {
   ...pieceHooks,
+  plaid: {
+    onHealthcheck: plaidHealthcheck,
+    onUninstall: plaidOnUninstall
+  },
   email: {
     onHealthcheck: emailHealthcheck
   },

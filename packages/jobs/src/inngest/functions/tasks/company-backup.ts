@@ -18,9 +18,9 @@ import {
   type Catalog,
   type ColumnInfo,
   type CompatibilityFinding,
+  KEPT_SECRET_TABLES,
   type Manifest,
   reportBackupCompatibility,
-  SECRET_TABLES,
   type TableInfo
 } from "../../../backups/schema";
 import { buildScopeFilter, mapWithConcurrency } from "../../../backups/scope";
@@ -189,6 +189,8 @@ export const IN_PLACE_SKIPPED_TABLES = new Set([
   "externalIntegrationMapping"
 ]);
 
+export const BANK_FEED_MAPPING_TYPES = ["bankFeedConnection", "bankFeed"];
+
 /** Integration key for the in-place restore marker (holds the snapshot path). */
 export const RESTORE_INTEGRATION = "company-restore";
 
@@ -197,7 +199,7 @@ export type CompanyBackup = {
   data: Record<string, Record<string, unknown>[]>;
 };
 
-/** Migration provenance follows the books. Live provider links and restore markers stay put. */
+/** Migration provenance follows the books. Never import live bank account links. */
 export function withMigrationMappingsOnly(
   backup: CompanyBackup
 ): CompanyBackup {
@@ -205,6 +207,10 @@ export function withMigrationMappingsOnly(
   const provenance = mappings.filter(
     (row) =>
       row.companyId === backup.manifest.sourceCompanyId &&
+      !(
+        typeof row.entityType === "string" &&
+        BANK_FEED_MAPPING_TYPES.includes(row.entityType)
+      ) &&
       typeof row.integration === "string" &&
       parseMigrationIntegrationKey(row.integration)
   );
@@ -564,7 +570,7 @@ export function selectWipeableTables(
   catalog: Catalog,
   opts: { includeGroup?: boolean } = {}
 ): TableInfo[] {
-  const skip = new Set([...SECRET_TABLES, ...IN_PLACE_SKIPPED_TABLES]);
+  const skip = new Set([...KEPT_SECRET_TABLES, ...IN_PLACE_SKIPPED_TABLES]);
   return catalog.tables.filter(
     (t) =>
       !skip.has(t.name) &&
@@ -591,7 +597,7 @@ export function assertWipeSafe(
   const wipeable = new Set(
     selectWipeableTables(catalog, { includeGroup: true }).map((t) => t.name)
   );
-  const kept = new Set([...IN_PLACE_SKIPPED_TABLES, ...SECRET_TABLES]);
+  const kept = new Set([...IN_PLACE_SKIPPED_TABLES, ...KEPT_SECRET_TABLES]);
   for (const table of catalog.tables) {
     if (!kept.has(table.name)) continue;
     const colByName = new Map(table.columns.map((c) => [c.name, c]));

@@ -9,6 +9,7 @@ export { accountingMasterSyncFunction } from "./accounting-master-sync";
 export { accountingOutboundSweepFunction } from "./accounting-outbound-sweep";
 export { accountingPullSweepFunction } from "./accounting-pull-sweep";
 export { accountingReconciliationFunction } from "./accounting-reconciliation";
+export { bankFeedSweepFunction, bankFeedSyncFunction } from "./bank-feed-sync";
 export { jiraSyncFunction, syncIssueFromJiraSchema } from "./jira";
 export { linearSyncFunction, syncIssueFromLinearSchema } from "./linear";
 export { mountNcSweepFunction } from "./mount-nc-sweep";

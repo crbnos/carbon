@@ -4,6 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  bankStatementRow,
+  bankTransactionIdHash,
   computeExternalLineHash,
   parseBai2Statement,
   parseBankStatement,
@@ -15,6 +17,32 @@ import {
 } from "./parse-statement";
 
 describe("computeExternalLineHash", () => {
+  const key =
+    "141d67e34fda012edb01568403ed32a735071db303370e663b09fdece0b71447";
+  it("identifies a removal by the same key as a posted bank transaction", () => {
+    expect(bankTransactionIdHash(" bank-55 ")).toBe(key);
+    expect(bankTransactionIdHash("NOTPROVIDED")).toBeNull();
+    expect(
+      bankStatementRow({
+        externalId: "bank-55",
+        transactionDate: "2026-10-15",
+        amount: -25,
+        currencyCode: "USD",
+        memo: "Wire Fee"
+      })
+    ).toEqual({
+      externalLineHash: key,
+      transactionDate: "2026-10-15",
+      amount: -25,
+      currencyCode: "USD",
+      memo: "Wire Fee",
+      valueDate: null,
+      reference: null,
+      counterpartyName: null,
+      checkNumber: null
+    });
+  });
+
   it("keeps a bank ID stable across corrections and distinguishes small amounts without an ID", () => {
     const line = {
       transactionDate: "2026-10-01",
@@ -42,7 +70,7 @@ describe("computeExternalLineHash", () => {
       memo: "Wire Fee"
     };
     expect(computeExternalLineHash({ ...fee, externalId: "bank-55" })).toBe(
-      "141d67e34fda012edb01568403ed32a735071db303370e663b09fdece0b71447"
+      key
     );
     expect(computeExternalLineHash({ ...fee, occurrenceIndex: 1 })).toBe(
       "1a9a46e9abf3ad920e869f67623c66fedc299bca0af093ae43ce80fd35440db1"

@@ -1974,6 +1974,177 @@ export default {
         tags: ["projectElementCost"]
       }
     },
+    "/bankFeedConnection": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.integration"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.secretRef"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/bankFeedConnection"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["bankFeedConnection"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.bankFeedConnection"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["bankFeedConnection"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.integration"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.secretRef"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankFeedConnection"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.integration"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.status"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.secretRef"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedConnection.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.bankFeedConnection"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankFeedConnection"]
+      }
+    },
     "/workflowVersion": {
       get: {
         parameters: [
@@ -63845,6 +64016,222 @@ export default {
         tags: ["trackedActivity"]
       }
     },
+    "/bankFeedReview": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.feedId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.bankStatementLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.externalLineHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.fingerprint"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.reason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.observed"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.resolvedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.resolution"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/bankFeedReview"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["bankFeedReview"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.bankFeedReview"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["bankFeedReview"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.feedId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.bankStatementLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.externalLineHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.fingerprint"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.reason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.observed"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.resolvedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.resolution"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankFeedReview"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.feedId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.bankStatementLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.externalLineHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.fingerprint"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.reason"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.observed"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.resolvedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.resolution"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeedReview.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.bankFeedReview"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankFeedReview"]
+      }
+    },
     "/searchIndexRegistry": {
       get: {
         parameters: [
@@ -121271,6 +121658,231 @@ export default {
         tags: ["workCenterDevice"]
       }
     },
+    "/bankFeed": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.connectionId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.accountRefHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.startDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.checkpoint"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.history"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.active"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.lastSyncedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.lastError"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/bankFeed"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["bankFeed"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.bankFeed"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["bankFeed"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.connectionId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.accountRefHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.startDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.checkpoint"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.history"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.active"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.lastSyncedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.lastError"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankFeed"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.connectionId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.accountRefHash"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.bankAccountId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.startDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.checkpoint"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.history"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.active"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.lastSyncedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.lastError"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.bankFeed.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.bankFeed"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["bankFeed"]
+      }
+    },
     "/itemSupersession": {
       get: {
         parameters: [
@@ -152587,6 +153199,67 @@ export default {
       },
       type: "object"
     },
+    bankFeedConnection: {
+      required: [
+        "id",
+        "companyId",
+        "integration",
+        "status",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('bfc'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        integration: {
+          description:
+            "Note:\nThis is a Foreign Key to `integration.id`.<fk table='integration' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        status: {
+          default: "active",
+          format: "text",
+          type: "string"
+        },
+        secretRef: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     workflowVersion: {
       required: [
         "id",
@@ -181540,6 +182213,85 @@ export default {
       },
       type: "object"
     },
+    bankFeedReview: {
+      required: [
+        "id",
+        "companyId",
+        "feedId",
+        "externalLineHash",
+        "fingerprint",
+        "reason",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('bfr'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        feedId: {
+          format: "text",
+          type: "string"
+        },
+        bankStatementLineId: {
+          format: "text",
+          type: "string"
+        },
+        externalLineHash: {
+          format: "text",
+          type: "string"
+        },
+        fingerprint: {
+          format: "text",
+          type: "string"
+        },
+        reason: {
+          format: "text",
+          type: "string"
+        },
+        observed: {
+          format: "jsonb"
+        },
+        resolvedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        resolution: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     searchIndexRegistry: {
       required: ["companyId", "createdAt"],
       properties: {
@@ -208990,6 +209742,94 @@ export default {
       },
       type: "object"
     },
+    bankFeed: {
+      required: [
+        "id",
+        "companyId",
+        "connectionId",
+        "accountRefHash",
+        "bankAccountId",
+        "startDate",
+        "history",
+        "active",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('bfd'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        connectionId: {
+          format: "text",
+          type: "string"
+        },
+        accountRefHash: {
+          format: "text",
+          type: "string"
+        },
+        bankAccountId: {
+          format: "text",
+          type: "string"
+        },
+        startDate: {
+          format: "date",
+          type: "string"
+        },
+        checkpoint: {
+          format: "text",
+          type: "string"
+        },
+        history: {
+          default: "waiting",
+          format: "text",
+          type: "string"
+        },
+        active: {
+          default: true,
+          format: "boolean",
+          type: "boolean"
+        },
+        lastSyncedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        lastError: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     itemSupersession: {
       required: [
         "itemId",
@@ -214930,6 +215770,69 @@ export default {
       type: "string"
     },
     "rowFilter.projectElementCost.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.bankFeedConnection": {
+      name: "bankFeedConnection",
+      description: "bankFeedConnection",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/bankFeedConnection"
+      }
+    },
+    "rowFilter.bankFeedConnection.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedConnection.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedConnection.integration": {
+      name: "integration",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedConnection.status": {
+      name: "status",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedConnection.secretRef": {
+      name: "secretRef",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedConnection.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedConnection.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedConnection.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedConnection.updatedAt": {
       name: "updatedAt",
       required: false,
       in: "query",
@@ -247174,6 +248077,99 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.bankFeedReview": {
+      name: "bankFeedReview",
+      description: "bankFeedReview",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/bankFeedReview"
+      }
+    },
+    "rowFilter.bankFeedReview.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedReview.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedReview.feedId": {
+      name: "feedId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedReview.bankStatementLineId": {
+      name: "bankStatementLineId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedReview.externalLineHash": {
+      name: "externalLineHash",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedReview.fingerprint": {
+      name: "fingerprint",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedReview.reason": {
+      name: "reason",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedReview.observed": {
+      name: "observed",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedReview.resolvedAt": {
+      name: "resolvedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedReview.resolution": {
+      name: "resolution",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedReview.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedReview.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedReview.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeedReview.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.searchIndexRegistry": {
       name: "searchIndexRegistry",
       description: "searchIndexRegistry",
@@ -277984,6 +278980,105 @@ export default {
     },
     "rowFilter.workCenterDevice.unplannedPressAt": {
       name: "unplannedPressAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.bankFeed": {
+      name: "bankFeed",
+      description: "bankFeed",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/bankFeed"
+      }
+    },
+    "rowFilter.bankFeed.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeed.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeed.connectionId": {
+      name: "connectionId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeed.accountRefHash": {
+      name: "accountRefHash",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeed.bankAccountId": {
+      name: "bankAccountId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeed.startDate": {
+      name: "startDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeed.checkpoint": {
+      name: "checkpoint",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeed.history": {
+      name: "history",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeed.active": {
+      name: "active",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeed.lastSyncedAt": {
+      name: "lastSyncedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeed.lastError": {
+      name: "lastError",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeed.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeed.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeed.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.bankFeed.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"

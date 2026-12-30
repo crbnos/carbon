@@ -29,6 +29,7 @@ import {
   triggerReworkInput
 } from "@carbon/api/postings";
 import type { Postings } from "@carbon/api/postings.server";
+import { importBankStatementLines } from "./accounting/accounting.server";
 import * as accounting from "./accounting/accounting.service";
 import * as inventory from "./inventory/inventory.service";
 import * as invoicing from "./invoicing/invoicing.service";
@@ -56,6 +57,7 @@ export const postingPermissions = {
   "post-shipment": inventory.postShipmentPermission,
   "post-payment": invoicing.postPaymentPermission,
   "post-charge": accounting.postChargePermission,
+  "import-bank-statement-lines": importBankStatementLines.permission,
   "update-purchased-prices": purchasing.updatePurchasedPricesPermission,
   "kanban-replenish": inventory.replenishKanbanPermission,
   "create-rental-invoices": sales.createRentalInvoicesPermission,
@@ -127,6 +129,22 @@ export const postings: Postings = {
       as: postingPermissions["post-charge"],
       schema: accounting.postChargeInput
     }),
+  "import-bank-statement-lines": (handles, input) =>
+    invokePosting(
+      handles,
+      "import-bank-statement-lines",
+      input,
+      async (ctx, raw) => {
+        // The operation validates provider input even for a system posting.
+        const result = await importBankStatementLines(ctx, raw);
+        if (result.isErr()) throw result.error;
+        return result.value;
+      },
+      {
+        as: postingPermissions["import-bank-statement-lines"],
+        schema: importBankStatementLines.input
+      }
+    ),
   "update-purchased-prices": (handles, input) =>
     invokePosting(
       handles,

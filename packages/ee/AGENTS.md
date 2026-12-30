@@ -42,8 +42,8 @@ cd tests && pnpm exec vitest list integration/integrations
 - Lock, degrade, redirect — three gates. `requireEntitlement` throws and is the lock; it sits at the top of an authoring function in this package. `companyHasFeature` answers false so a runtime path does nothing. `requireFeature` redirects from a route and is only for the person's benefit.
 - Community edition — `companyHasFeature` is false there. `requirePlan` passes every edition but Cloud, so never use it for a feature Community must not have.
 - Feature — a key of `FEATURE_PLANS`, the one list of which plan grants what.
-- Provider role — `providerRole` on an integration: accounting, spend or oee. A company holds one active integration per role; oee may hold several.
-- Mapping — a row of `externalIntegrationMapping`, written through `createMappingService`. It is the only link between a Carbon record and a provider's id.
+- `providerRole` — only accounting and spend are exclusive. OEE and banking allow several providers.
+- Mapping — `createMappingService` links Carbon and provider IDs in `externalIntegrationMapping`. Bank feeds also check the binding in `banking/connection.ts`.
 - Spend sync — the same engine as accounting sync. `packages/ee/src/spend/` knows Carbon only; `packages/ee/src/ramp/entities/` is Ramp's wire format. That folder registers its syncers on import.
 - Ledger delegation — a spend provider owns a ledger family, so Carbon stops posting it and stops pushing its documents (`applyLedgerDelegation`).
 - Root barrel — `@carbon/ee` reaches `@carbon/auth`, which reads the whole server environment on import. A test, a job or browser code that needs sync rules imports `@carbon/ee/sync`, which takes the registry as an argument.

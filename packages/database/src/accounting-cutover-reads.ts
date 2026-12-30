@@ -41,10 +41,14 @@ export {
   type ActivationCheckItem,
   type ActivationCheckKey,
   type ActivationCheckReason,
+  bankFeedOpenings,
+  bankOpeningError,
   CUTOVER_MAX_PERIODS_BACK,
   type CutoverDateReason,
   cutoverDateReason,
-  getActivationReadiness
+  eligibleBankOpening,
+  getActivationReadiness,
+  lockBankCutover
 } from "./accounting-cutover/readiness";
 export {
   ACCOUNT_DEFAULT_COLUMNS,

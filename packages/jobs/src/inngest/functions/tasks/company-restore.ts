@@ -46,6 +46,7 @@ import {
   readBackup,
   restoreAssetsFromBackup,
   type ScopeViolation,
+  SECRET_TABLES,
   selectWipeableTables,
   throttleProgress,
   withMigrationMappingsOnly,
@@ -126,6 +127,7 @@ export async function wipeAndLoad(
   const wipeTables = selectWipeableTables(catalog, { includeGroup });
   const loadTables = wipeTables.filter(
     (t) =>
+      !SECRET_TABLES.includes(t.name) &&
       !(remap && isUserScopedIdentityTable(t)) &&
       (backup.data[t.name]?.length ?? 0) > 0
   );
@@ -184,10 +186,16 @@ export async function wipeAndLoad(
       .execute();
 
     await onProgress?.({ phase: "wipe", done: 0, total: wipeTables.length });
+    // Consent stays live. A removed binding must release its provider account ID.
     await trx
       .deleteFrom("externalIntegrationMapping")
       .where("companyId", "=", companyId)
-      .where("integration", "like", `${MIGRATION_INTEGRATION_PREFIX}%`)
+      .where((eb) =>
+        eb.or([
+          eb("integration", "like", `${MIGRATION_INTEGRATION_PREFIX}%`),
+          eb("entityType", "=", "bankFeed")
+        ])
+      )
       .execute();
     await wipeScopedData(
       trx,

@@ -7,6 +7,7 @@ import type {
   ResolvedCapabilities,
   SyncProviderCapabilities
 } from "./sync/capabilities";
+import type { ProviderRole } from "./sync/topology";
 
 export type IntegrationAction = {
   id: string;
@@ -229,17 +230,10 @@ export type IntegrationConfig = {
    * The BEHAVIOURAL role this integration plays, as opposed to `category`,
    * which stays a display string for badges and grouping.
    *
-   * It answers, in one declaration, what five different hard-coded lists answer
-   * today: which integrations are accounting providers, which are spend
-   * providers, which produce sync operations, and which pairs are mutually
-   * exclusive — the database enforces at most one ACTIVE integration per role
-   * per company (migration `20260924133915`).
-   *
-   * Absent = unconstrained. Slack, Jira, Linear, Onshape, Paperless Parts,
-   * Email and Stripe Connect declare no role and are never in conflict with
-   * anything.
+   * Accounting and spend take exclusive slots per company. OEE and banking
+   * enforce uniqueness on each mapped work center or register instead.
    */
-  providerRole?: "accounting" | "spend" | "oee";
+  providerRole?: ProviderRole;
   /** Logo component for the integration. Consumers pass only `className`, so an
    * SVG component and a piece's CDN `<img>` (`pieceLogo`) both satisfy it. */
   logo: React.FC<{ className?: string }>;

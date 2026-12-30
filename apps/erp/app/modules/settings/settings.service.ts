@@ -126,6 +126,8 @@ import {
   type OAuthConfig,
   type OAuthConnectStep,
   type OAuthConnectTarget,
+  type ProviderRole,
+  takesRoleSlot,
   picksCredentialFreeEmail,
   resolveIntegrationSecrets,
   splitSecrets
@@ -11150,14 +11152,8 @@ export function buildIntegrationOAuthUrl(
   return url.toString();
 }
 
-export type IntegrationRole = "accounting" | "spend" | "oee";
-
-/** Several OEE providers may be active at once, so the role has no incumbent. */
-export function takesRoleSlot(
-  role: IntegrationRole | undefined
-): role is Exclude<IntegrationRole, "oee"> {
-  return role !== undefined && role !== "oee";
-}
+export type IntegrationRole = ProviderRole;
+export { takesRoleSlot };
 
 /** The mode and scopes of a connect, or why it is refused before consent. */
 export function planIntegrationConnect(args: {

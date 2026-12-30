@@ -17,6 +17,7 @@ import {
   LuFileUp,
   LuHash,
   LuLandmark,
+  LuLink,
   LuPencil,
   LuScale
 } from "react-icons/lu";
@@ -24,6 +25,7 @@ import { Link, useNavigate } from "react-router";
 import { DateTime, Hyperlink, New, Table } from "~/components";
 import Money from "~/components/Money";
 import { usePermissions, useUrlParams } from "~/hooks";
+import { bankFeedGate } from "~/modules/accounting/accounting.models";
 import type { BankAccount } from "~/modules/accounting/types";
 import { useAccountsById } from "~/modules/accounting/ui/Activation/ActivationSteps";
 import { path } from "~/utils/path";
@@ -147,6 +149,13 @@ export default function BankAccountsTable({ data }: { data: BankAccount[] }) {
       withSimpleSorting={false}
       primaryAction={
         <>
+          {permissions.has(bankFeedGate("view")) && (
+            <Button variant="secondary" leftIcon={<LuLink />} asChild>
+              <Link to={path.to.bankFeeds}>
+                <Trans>Bank Feeds</Trans>
+              </Link>
+            </Button>
+          )}
           {permissions.has(Permissions.Accounting.BankReconciliation.Create) &&
             data.some((bank) => bank.active) && (
               <Button variant="secondary" leftIcon={<LuFileUp />} asChild>

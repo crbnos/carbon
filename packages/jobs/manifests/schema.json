@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261230142255",
+  "schemaVersion": "20261230163700",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-30T14:39:59.052Z",
+  "exportedAt": "2026-12-30T17:07:53.124Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -10122,6 +10122,9 @@
   "excludedTables": [
     "apiKey",
     "apiKeyRateLimit",
+    "bankFeedConnection",
+    "bankFeed",
+    "bankFeedReview",
     "companyIntegration",
     "employeePin",
     "integrationConnection",

@@ -98,6 +98,28 @@ Export only posted transactions. Carbon rejects the entire CSV if its `Status` c
 
 If the connection drops during preview, select **Try again** and preview the file again. Closing the drawer clears the file.
 
+### Connect a bank with Plaid
+
+<PlanBadge plan="Business" className="my-[8px]" />
+
+If your last file covers September 30, start the feed on October 1. A file and a feed can use different IDs for the same purchase. Overlapping dates can import it twice.
+
+Live feeds require Carbon Cloud Business or Enterprise Edition. An administrator installs **Plaid** under **Settings → Integrations**. For a self-hosted installation, set `PLAID_CLIENT_ID`, `PLAID_SECRET` and `PLAID_ENV` on the server. The default environment is `sandbox`. Use `production` with production credentials.
+
+You need View access to Company Bank Accounts and Create access to Bank Reconciliation.
+
+1. Open **Accounting → Banking → Bank Accounts → Bank Feeds**. Select **Connect bank** and share your accounts through Plaid. For a bank you already connected, select **Link account**.
+2. Choose **Account at the bank** and **Carbon register**. Both must use the company's base currency. Each register can have one active feed.
+3. Enter **First day to import** and select **Preview**. Check the register, date and counts. Select **Confirm and sync**. Before activation, use the [same opening date](#opening-items-before-activation) on every register, even while the bank prepares its history.
+
+Plaid supports US and Canadian deposit and credit accounts. Carbon requests up to 730 days of history. Your bank may provide less. **Waiting for history** and **Partial history** mean more transactions can arrive.
+
+Carbon imports posted transactions for reconciliation. It leaves [ledger sync](/docs/integrations/accounting) unchanged. Bank notifications and an hourly check request updates. Choose **Sync now** to request one yourself. **Refresh status** shows the latest result.
+
+When the bank changes or removes an imported transaction, open **Transactions to review**. With Full access to Bank Reconciliation, select **Review**, check the statement, explain how you resolved the difference and select **Record review**. This records your explanation and keeps the original line and matches.
+
+**Unlink register** stops one feed. **Disconnect bank** revokes the login and stops all its feeds. Both require Full access. After you restore a company backup, link each account again and confirm the first uncovered day.
+
 ### Correct an opening selection
 
 Before you complete the first reconciliation, users with Full access can change the outstanding checks and deposits on existing books. Open **Select Outstanding Opening Items**. Under **Previously Selected**, clear the wrong line. Check the reference in **Opening Ledger**, select the correct line and choose **Save Selection**. The full selection must balance. Carbon keeps matched items, items posted at activation and the original journal entries.

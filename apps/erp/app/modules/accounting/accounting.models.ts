@@ -61,6 +61,53 @@ export const bankAccountFormValidator = bankAccountInput
     reconciliationRequired: zfd.checkbox()
   });
 
+const bankFeedId = z.string().trim().min(1).max(512);
+const bankFeedMapping = z.object({
+  connectionId: bankFeedId,
+  accountRef: bankFeedId,
+  bankAccountId: bankFeedId,
+  startDate: bankDate
+});
+
+export const bankFeedAction = z.discriminatedUnion("intent", [
+  z.object({ intent: z.literal("link"), connectionId: bankFeedId.optional() }),
+  z.object({
+    intent: z.literal("exchange"),
+    publicToken: z.string().min(1).max(2048)
+  }),
+  z.object({
+    intent: z.literal(["repair", "accounts", "disconnect"]),
+    connectionId: bankFeedId
+  }),
+  bankFeedMapping.extend({ intent: z.literal("preview") }),
+  bankFeedMapping.extend({
+    intent: z.literal("connect"),
+    previewKey: bankFeedId
+  }),
+  z.object({ intent: z.literal(["sync", "unlink"]), feedId: bankFeedId }),
+  z.object({
+    intent: z.literal("resolve"),
+    reviewId: bankFeedId,
+    resolution: z.string().trim().min(1).max(1000)
+  })
+]);
+
+export function bankFeedGate(
+  intent: "view" | z.infer<typeof bankFeedAction>["intent"]
+) {
+  const reconciliation = Permissions.Accounting.BankReconciliation;
+  const level =
+    intent === "view"
+      ? reconciliation.View
+      : intent === "resolve" || intent === "unlink" || intent === "disconnect"
+        ? reconciliation.Full
+        : reconciliation.Create;
+  return Permissions.all(
+    Permissions.Accounting.CompanyBankAccounts.View,
+    level
+  );
+}
+
 /** Overlapping feeds need stable IDs to distinguish two identical charges
  * split across calls. File imports can use occurrence order. */
 export const bankStatementLinesInput = z.object({

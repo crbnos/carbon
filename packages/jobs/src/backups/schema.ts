@@ -42,12 +42,13 @@ export const BACKUP_VERSION = 1;
  * (`get_connection_secret`); a restored row would read as an Active account
  * with no token behind it, so every step using it would fail.)
  */
-export const SECRET_TABLES = [
+export const KEPT_SECRET_TABLES = [
   "apiKey",
   "apiKeyRateLimit",
   "tableChange",
   "companyIntegration",
   "integrationConnection",
+  "bankFeedConnection",
   "employeePin",
   "webhook",
   "oauthClient",
@@ -56,6 +57,14 @@ export const SECRET_TABLES = [
   "ssoConnection",
   "ssoDomain",
   "pushSubscription"
+];
+
+/** Keep the live consent. A restore replaces the register, so it must wipe
+ * its bindings and reviews without loading them from any backup. */
+export const SECRET_TABLES = [
+  ...KEPT_SECRET_TABLES,
+  "bankFeed",
+  "bankFeedReview"
 ];
 
 /**

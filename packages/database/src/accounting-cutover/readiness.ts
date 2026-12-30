@@ -311,6 +311,96 @@ export async function getActivationReadiness(
   return { checks, passed: checks.every((check) => check.passed) };
 }
 
+/**
+ * Take this before a register lock. Activation locks settings exclusively
+ * before it reads the registers.
+ * @throws If the company has no settings.
+ */
+export async function lockBankCutover(db: CutoverDb, companyId: string) {
+  const settings = await db
+    .selectFrom("companySettings")
+    .select("accountingCutoverDate")
+    .where("id", "=", companyId)
+    .forShare()
+    .executeTakeFirstOrThrow();
+  if (!settings.accountingCutoverDate) {
+    // Two first feeds on different registers must see each other's choice.
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`bank-opening:${companyId}`}, 0))`.execute(
+      db
+    );
+  }
+  return settings;
+}
+
+/** Only imported feed activity or a confirmed file permanently locks an opening.
+ * A new feed must also agree with active mappings still waiting for history. */
+export function bankFeedOpenings(
+  db: CutoverDb,
+  companyId: string,
+  includeActiveMappings = false
+) {
+  return db
+    .selectFrom("bankAccount as bank")
+    .select(["bank.id", "bank.openingStatementDate"])
+    .where("bank.companyId", "=", companyId)
+    .where("bank.active", "=", true)
+    .where(({ exists, or, selectFrom }) =>
+      or([
+        exists(
+          selectFrom("bankStatement as s")
+            .select("s.id")
+            .whereRef("s.companyId", "=", "bank.companyId")
+            .whereRef("s.bankAccountId", "=", "bank.id")
+            .where("s.statementSource", "=", "Feed")
+        ),
+        exists(
+          selectFrom("bankStatementLine as l")
+            .select("l.id")
+            .whereRef("l.companyId", "=", "bank.companyId")
+            .whereRef("l.bankAccountId", "=", "bank.id")
+            .where("l.feedConfirmedAt", "is not", null)
+        ),
+        ...(includeActiveMappings
+          ? [
+              exists(
+                selectFrom("bankFeed as f")
+                  .select("f.id")
+                  .whereRef("f.companyId", "=", "bank.companyId")
+                  .whereRef("f.bankAccountId", "=", "bank.id")
+                  .where("f.active", "=", true)
+              )
+            ]
+          : [])
+      ])
+    )
+    .execute();
+}
+
+/** An opening must end on the day before an eligible cutover. */
+export function eligibleBankOpening(date: string | null, timeZone: string) {
+  return (
+    !!date &&
+    !cutoverDateReason(parseDate(date).add({ days: 1 }).toString(), timeZone)
+  );
+}
+
+/** Check the common opening of the company's bank feeds before activation. */
+export async function bankOpeningError(
+  db: CutoverDb,
+  companyId: string,
+  date: string | null
+): Promise<string | null> {
+  const timeZone = await getCompanyTimeZone(db, companyId);
+  if (!eligibleBankOpening(date, timeZone)) {
+    return "Set the opening statement to the day before an eligible accounting start date.";
+  }
+  const openings = await bankFeedOpenings(db, companyId, true);
+  if (openings.some((bank) => bank.openingStatementDate !== date)) {
+    return "Use the same opening statement date for all bank feeds before accounting cutover.";
+  }
+  return null;
+}
+
 /** What `detail` says for each reason the cutover date is not allowed. */
 const CUTOVER_DATE_ERRORS: Record<CutoverDateReason, string> = {
   "cutover-date-invalid": "The cutover date is not a valid date.",

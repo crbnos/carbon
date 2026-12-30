@@ -18,6 +18,9 @@ import {
   Gmail,
   getIntegrationConfigById,
   type IntegrationID,
+  type ProviderRole,
+  getIntegrationIdsByRole,
+  takesRoleSlot,
   picksCredentialFreeEmail,
   picksServerMail,
   resolveIntegrationTopology
@@ -687,9 +690,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   // The DECLARED role, not the display category and not an id literal.
-  const providerRole = (
-    integration as { providerRole?: "accounting" | "spend" | "oee" }
-  ).providerRole;
+  const providerRole = (integration as { providerRole?: ProviderRole })
+    .providerRole;
 
   const isAccountingInstalled =
     providerRole === "accounting" && integrationData.data.active;
@@ -701,15 +703,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ? getOeeDevicesTabData(client, companyId, integrationId)
       : Promise.resolve(null);
 
-  // Any provider-role integration writes accountingSyncOperation rows — a spend
-  // provider records its own inbound/outbound dispositions there — so it gets
-  // the same Sync Activity inbox. The accounting-only tie-out/reconciliation
-  // surfaces stay gated on isAccountingInstalled below.
-  // OEE providers record their sync state on each device, not here.
   const producesSyncOperations =
-    providerRole !== undefined &&
-    providerRole !== "oee" &&
-    integrationData.data.active;
+    takesRoleSlot(providerRole) && integrationData.data.active;
 
   // Sync-operation inbox (RLS SELECT covers employees, so the user-scoped
   // client is enough). The status param is prefixed (syncStatus) to avoid
@@ -1528,8 +1523,8 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
   // OAuth providers make the same decision in their callbacks.
   if (
     !wasInstalled &&
-    (integration as { providerRole?: "accounting" | "spend" | "oee" })
-      .providerRole === "accounting"
+    (integration as { providerRole?: ProviderRole }).providerRole ===
+      "accounting"
   ) {
     metadata.settings = {
       ...((metadata.settings as Record<string, unknown> | undefined) ?? {}),
@@ -1822,6 +1817,9 @@ export default function IntegrationRoute() {
   const [searchParams] = useSearchParams();
   const { id: integrationId } = useParams();
 
+  const isBankingInstalled =
+    installed &&
+    getIntegrationIdsByRole("banking").some((id) => id === integrationId);
   const isMountInstalled = integrationId === "mount" && installed;
   const mountActions = useMountActionStates(metadata);
 
@@ -1984,7 +1982,11 @@ export default function IntegrationRoute() {
       tabs={tabs.length > 0 ? tabs : undefined}
       defaultTab={defaultTab}
       headerExtra={
-        accountingSync ? (
+        isBankingInstalled ? (
+          <Link to={path.to.bankFeeds} className="text-sm hover:underline">
+            <Trans>Manage bank feeds</Trans>
+          </Link>
+        ) : accountingSync ? (
           <div className="flex items-center gap-3">
             {!accountingSetUp && (
               <Link

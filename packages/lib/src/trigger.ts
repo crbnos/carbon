@@ -16,6 +16,7 @@ const taskToEvent = {
   "accounting-master-sync": "carbon/accounting-master-sync",
   "assembly-convert": "carbon/assembly-convert",
   "assembly-plan": "carbon/assembly-plan",
+  "bank-feed-sync": "carbon/bank-feed-sync",
   "company-export": "carbon/company-export",
   "company-import": "carbon/company-import",
   "company-restore": "carbon/company-restore",

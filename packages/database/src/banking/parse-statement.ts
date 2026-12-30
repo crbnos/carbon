@@ -159,6 +159,35 @@ type LineIdentity = {
   occurrenceIndex?: number;
 };
 
+/** A posted bank transaction with a stable provider ID. */
+export type BankStatementInputLine = Omit<
+  LineIdentity,
+  "occurrenceIndex" | "externalId"
+> & {
+  externalId: string;
+  valueDate?: string | null;
+};
+
+/** Only these fields participate in the importer's replay check. */
+export function bankStatementRow(
+  line: ParsedBankStatementLine | BankStatementInputLine
+) {
+  return {
+    externalLineHash:
+      "externalLineHash" in line
+        ? line.externalLineHash
+        : computeExternalLineHash(line),
+    amount: line.amount,
+    transactionDate: line.transactionDate,
+    currencyCode: line.currencyCode,
+    valueDate: line.valueDate ?? null,
+    memo: line.memo ?? null,
+    reference: line.reference ?? null,
+    checkNumber: line.checkNumber ?? null,
+    counterpartyName: line.counterpartyName ?? null
+  };
+}
+
 function lineContent(line: LineIdentity): string {
   return JSON.stringify([
     line.transactionDate,
@@ -171,16 +200,21 @@ function lineContent(line: LineIdentity): string {
   ]);
 }
 
+/** A removal has only the ID. A placeholder ID cannot identify a transaction. */
+export function bankTransactionIdHash(externalId: string | null | undefined) {
+  const id = bankReference(externalId);
+  return id ? createHash("sha256").update(`v2|id|${id}`).digest("hex") : null;
+}
+
 /**
  * A stable transaction ID identifies corrections on the same bank account.
  * Compare persisted contents before treating a repeated key as a replay.
  * Without an ID, occurrence numbers distinguish identical fees in a file.
  */
 export function computeExternalLineHash(input: LineIdentity): string {
-  const id = bankReference(input.externalId);
-  const key = id
-    ? `v2|id|${id}`
-    : `v2|line|${lineContent(input)}|${input.occurrenceIndex ?? 0}`;
+  const hash = bankTransactionIdHash(input.externalId);
+  if (hash) return hash;
+  const key = `v2|line|${lineContent(input)}|${input.occurrenceIndex ?? 0}`;
   return createHash("sha256").update(key).digest("hex");
 }
 
