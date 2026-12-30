@@ -2,6 +2,7 @@
 paths:
   - "packages/ee/src/ai/**"
   - "apps/erp/app/hooks/useAiFeatureEnabled.ts"
+  - "apps/erp/app/modules/settings/ui/Integrations/AiSettings.tsx"
   - "apps/erp/app/routes/api+/ai+/**"
 ---
 

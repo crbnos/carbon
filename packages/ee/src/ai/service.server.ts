@@ -7,6 +7,7 @@ import {
   type Ai,
   AI_MODEL_FIELDS,
   AI_PROVIDER_LABELS,
+  AI_PROVIDERS,
   type CompanyAiConfig,
   createAi,
   formatModelRef,
@@ -23,6 +24,7 @@ import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveIntegrationSecrets } from "../integrations/secrets";
 import { companyHasFeature } from "../plan.server";
+import type { AiSettingsContext } from "./preview";
 import { parseAiSettings } from "./settings";
 
 const logger = getLogger("ee", "ai");
@@ -144,19 +146,53 @@ async function providerModels(
   return models;
 }
 
+/** A model in the drawer's pickers: `provider:model`, shown as the model. */
+export type AiModelOption = { value: string; label: string; helper: string };
+
+/**
+ * What the AI settings drawer shows besides the saved form: the model
+ * choices, and what its live preview needs. Reads the integration once. No
+ * secret leaves: `savedKeys` names the providers that have a key.
+ */
+export async function getAiSettingsDrawer(
+  serviceClient: SupabaseClient<Database>,
+  companyId: string
+): Promise<{
+  models: AiModelOption[];
+  context: AiSettingsContext;
+}> {
+  const [metadata, agent] = await Promise.all([
+    readAiMetadata(serviceClient, companyId),
+    companyHasFeature(companyId, { feature: "AI_AGENT" })
+  ]);
+  const savedKeys = metadata
+    ? AI_PROVIDERS.filter((provider) => {
+        const key = metadata[`${provider}ApiKey`];
+        return typeof key === "string" && key.trim() !== "";
+      })
+    : [];
+
+  return {
+    models: metadata ? await listModelOptions(companyId, metadata) : [],
+    context: {
+      savedKeys,
+      instanceModel: instanceAiConfig()?.model ?? null,
+      controlled: CONTROLLED_ENVIRONMENT,
+      gates: { AI_AGENT: agent }
+    }
+  };
+}
+
 /**
  * The model choices of the settings drawer: every model of each connected
  * provider, as `provider:model`. Each provider's list is cached for an hour.
  * The values already saved stay in the list, so a model a provider stopped
  * listing still shows.
  */
-export async function listAiModelOptions(
-  serviceClient: SupabaseClient<Database>,
-  companyId: string
-): Promise<Array<{ value: string; label: string }>> {
-  const metadata = await readAiMetadata(serviceClient, companyId);
-  if (!metadata) return [];
-
+async function listModelOptions(
+  companyId: string,
+  metadata: Record<string, unknown>
+): Promise<AiModelOption[]> {
   const { providers } = parseAiSettings(metadata);
   const lists = await Promise.all(
     Object.values(providers).map(async (creds) => ({
@@ -176,8 +212,10 @@ export async function listAiModelOptions(
     if (saved) refs.set(formatModelRef(saved), saved);
   }
 
+  // The model alone reads in a narrow field; the list names its provider.
   return [...refs].map(([value, ref]) => ({
     value,
-    label: `${AI_PROVIDER_LABELS[ref.provider]} · ${ref.model}`
+    label: ref.model,
+    helper: AI_PROVIDER_LABELS[ref.provider]
   }));
 }

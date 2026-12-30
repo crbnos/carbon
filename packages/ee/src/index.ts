@@ -24,6 +24,11 @@ import type { QuickInstallConnector } from "./types";
 import { Xero } from "./xero/config";
 
 export { AiIntegration } from "./ai/config";
+export {
+  type AiSettingsContext,
+  type AiSettingsPreview,
+  previewAiSettings
+} from "./ai/preview";
 export { Email } from "./email/config";
 export type {
   CompanyTransport,

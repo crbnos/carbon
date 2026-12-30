@@ -131,7 +131,8 @@ export const aiSettingsSchema = z
           ctx.addIssue({
             code: "custom",
             path: [field],
-            message: "Pick a model: the providers you turned on have no default"
+            message:
+              "Pick a model. Azure and OpenAI-compatible servers have no default."
           });
         }
       }

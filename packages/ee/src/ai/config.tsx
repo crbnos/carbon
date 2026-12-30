@@ -5,6 +5,7 @@
 import {
   AI_FEATURES,
   AI_PROVIDER_LABELS,
+  AI_PROVIDERS,
   type AiProviderId,
   CONFIGURABLE_AI_FEATURES,
   featureEnabledKey,
@@ -21,69 +22,28 @@ function Logo(props: ComponentProps<"svg">) {
   return <HiSparkles {...props} style={{ color: "#8B5CF6" }} />;
 }
 
-const MODELS = "Models";
-const FEATURES = "Features";
-const DATA = "Data";
-
-const shownWhenOn = (provider: AiProviderId) => ({
-  field: `${provider}Enabled`,
-  equals: "true"
-});
-
-function providerSettings(
-  provider: AiProviderId,
-  fields: Array<Omit<IntegrationSetting, "group" | "visibleWhen">>
-): IntegrationSetting[] {
-  const group = AI_PROVIDER_LABELS[provider];
-  return [
-    {
-      name: `${provider}Enabled`,
-      label: `Use ${group}`,
-      type: "switch",
-      required: false,
-      value: false,
-      group
-    },
-    ...fields.map((field) => ({
-      ...field,
-      group,
-      visibleWhen: shownWhenOn(provider)
-    }))
-  ];
-}
-
-const apiKey = (
-  description: string
-): Omit<IntegrationSetting, "group" | "visibleWhen" | "name"> => ({
-  label: "API key",
-  description,
-  type: "secret",
-  required: false,
-  value: ""
-});
-
-// Filled per company by the settings loader with the connected providers'
-// models. A typed `provider:model` covers a model the list does not have.
-const modelPicker = (
+// The ERP lays these out itself (`AiSettings` in the integration drawer),
+// with their copy. Here they give the form its fields and defaults.
+const field = (
   name: string,
   label: string,
-  description: string
-): IntegrationSetting => ({
-  name,
-  label,
-  description,
-  type: "combobox",
-  required: false,
-  value: "",
-  listOptions: []
-});
+  type: IntegrationSetting["type"],
+  value: string | boolean
+): IntegrationSetting => ({ name, label, type, required: false, value });
 
-const usedBy = (slot: "smart" | "fast") =>
-  `Used by: ${CONFIGURABLE_AI_FEATURES.filter(
-    (f) => AI_FEATURES[f].slot === slot
-  )
-    .map((f) => AI_FEATURES[f].label)
-    .join(", ")}.`;
+/** The fields of a provider besides its switch and key. */
+const EXTRA_FIELDS: Record<AiProviderId, IntegrationSetting[]> = {
+  openai: [],
+  anthropic: [],
+  gemini: [],
+  bedrock: [field("bedrockRegion", "Region", "text", "")],
+  azure: [field("azureResourceName", "Resource name", "text", "")],
+  openrouter: [],
+  compatible: [
+    field("compatibleBaseUrl", "Server URL", "text", ""),
+    field("compatibleSupportsImages", "Models read images", "switch", false)
+  ]
+};
 
 export const AiIntegration = defineIntegration({
   name: "AI",
@@ -92,127 +52,37 @@ export const AiIntegration = defineIntegration({
   category: "AI",
   logo: Logo,
   description:
-    "Run Carbon's AI features on your own providers: OpenAI, Anthropic, Google Gemini, Amazon Bedrock, Azure OpenAI, OpenRouter or a self-hosted OpenAI-compatible server such as Ollama. Pick a Smart and a Fast model, pin a feature to another model, or turn a feature off.",
-  shortDescription:
-    "Bring your own AI provider and key, and choose the model for each AI feature.",
+    "Use your own AI provider account for Carbon's AI features, and choose the model each one uses.",
+  shortDescription: "Use your own AI provider, and choose its models.",
   images: [],
-
-  settingGroups: [
-    ...Object.values(AI_PROVIDER_LABELS).map((name) => ({ name })),
-    {
-      name: MODELS,
-      description:
-        "Each AI feature uses the Smart or the Fast model. Empty uses the default model of the first provider you turned on."
-    },
-    {
-      name: FEATURES,
-      description:
-        "Turn a feature off, or pin it to a model. An empty model uses the feature's Smart or Fast model."
-    },
-    { name: DATA }
-  ],
   settings: [
-    ...providerSettings("openai", [
-      { name: "openaiApiKey", ...apiKey("Create one at platform.openai.com.") }
+    ...AI_PROVIDERS.flatMap((provider) => [
+      field(
+        `${provider}Enabled`,
+        `Use ${AI_PROVIDER_LABELS[provider]}`,
+        "switch",
+        false
+      ),
+      field(`${provider}ApiKey`, "API key", "secret", ""),
+      ...EXTRA_FIELDS[provider]
     ]),
-    ...providerSettings("anthropic", [
-      {
-        name: "anthropicApiKey",
-        ...apiKey("Create one at console.anthropic.com.")
-      }
+    field("smartModel", "Smart model", "combobox", ""),
+    field("fastModel", "Fast model", "combobox", ""),
+    ...CONFIGURABLE_AI_FEATURES.flatMap((feature) => [
+      field(
+        featureEnabledKey(feature),
+        AI_FEATURES[feature].label,
+        "switch",
+        true
+      ),
+      field(
+        featureModelKey(feature),
+        `Model for ${AI_FEATURES[feature].label}`,
+        "combobox",
+        ""
+      )
     ]),
-    ...providerSettings("gemini", [
-      { name: "geminiApiKey", ...apiKey("Create one in Google AI Studio.") }
-    ]),
-    ...providerSettings("bedrock", [
-      {
-        name: "bedrockRegion",
-        label: "Region",
-        description: "The AWS region of your Bedrock models, e.g. us-east-1.",
-        type: "text",
-        required: false,
-        value: ""
-      },
-      {
-        name: "bedrockApiKey",
-        ...apiKey("An Amazon Bedrock API key, from the Bedrock console.")
-      }
-    ]),
-    ...providerSettings("azure", [
-      {
-        name: "azureResourceName",
-        label: "Resource name",
-        description:
-          "The name of your Azure OpenAI resource. Models are named deployments: type them as azure:<deployment>.",
-        type: "text",
-        required: false,
-        value: ""
-      },
-      { name: "azureApiKey", ...apiKey("A key of the Azure OpenAI resource.") }
-    ]),
-    ...providerSettings("openrouter", [
-      { name: "openrouterApiKey", ...apiKey("Create one at openrouter.ai.") }
-    ]),
-    ...providerSettings("compatible", [
-      {
-        name: "compatibleBaseUrl",
-        label: "Base URL",
-        description:
-          "The server's OpenAI API, e.g. http://localhost:11434/v1 for Ollama.",
-        type: "text",
-        required: false,
-        value: ""
-      },
-      {
-        name: "compatibleApiKey",
-        ...apiKey("Leave empty when the server needs none.")
-      },
-      {
-        name: "compatibleSupportsImages",
-        label: "Supports images",
-        description: "Turn on when the server's models can read images.",
-        type: "switch",
-        required: false,
-        value: false
-      }
-    ]),
-    {
-      ...modelPicker("smartModel", "Smart model", usedBy("smart")),
-      group: MODELS
-    },
-    {
-      ...modelPicker("fastModel", "Fast model", usedBy("fast")),
-      group: MODELS
-    },
-    ...CONFIGURABLE_AI_FEATURES.flatMap((feature): IntegrationSetting[] => [
-      {
-        name: featureEnabledKey(feature),
-        label: AI_FEATURES[feature].label,
-        type: "switch",
-        required: false,
-        value: true,
-        group: FEATURES
-      },
-      {
-        ...modelPicker(
-          featureModelKey(feature),
-          "Model",
-          `Empty uses the ${AI_FEATURES[feature].slot === "smart" ? "Smart" : "Fast"} model.`
-        ),
-        group: FEATURES,
-        visibleWhen: { field: featureEnabledKey(feature), equals: "true" }
-      }
-    ]),
-    {
-      name: "ownProvidersOnly",
-      label: "Only use our providers",
-      description:
-        "AI features never fall back to this server's key. Always on in a controlled environment.",
-      type: "switch",
-      required: false,
-      value: false,
-      group: DATA
-    }
+    field("ownProvidersOnly", "Only use your providers", "switch", false)
   ],
   schema: aiSettingsSchema
 });

@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { AI_MODEL_FIELDS } from "@carbon/ai/features";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -63,7 +62,7 @@ import {
   unmappedNoTaxCodeDirections,
   type XeroProvider
 } from "@carbon/ee/accounting";
-import { listAiModelOptions } from "@carbon/ee/ai.server";
+import { getAiSettingsDrawer } from "@carbon/ee/ai.server";
 import {
   ensureOnshapeReleaseWebhook,
   getIntegrationServerHooks,
@@ -155,6 +154,7 @@ import {
 import { IntegrationForm, SyncActivity } from "~/modules/settings/ui";
 import { AccountingSyncControl } from "~/modules/settings/ui/Integrations/AccountingSyncControl";
 import { AccountMapping } from "~/modules/settings/ui/Integrations/AccountMapping";
+import { AiSettings } from "~/modules/settings/ui/Integrations/AiSettings";
 import { ConnectionsTab } from "~/modules/settings/ui/Integrations/ConnectionsTab";
 import { DimensionMapping } from "~/modules/settings/ui/Integrations/DimensionMapping";
 import type { IntegrationFormTab } from "~/modules/settings/ui/Integrations/IntegrationForm";
@@ -636,18 +636,20 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  // The AI model pickers list the models of the providers the company turned
-  // on. A failed read still opens the page; a model can be typed instead.
-  if (integrationId === AiIntegration.id) {
-    const models = await listAiModelOptions(
-      getCarbonServiceRole(),
-      companyId
-    ).catch((error) => {
-      logger.error("Failed to list the AI models", { companyId, error });
-      return [];
-    });
-    for (const field of AI_MODEL_FIELDS) dynamicOptions[field] = models;
-  }
+  // The AI drawer's model choices and its live readout. A failed read still
+  // opens the drawer, with no readout; a model can be typed instead.
+  const aiSettings =
+    integrationId === AiIntegration.id
+      ? await getAiSettingsDrawer(getCarbonServiceRole(), companyId).catch(
+          (error) => {
+            logger.error("Failed to read the AI settings", {
+              companyId,
+              error
+            });
+            return { models: [], context: null };
+          }
+        )
+      : null;
 
   // A failed read still opens the page, with no Gmail accounts to pick.
   const gmailAccounts =
@@ -1206,6 +1208,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     installed: integrationData.data.active,
     metadata: flattenedMetadata,
     dynamicOptions,
+    aiSettings,
     syncActivity,
     accountMapping,
     accountingSync,
@@ -1831,6 +1834,7 @@ export default function IntegrationRoute() {
     installed,
     metadata,
     dynamicOptions,
+    aiSettings,
     syncActivity,
     accountMapping,
     accountingSync,
@@ -2003,6 +2007,12 @@ export default function IntegrationRoute() {
           : undefined
       }
       dynamicOptions={dynamicOptions}
+      settingsBody={
+        aiSettings ? (
+          <AiSettings models={aiSettings.models} context={aiSettings.context} />
+        ) : undefined
+      }
+      size={aiSettings ? "lg" : undefined}
       tabs={tabs.length > 0 ? tabs : undefined}
       defaultTab={defaultTab}
       headerExtra={

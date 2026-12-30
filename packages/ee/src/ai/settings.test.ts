@@ -66,7 +66,8 @@ describe("aiSettingsSchema", () => {
         smartModel: "azure:prod-chat"
       })
     ).toEqual({
-      fastModel: "Pick a model: the providers you turned on have no default"
+      fastModel:
+        "Pick a model. Azure and OpenAI-compatible servers have no default."
     });
   });
 
