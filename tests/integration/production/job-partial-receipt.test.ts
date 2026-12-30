@@ -1215,7 +1215,10 @@ describe("proportional job receipt cost", () => {
           first && next ? 200 : 0
         );
         expect(await outputCost(company)).toBeCloseTo(
-          method === "Average" ? (costs[0] + costs[1]) / 18 : costs[1] / 3,
+          // A receipt at no cost leaves the FIFO unit cost at the last one paid.
+          method === "Average"
+            ? (costs[0] + costs[1]) / 18
+            : costs[1] / 3 || costs[0] / 15,
           SCALE
         );
         expect(
@@ -1248,8 +1251,11 @@ describe("proportional job receipt cost", () => {
         issued: 20,
         wip: 0
       });
-      expect(await outputCost(company)).toBe(
-        method === "Average" || costs[2] > 0 ? 100 : 0
+      expect(await outputCost(company)).toBeCloseTo(
+        method === "Average"
+          ? 100
+          : costs[2] / 2 || costs[1] / 3 || costs[0] / 15,
+        SCALE
       );
       await shipOutput(company, salesOrderId, periodId, 20, 2000);
       if (method === "FIFO") {
