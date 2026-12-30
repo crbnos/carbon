@@ -4,6 +4,8 @@
 
 // A turn runs the real chat loop and tools against a scripted model.
 
+import { type StreamChunk, toServerSentEventsResponse } from "@tanstack/ai";
+import { ChatClient } from "@tanstack/ai-react";
 import { type FakeResponseStep, fakeText } from "@tanstack/ai/testing";
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "./agent.models";
@@ -60,6 +62,27 @@ describe("answerTurn", () => {
       },
       { type: "text", text: "Here are your jobs." }
     ]);
+  });
+
+  it("reaches the browser's chat client as one message, also when the model reasons before each step", async () => {
+    const { events, result } = await runTurn([
+      { thinking: "Find the page first.", toolCalls: [findJobs] },
+      { thinking: "Now answer.", text: "Here are your jobs." }
+    ]);
+    async function* replay() {
+      yield* events as unknown as StreamChunk[];
+    }
+    const client = new ChatClient({
+      threadId: "thread-1",
+      fetcher: async () => toServerSentEventsResponse(replay())
+    });
+
+    await client.sendMessage("where are my jobs");
+
+    const answers = client
+      .getMessages()
+      .filter((message) => message.role === "assistant");
+    expect(answers.map((message) => message.id)).toEqual([result.message.id]);
   });
 
   it("hands the turn back to the user after present_choice", async () => {

@@ -403,16 +403,21 @@ export function createAnswer(id: string) {
   };
 }
 
-/** Every event of a turn names one assistant message: the answer's. */
+/**
+ * Every event of a turn names one assistant message: the answer's. A tool call names it
+ * even when its adapter sent no parent: the browser's chat client opens a new message
+ * for a tool call with none.
+ */
 function withAnswerId<T extends object>(chunk: T, answerId: string): T {
-  const named = chunk as T & { messageId?: unknown; parentMessageId?: unknown };
-  if (named.messageId === undefined && named.parentMessageId === undefined) {
-    return chunk;
-  }
+  const named = chunk as T & {
+    type?: unknown;
+    messageId?: unknown;
+    parentMessageId?: unknown;
+  };
   return {
     ...chunk,
     ...(named.messageId !== undefined ? { messageId: answerId } : {}),
-    ...(named.parentMessageId !== undefined
+    ...(named.parentMessageId !== undefined || named.type === "TOOL_CALL_START"
       ? { parentMessageId: answerId }
       : {})
   };
@@ -506,6 +511,9 @@ export function answerTurn(args: {
           yield turnFailed(run) as unknown as typeof event;
           continue;
         }
+        // The panel shows no reasoning. Sent on, it opens a message of its own in the
+        // browser's chat client, and the answer's text then joins it: two messages.
+        if (chunk.type.startsWith("REASONING_")) continue;
         if (
           chunk.type === "RUN_FINISHED" &&
           typeof chunk.finishReason === "string"
