@@ -84,6 +84,8 @@ The **Posting Sync** tab controls three things:
   <Field name="Period lock policy">For a journal dated on or before the lock date, **Park as error** holds it with a warning. **Re-date to first open day** sends it with the next day's date and keeps the original date in the narration.</Field>
 </FieldTable>
 
+If you switch Xero from **Daily summary** to individual posting, Carbon still checks the original summary when you retry a journal. For example, if Xero already booked two $100 journals in a $200 summary, retrying one leaves the total at $200. Carbon also checks for the summary if Xero did not return a response.
+
 ### Tax rates
 
 The **Tax Rates** tab lists **Unmapped tax codes** first: codes that customers, suppliers or documents use, with no provider rate for that use. **Tax codes** below it lists every other code: active codes, and retired codes that documents still use. Pick a **Sales** and a **Purchase** rate for each code, then select **Save**. Clear a rate and save to unmap it: a document that uses the code for that direction stops on **Sync Activity** with a warning until the rate is mapped and the document is retried. Clearing the **No tax code** row instead sends lines with no tax code untaxed, as before it was mapped. Several codes can share one provider rate. **Match by rate** proposes a rate when one provider rate has the code's percentage. When several do, it skips capital-goods rates and prefers the standard sales or purchase rate. It skips retired codes and codes with no rate in force today, such as a code that starts next month. Map those by hand.

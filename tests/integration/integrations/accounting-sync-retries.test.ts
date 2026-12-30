@@ -846,6 +846,58 @@ describe("accounting sync retries (Postgres)", () => {
     }
   });
 
+  // Legacy members have only a batch reference. Retrying one of two $100
+  // entries must not add another $100 to the $200 summary already in Xero.
+  test.for([
+    { scenario: "completed", lost: false, field: "consolidatedInto" },
+    { scenario: "lost response", lost: true, field: "consolidationBatch" }
+  ])(
+    "Xero recovers a legacy summary member after switching to individual posting ($scenario)",
+    async ({ lost, field }) => {
+      const { scope, consolidate } = await dailyCompany();
+      const { companyId } = scope;
+      const first = await enqueue(
+        companyId,
+        "journalEntry",
+        await postedJournal(scope, "one")
+      );
+      await enqueue(
+        companyId,
+        "journalEntry",
+        await postedJournal(scope, "two")
+      );
+      if (lost) fake.next("lose");
+      await consolidate();
+      const member = await operation(companyId, first.id);
+      expect(member.metadata?.[field]).toMatch(/^daily:/);
+      expect(member.metadata?.granularity).toBeUndefined();
+      expect(member.status).toBe(lost ? "Failed" : "Completed");
+      expect(fake.journals).toHaveLength(1);
+
+      fake.now += 15 * MINUTE;
+      const metadata = {
+        ...scope.metadata,
+        settings: { postingSync: { sourceTypes: {} } }
+      };
+      const retry = await transitionOperation(client, {
+        id: first.id,
+        companyId,
+        to: "Pending",
+        userId: "system"
+      });
+      expect(retry.data?.status).toBe("Pending");
+      expect((await drain({ ...scope, metadata })).claimed).toBe(0);
+      await consolidate(metadata);
+      expect(fake.journals.map((row) => row.ManualJournalID)).toEqual([
+        "ManualJournals-1"
+      ]);
+      expect(await operation(companyId, first.id)).toMatchObject({
+        status: "Completed",
+        externalId: "ManualJournals-1"
+      });
+    }
+  );
+
   test("turning off the last daily source closes its queued journal without pushing it", async () => {
     const { scope, consolidate } = await dailyCompany();
     const op = await enqueue(

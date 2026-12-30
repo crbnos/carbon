@@ -381,9 +381,23 @@ export async function clearResolvedSyncOperations(
   return { error: error ? (error as { message: string }).message : null };
 }
 
-// Older recovery markers carry only the consolidation flag.
-const DAILY_SUMMARY_FILTER =
-  "metadata->>granularity.eq.daily-summary,metadata->>consolidation.eq.true";
+// Both workers must agree which journals need summary recovery after a
+// settings change. Older members only name their failed or completed batch.
+const DAILY_SUMMARY_FIELDS = [
+  ["granularity", "daily-summary"],
+  ["consolidation", "true"],
+  ["consolidationBatch", null],
+  ["consolidatedInto", null]
+] as const;
+const DAILY_SUMMARY_FILTER = DAILY_SUMMARY_FIELDS.map(([key, value]) =>
+  value ? `metadata->>${key}.eq.${value}` : `metadata->>${key}.not.is.null`
+).join(",");
+// PostgREST's neq excludes NULL, so include absent stamps explicitly.
+const INDIVIDUAL_FILTER = DAILY_SUMMARY_FIELDS.map(([key, value]) =>
+  value
+    ? `or(metadata->>${key}.is.null,metadata->>${key}.neq.${value})`
+    : `metadata->>${key}.is.null`
+).join(",");
 
 /**
  * Claim up to `limit` operations for a drain: Pending rows plus "In Flight"
@@ -415,12 +429,9 @@ export async function claimPendingOperations(
     entityTypes?: string[];
     excludeEntityTypes?: string[];
     /**
-     * Leave journalEntry operations stamped `metadata.granularity =
-     * "daily-summary"` un-claimed (still Pending) — they belong to the
-     * daily-consolidation cron. Individual-granularity (and legacy
-     * unstamped) journal operations claim normally. The event-path drain
-     * sets this whenever it is not holding ALL journal operations via the
-     * transitional consolidation flag.
+     * Leave daily journal entries, legacy members and recovery markers for
+     * the daily-consolidation cron. Unstamped entries without a batch
+     * reference claim normally.
      */
     holdDailySummaryJournalEntries?: boolean;
     /** Drain previously stamped journals and their recovery markers. */
@@ -436,8 +447,7 @@ export async function claimPendingOperations(
     args.entityTypes && args.entityTypes.length > 0 ? args.entityTypes : null;
   const exclusion = getClaimEntityTypeExclusion(args.excludeEntityTypes);
   // Leave both members and recovery markers for Xero's daily worker.
-  const dailySummaryHold =
-    "entityType.neq.journalEntry,and(or(metadata->>granularity.is.null,metadata->>granularity.neq.daily-summary),or(metadata->>consolidation.is.null,metadata->>consolidation.neq.true))";
+  const dailySummaryHold = `entityType.neq.journalEntry,and(${INDIVIDUAL_FILTER})`;
   const now = new Date();
   const staleBefore = new Date(
     now.getTime() - SYNC_OPERATION_STALE_IN_FLIGHT_MS

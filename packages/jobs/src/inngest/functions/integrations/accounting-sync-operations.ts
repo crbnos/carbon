@@ -1092,8 +1092,8 @@ export async function drainSyncOperations(args: {
   // Two hold mechanisms for the consolidation cron's work:
   // - transitional: pure-daily configs (v2 shims) hold ALL journal ops by
   //   entity type — covers legacy Pending rows with no granularity stamp;
-  // - v3: otherwise hold only journal ops stamped granularity
-  //   "daily-summary"; individual ones drain right here in the event path.
+  // - v3: hold daily stamps and batch references. Only the daily worker can
+  //   recover a summary accepted before a change to individual posting.
   const excludeEntityTypes: AccountingEntityType[] | undefined =
     postingSyncSettings.consolidation === "daily"
       ? ["journalEntry"]
@@ -1106,7 +1106,8 @@ export async function drainSyncOperations(args: {
       ...(args.only
         ? {
             entityTypes: args.only.entityTypes,
-            direction: args.only.direction
+            direction: args.only.direction,
+            holdDailySummaryJournalEntries: holdDaily
           }
         : excludeEntityTypes
           ? { excludeEntityTypes }
