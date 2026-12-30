@@ -11237,8 +11237,7 @@ export async function postSalesInvoice(
               (salesOrderLine.quantityInvoiced ?? 0) + invoiceLine.quantity;
 
             const invoicedComplete =
-              newQuantityInvoiced >=
-              (salesOrderLine.quantityToInvoice ?? salesOrderLine.saleQuantity);
+              newQuantityInvoiced >= salesOrderLine.saleQuantity;
 
             return {
               ...acc,
