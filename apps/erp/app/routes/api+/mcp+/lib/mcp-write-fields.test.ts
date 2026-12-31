@@ -42,6 +42,41 @@ const line = {
 };
 const unexpected = { unexpected: true };
 type Input = Record<string, unknown>;
+const payment = {
+  id: "payment-1",
+  paymentId: "PAY-1",
+  paymentType: "Disbursement",
+  supplierId: "supplier-1",
+  paymentDate: date,
+  currencyCode: "USD",
+  totalAmount: 500,
+  bankAccount: "account-bank",
+  paymentMethod: "Check",
+  checkNumber: "004012",
+  purchaseOrderId: "po-1",
+  customFields
+};
+
+it("accepts a cleared contract and purchase order while enforcing payment details", () => {
+  const cleared = {
+    ...payment,
+    customerContractId: null,
+    purchaseOrderId: null
+  };
+  expect(updatePayment.input.parse(cleared)).toMatchObject({
+    customerContractId: undefined,
+    purchaseOrderId: undefined
+  });
+  for (const invalid of [
+    { paymentMethod: "Wire" },
+    { customerId: "customer-1" },
+    { customerContractId: "contract-1" }
+  ]) {
+    expect(
+      updatePayment.input.safeParse({ ...payment, ...invalid }).success
+    ).toBe(false);
+  }
+});
 
 it("publishes fixed asset creation status as an optional string", () => {
   const published = metadata.tools.find(
@@ -71,19 +106,7 @@ it.each<[string, z.ZodType, Input, Input]>([
   [
     "invoicing_updatePayment",
     updatePayment.input,
-    {
-      id: "payment-1",
-      paymentId: "PAY-1",
-      paymentType: "Disbursement",
-      supplierId: "supplier-1",
-      paymentDate: date,
-      currencyCode: "USD",
-      totalAmount: 500,
-      bankAccount: "account-bank",
-      customerContractId: null,
-      purchaseOrderId: "po-1",
-      customFields
-    },
+    payment,
     { status: "Posted" }
   ],
   ["invoicing_createMemo", createMemo.input, memo, unexpected],

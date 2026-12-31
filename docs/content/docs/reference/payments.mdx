@@ -11,18 +11,24 @@ A payment is a transaction record, not an invoice field. Create the payment, sta
 
 ## Payments
 
-A payment carries a party, a bank account, a date, a currency, an exchange rate, and a total. Exactly one counterparty is set: a customer **or** a supplier, never both. Direction and party are deliberately decoupled so refunds work: a Disbursement can pay a *customer* (refunding an AR credit) and a Receipt can come from a *supplier* (refunding an AP debit).
+A payment records cash received or paid. A disbursement can refund a customer, and a receipt can refund a supplier payment. A reimbursement pays an employee.
 
 | Field | What it is |
 | --- | --- |
 | `paymentType` | **Receipt** (AR, money in) or **Disbursement** (AP, money out) |
-| `customerId` / `supplierId` | Exactly one — a Receipt requires a customer, a Disbursement a supplier |
+| `customerId`, `supplierId`, `employeeId` | Choose one party. Employees receive reimbursement payments. |
 | `bankAccount` | The GL account the cash moves through |
+| `paymentMethod` | Optional. Choose ACH, Wire, Check, SEPA, Card, Cash or Other. |
+| `checkNumber` | Optional for **Check**. Leading zeros are preserved. Changing to a different method clears the number. |
 | `totalAmount` | Cash amount. **May be zero** — see pure credit-application below |
-| `currencyCode`, `exchangeRate` | The payment's currency and its rate to base currency |
+| `currencyCode`, `exchangeRate` | The payment currency and the number of units of that currency per unit of base currency |
 | `reference`, `memo` | Free-text reference and note |
 
 Payments number per company from a `PAY-YYYY-MM-` sequence.
+
+On a draft, leaving the exchange rate blank keeps the saved rate if the currency stays the same. Switching to the company's base currency sets the rate to 1. Switching to another foreign currency requires a new positive rate. If someone changes the currency while you save, reload the payment and check the rate again.
+
+Use the check number to identify the posting when you [reconcile the bank statement](/docs/reference/accounting#bank-accounts-and-reconciliation).
 
 ## Credit and debit memos
 

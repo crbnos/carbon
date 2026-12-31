@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The opening cost typed for a FIFO item on the enable wizard's Inventory
-// step, against the live database. The page, Migration Clearing and the
-// enable read it through one function, so the item opens at the typed cost.
+// The opening cost on the enable wizard's Inventory step. The page,
+// Migration Clearing and the enable must agree, including when a user
+// overrides the value of the layers.
 
 import {
   ACCOUNTING_ALREADY_SET_UP,
@@ -13,12 +13,15 @@ import {
   saveOpeningTrialBalance,
   setCutoverItemCost
 } from "@carbon/database/accounting-cutover-reads";
+import { parseDate } from "@internationalized/date";
 import {
   createUnbookedCompany,
   enableWithStockAtTen,
+  glBalance,
   moveBeforeCutover,
   openLayersValue,
-  receiveFiveParts
+  receiveFiveParts,
+  shipFiveParts
 } from "@tests/helpers/accounting-activation";
 import { callersOf } from "@tests/helpers/callers";
 import { USER, unwrap } from "@tests/helpers/company";
@@ -26,7 +29,110 @@ import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { setCutoverItemCost as setCutoverItemCostAs } from "~/modules/accounting/accounting.server";
 import { activateAccounting } from "~/modules/accounting/accounting.service";
+import { postReceipt } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
+
+test.for(["FIFO", "LIFO"] as const)(
+  "%s drops a voided receipt from opening stock only if the void predates the cutover",
+  async (costingMethod, { db }) => {
+    const company = await createUnbookedCompany(db);
+    const { companyId, partId, cutoverDate } = company;
+    await db
+      .updateTable("itemCost")
+      .set({ costingMethod })
+      .where("companyId", "=", companyId)
+      .where("itemId", "=", partId)
+      .execute();
+    const older = await receiveFiveParts(company, { id: "po-1", unitPrice: 8 });
+    const newer = await receiveFiveParts(company, {
+      id: "po-2",
+      unitPrice: 12
+    });
+    await moveBeforeCutover(company);
+    // Void the layer that would otherwise supply the entire opening value.
+    const fifo = costingMethod === "FIFO";
+    const { receiptId } = await db
+      .selectFrom("receiptLine")
+      .select("receiptId")
+      .where("companyId", "=", companyId)
+      .where("lineId", "=", fifo ? newer : older)
+      .executeTakeFirstOrThrow();
+    unwrap(
+      await invokePosting(
+        handlesOf(company.ctx),
+        "post-receipt",
+        { type: "void", receiptId },
+        postReceipt
+      )
+    );
+
+    // Today's void leaves both receipts in yesterday's stock: 5 × 8 + 5 × 12.
+    const before = await getCutoverInventoryValuation(db, {
+      companyId,
+      cutoverDate: company.today
+    });
+    expect(before.total).toBe(100);
+
+    await moveBeforeCutover(company);
+    const after = await getCutoverInventoryValuation(db, {
+      companyId,
+      cutoverDate
+    });
+    const value = fifo ? 40 : 60;
+    expect(after.items).toMatchObject([{ quantity: 5, value }]);
+    await saveOpeningTrialBalance(db, {
+      companyId,
+      cutoverDate,
+      userId: USER,
+      lines: [
+        { accountId: company.account("inventory"), debit: value, credit: 0 },
+        { accountId: company.account("grni"), debit: 0, credit: value }
+      ]
+    });
+    unwrap(
+      await invokePosting(
+        handlesOf(company.ctx),
+        "activate-accounting",
+        { companyId, cutoverDate, confirmation: company.companyName },
+        activateAccounting
+      )
+    );
+    expect(await openLayersValue(company)).toBe(value);
+  }
+);
+
+test("the enable keeps a shipment's cost when a later receipt is backdated ahead of it", async ({
+  db
+}) => {
+  const company = await createUnbookedCompany(db);
+  const { companyId, beforeCutover } = company;
+  await receiveFiveParts(company, { id: "po-1", unitPrice: 12 });
+  await shipFiveParts(company);
+  await receiveFiveParts(company, { id: "po-2", unitPrice: 8 });
+  // Both costs fall inside the period being re-costed. The five at 8
+  // entered the ledger after the sale even though their layer dates earlier.
+  const cutoverDate = parseDate(beforeCutover).set({ day: 1 }).toString();
+  const backdated = await db
+    .updateTable("costLedger")
+    .set({ postingDate: beforeCutover })
+    .where("companyId", "=", companyId)
+    .where("documentType", "=", "Purchase Receipt")
+    .where("cost", "=", 40)
+    .returning("id")
+    .execute();
+  expect(backdated).toHaveLength(1);
+  unwrap(
+    await invokePosting(
+      handlesOf(company.ctx),
+      "activate-accounting",
+      { companyId, cutoverDate, confirmation: company.companyName },
+      activateAccounting
+    )
+  );
+  expect(await glBalance(company, "cogs")).toBe(60);
+  expect(await glBalance(company, "inventory")).toBe(40);
+  expect(await openLayersValue(company)).toBe(40);
+});
 
 test("a typed cost decides a FIFO item's opening value", async ({ db }) => {
   const company = await createUnbookedCompany(db);

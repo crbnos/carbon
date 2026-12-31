@@ -65,6 +65,62 @@ const statusOf = async (company: Company, id: string) =>
       .executeTakeFirstOrThrow()
   ).status;
 
+test("a supplier credit requires the group's currency and uses its configured precision", async ({
+  as,
+  company
+}) => {
+  const { db, companyId, groupId } = company;
+  const id = await supplierReturn(company, "To Ship", { shipped: 1 });
+  await db
+    .insertInto("sequence")
+    .values({
+      table: "debitMemo",
+      name: "Debit Memo",
+      prefix: "DM",
+      companyId
+    })
+    .onConflict((oc) => oc.doNothing())
+    .execute();
+  await db
+    .updateTable("purchaseReturnOrder")
+    .set({ currencyCode: "JPY" })
+    .where("companyId", "=", companyId)
+    .where("id", "=", id)
+    .execute();
+  const line = await db
+    .updateTable("purchaseReturnOrderLine")
+    .set({ unitPrice: 123.45789 })
+    .where("companyId", "=", companyId)
+    .where("purchaseReturnOrderId", "=", id)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const issue = () =>
+    purchasing.createPurchaseReturnOrderCredit(as.system(), {
+      purchaseReturnOrderId: id,
+      memoDate: company.today,
+      lines: [{ purchaseReturnOrderLineId: line.id, quantity: 1 }]
+    });
+  expect(await issue()).toBeRefused("Validation");
+  // A group can override JPY's usual whole-yen settlement.
+  await db
+    .insertInto("currency")
+    .values({
+      code: "JPY",
+      decimalPlaces: 1,
+      companyGroupId: groupId,
+      createdBy: USER
+    })
+    .execute();
+  const memoId = (await issue()).unwrap();
+  const memo = await db
+    .selectFrom("memo")
+    .select(["amount", "currencyCode"])
+    .where("companyId", "=", companyId)
+    .where("id", "=", memoId)
+    .executeTakeFirstOrThrow();
+  expect(memo).toEqual({ amount: 123.5, currencyCode: "JPY" });
+});
+
 describe("confirming a supplier return", () => {
   test("releases it to ship, and says so when its PDF cannot be made", async ({
     as,

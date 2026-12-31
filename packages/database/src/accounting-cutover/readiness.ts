@@ -6,9 +6,13 @@
 
 import { parseDate, startOfMonth, today } from "@internationalized/date";
 import { sql } from "kysely";
+import {
+  defaultAccountError,
+  isRequiredDefault,
+  VALIDATED_DEFAULTS
+} from "../account-import";
 import { MIGRATION_CLEARING_ACCOUNT_CLASS } from "../accounting-cutover";
 import { PRE_CUTOVER_JOURNAL_STATUSES } from "../accounting-posting";
-import { hasDefaultFallback } from "../journal-posting-status";
 import { getCompanyTimeZone } from "../timezone";
 import {
   ACCOUNT_DEFAULT_COLUMNS,
@@ -16,7 +20,6 @@ import {
   type CutoverDb,
   getAccounts,
   getCompany,
-  isFeatureAccountDefault,
   OPENING_BALANCE_SOURCE
 } from "./shared";
 
@@ -48,7 +51,13 @@ export type CutoverDateReason =
 export type ActivationCheckReason =
   | "no-fiscal-year-settings"
   | "no-base-currency"
+  | "group-account"
   | "migration-clearing-wrong-kind"
+  | "retained-earnings-not-equity"
+  | "invalid-bank-account"
+  | "invalid-sales-account"
+  | "invalid-shipping-revenue-account"
+  | "shipping-same-as-sales"
   | CutoverDateReason;
 
 /** The status of a Migration Clearing default item of the wrong kind: not an
@@ -113,14 +122,9 @@ export async function getActivationReadiness(
       .execute()
   ]);
 
-  // account-defaults: every account column set, to an active account; the
-  // Migration Clearing account an Equity posting account, since the opening
-  // journal signs its lines as equity. A default with a fallback
-  // (DEFAULT_FALLBACKS) may stay empty: every posting uses the fallback. A
-  // feature default (FEATURE_ACCOUNT_DEFAULTS) may stay empty: its postings
-  // refuse rather than write a stand-in line.
+  // A company may leave an optional role empty. A supplied target must still be valid.
   const emptyDefaults: ActivationCheckItem[] = [];
-  let clearingIsWrongKind = false;
+  const defaultReasons = new Set<ActivationCheckReason>();
   if (defaults) {
     const accounts = await getAccounts(
       db,
@@ -131,10 +135,7 @@ export async function getActivationReadiness(
     );
     for (const column of ACCOUNT_DEFAULT_COLUMNS) {
       const accountId = defaults[column];
-      if (
-        !accountId &&
-        (hasDefaultFallback(column) || isFeatureAccountDefault(column))
-      ) {
+      if (!accountId && !isRequiredDefault(column)) {
         continue;
       }
       const account = accountId ? accounts.get(accountId) : undefined;
@@ -145,26 +146,38 @@ export async function getActivationReadiness(
           readableId: column,
           status: account ? "Inactive" : null
         });
-      } else if (
-        column === "migrationClearingAccount" &&
-        (account.class !== MIGRATION_CLEARING_ACCOUNT_CLASS || account.isGroup)
-      ) {
-        clearingIsWrongKind = true;
-        emptyDefaults.push({
-          type: "accountDefault",
-          id: column,
-          readableId: column,
-          status: MIGRATION_CLEARING_WRONG_KIND
-        });
+        continue;
       }
+      const role = VALIDATED_DEFAULTS.find((r) => r === column);
+      const error = role
+        ? defaultAccountError(
+            role,
+            account,
+            defaults.salesAccount === accountId
+          )
+        : account.isGroup
+          ? "group-account"
+          : null;
+      if (!error) continue;
+      const reason =
+        error === "migration-clearing-not-equity"
+          ? MIGRATION_CLEARING_WRONG_KIND
+          : error;
+      defaultReasons.add(reason);
+      emptyDefaults.push({
+        type: "accountDefault",
+        id: column,
+        readableId: column,
+        status: reason
+      });
     }
   }
   const unsetDefaults = emptyDefaults.filter(
-    (item) => item.status !== MIGRATION_CLEARING_WRONG_KIND
+    (item) => item.status === null || item.status === "Inactive"
   );
   const accountDefaultsCheck: ActivationCheck = {
     key: "account-defaults",
-    label: "Every account default is set",
+    label: "Required account defaults are set",
     passed: Boolean(defaults) && emptyDefaults.length === 0,
     detail: !defaults
       ? "The company has no account defaults."
@@ -175,14 +188,32 @@ export async function getActivationReadiness(
                   .map((item) => item.id)
                   .join(", ")}.`
               : null,
-            clearingIsWrongKind
+            defaultReasons.has("group-account")
+              ? "Choose a posting account for each default that uses a group."
+              : null,
+            defaultReasons.has("invalid-bank-account")
+              ? "Set each bank default to an active Bank or Cash posting account."
+              : null,
+            defaultReasons.has("invalid-sales-account")
+              ? "Set Sales to an active Revenue posting account."
+              : null,
+            defaultReasons.has("invalid-shipping-revenue-account")
+              ? "Set Shipping Revenue to an active Revenue posting account."
+              : null,
+            defaultReasons.has("shipping-same-as-sales")
+              ? "Select a shipping revenue account distinct from Sales."
+              : null,
+            defaultReasons.has(MIGRATION_CLEARING_WRONG_KIND)
               ? `Set migrationClearingAccount to an active ${MIGRATION_CLEARING_ACCOUNT_CLASS} account that is not a group.`
+              : null,
+            defaultReasons.has("retained-earnings-not-equity")
+              ? "Set Retained Earnings to an active Equity posting account."
               : null
           ]
             .filter(Boolean)
             .join(" ")
         : null,
-    reasons: clearingIsWrongKind ? ["migration-clearing-wrong-kind"] : [],
+    reasons: [...defaultReasons],
     items: emptyDefaults,
     count: emptyDefaults.length
   };
@@ -278,6 +309,104 @@ export async function getActivationReadiness(
     openingBalanceCheck
   ];
   return { checks, passed: checks.every((check) => check.passed) };
+}
+
+/** Serialize period close, reopen and register corrections before taking row locks.
+ * Close and reopen of adjacent periods must see each other's results. */
+export async function lockPeriodLifecycle(db: CutoverDb, companyId: string) {
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`accounting-period-lifecycle:${companyId}`}, 0))`.execute(
+    db
+  );
+}
+
+/**
+ * Take this before a register lock. Activation locks settings exclusively
+ * before it reads the registers.
+ * @throws If the company has no settings.
+ */
+export async function lockBankCutover(db: CutoverDb, companyId: string) {
+  const settings = await db
+    .selectFrom("companySettings")
+    .select("accountingCutoverDate")
+    .where("id", "=", companyId)
+    .forShare()
+    .executeTakeFirstOrThrow();
+  if (!settings.accountingCutoverDate) {
+    // Two first feeds on different registers must see each other's choice.
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`bank-opening:${companyId}`}, 0))`.execute(
+      db
+    );
+  }
+  return settings;
+}
+
+/** Only imported feed activity or a confirmed file permanently locks an opening.
+ * A new feed must also agree with active mappings still waiting for history. */
+export function bankFeedOpenings(
+  db: CutoverDb,
+  companyId: string,
+  includeActiveMappings = false
+) {
+  return db
+    .selectFrom("bankAccount as bank")
+    .select(["bank.id", "bank.openingStatementDate"])
+    .where("bank.companyId", "=", companyId)
+    .where("bank.active", "=", true)
+    .where(({ exists, or, selectFrom }) =>
+      or([
+        exists(
+          selectFrom("bankStatement as s")
+            .select("s.id")
+            .whereRef("s.companyId", "=", "bank.companyId")
+            .whereRef("s.bankAccountId", "=", "bank.id")
+            .where("s.statementSource", "=", "Feed")
+        ),
+        exists(
+          selectFrom("bankStatementLine as l")
+            .select("l.id")
+            .whereRef("l.companyId", "=", "bank.companyId")
+            .whereRef("l.bankAccountId", "=", "bank.id")
+            .where("l.feedConfirmedAt", "is not", null)
+        ),
+        ...(includeActiveMappings
+          ? [
+              exists(
+                selectFrom("bankFeed as f")
+                  .select("f.id")
+                  .whereRef("f.companyId", "=", "bank.companyId")
+                  .whereRef("f.bankAccountId", "=", "bank.id")
+                  .where("f.active", "=", true)
+              )
+            ]
+          : [])
+      ])
+    )
+    .execute();
+}
+
+/** An opening must end on the day before an eligible cutover. */
+export function eligibleBankOpening(date: string | null, timeZone: string) {
+  return (
+    !!date &&
+    !cutoverDateReason(parseDate(date).add({ days: 1 }).toString(), timeZone)
+  );
+}
+
+/** Check the common opening of the company's bank feeds before activation. */
+export async function bankOpeningError(
+  db: CutoverDb,
+  companyId: string,
+  date: string | null
+): Promise<string | null> {
+  const timeZone = await getCompanyTimeZone(db, companyId);
+  if (!eligibleBankOpening(date, timeZone)) {
+    return "Set the opening statement to the day before an eligible accounting start date.";
+  }
+  const openings = await bankFeedOpenings(db, companyId, true);
+  if (openings.some((bank) => bank.openingStatementDate !== date)) {
+    return "Use the same opening statement date for all bank feeds before accounting cutover.";
+  }
+  return null;
 }
 
 /** What `detail` says for each reason the cutover date is not allowed. */
@@ -433,7 +562,8 @@ async function getLegacyOpenJobs(
     .selectFrom("journal")
     .select((eb) => eb.fn.min("createdAt").as("createdAt"))
     .where("companyId", "=", companyId)
-    .where("status", "in", [...PRE_CUTOVER_JOURNAL_STATUSES])}, now())`;
+    .where("status", "in", [...PRE_CUTOVER_JOURNAL_STATUSES])
+    .where(sql<boolean>`"sourceType" IS DISTINCT FROM 'Historical'`)}, now())`;
   const rows = await db
     .selectFrom("job")
     .select([

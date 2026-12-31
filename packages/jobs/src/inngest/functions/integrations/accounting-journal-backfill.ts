@@ -160,7 +160,8 @@ export const accountingJournalBackfillFunction = inngest.createFunction(
         // company's integration rows.
         const effective = applyEffectivePostingState(
           phaseIntegration.metadata,
-          await loadIntegrationTopology(phaseClient, payload.companyId)
+          await loadIntegrationTopology(phaseClient, payload.companyId),
+          payload.provider
         );
 
         for (const row of rows) {

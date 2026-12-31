@@ -10,6 +10,7 @@ import {
   ACCOUNT_TYPES,
   type AccountImportContext,
   type AccountType,
+  accountNumberKey,
   assetClassKey,
   assetClassLabel,
   type ChartImportRow,
@@ -21,12 +22,18 @@ import {
 } from "@carbon/database/account-import";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { dayBeforeCutover } from "@carbon/database/accounting-cutover";
+import { CASH_FLOW_CATEGORIES } from "@carbon/database/cash-flow";
 import {
   debitSigned,
   isAccountClass,
   type AccountClass
 } from "@carbon/database/ledger";
-import { applyRate, equals, round } from "@carbon/database/precision";
+import {
+  applyRate,
+  equals,
+  round,
+  sumDecimals
+} from "@carbon/database/precision";
 import {
   allocateSalesHeaderShipping,
   roundSalesPostingAmounts,
@@ -39,13 +46,15 @@ import {
   type TaxCodeInput,
   type TaxComponentInput
 } from "@carbon/database/tax-components";
-import { parseCsv, parseCsvLines, type CsvLine } from "@carbon/files/csv";
+import { parseCsvLines, type CsvLine } from "@carbon/files/csv";
 import {
   defaultReportRange,
+  fiscalYearAndPeriodFor,
+  fiscalYearStartFor,
   type PeriodPostingSource,
-  toStoredAmount,
-  fiscalYearAndPeriodFor
+  toStoredAmount
 } from "@carbon/utils/accounting";
+import { indexBy } from "@carbon/utils/arrays";
 import {
   CalendarDate,
   endOfMonth,
@@ -59,6 +68,7 @@ import {
   type macrsConventions,
   type macrsPropertyClasses
 } from "~/modules/accounting/accounting.models";
+import type { PeriodCell } from "./types";
 
 /**
  * Display figures for one depreciation-run line: the accumulated depreciation
@@ -1728,6 +1738,27 @@ export function generalLedgerCounterparty(
   };
 }
 
+/** The native ledger never mixes the base amounts of different currencies. */
+export function reportCurrencies(
+  companies: readonly { id: string; baseCurrencyCode?: string | null }[],
+  selectedCompanyIds: readonly string[]
+) {
+  const selected = new Set(selectedCompanyIds);
+  const currencyByCompany = new Map(
+    companies
+      .filter((c) => selected.has(c.id))
+      .map((c) => [c.id, c.baseCurrencyCode])
+  );
+  const currencies = new Set(currencyByCompany.values());
+  return {
+    currencyByCompany,
+    nativeCurrency:
+      currencies.size === 1
+        ? (currencies.values().next().value ?? undefined)
+        : null
+  };
+}
+
 /** The companies a financial report covers: every company for "all", the one
  *  named, else the user's own. Null when the selection is empty or names a
  *  company outside the group, so a report never reads another group's ledger. */
@@ -1986,6 +2017,238 @@ export function closeIncomeStatement<T extends TrialBalanceAccount>(
 }
 
 /**
+ * The calendar date immediately before the fiscal year containing `date`.
+ * Income-statement cumulative balances as of this date belong to prior fiscal
+ * years and virtually close into Retained Earnings on Balance Sheets.
+ */
+export function priorFiscalYearEndDate(
+  date: string,
+  fiscalStartMonth: number
+): string {
+  return fiscalYearStartFor(parseDate(date), fiscalStartMonth)
+    .subtract({ days: 1 })
+    .toString();
+}
+
+type BalanceSheetAccount = {
+  id: string;
+  active?: boolean | null;
+  parentId: string | null;
+  class: string | null;
+  incomeBalance: string | null;
+  isGroup: boolean | null;
+  isSystem?: boolean | null;
+};
+
+export type BalanceSheetCloseAccount = BalanceSheetAccount & {
+  balanceAtDate: number;
+  netChange: number;
+};
+
+export type BalanceSheetSeriesCloseAccount = BalanceSheetAccount & {
+  periods: Record<string, PeriodCell>;
+};
+
+function isStatementRoot(account: BalanceSheetAccount): boolean {
+  return Boolean(
+    account.isGroup && (account.isSystem ?? account.parentId === null)
+  );
+}
+
+function findValidRetainedEarnings(
+  accounts: BalanceSheetAccount[],
+  retainedEarningsAccountId: string | null | undefined
+) {
+  if (!retainedEarningsAccountId) return undefined;
+  return accounts.find(
+    (a) =>
+      a.id === retainedEarningsAccountId &&
+      a.active !== false &&
+      !a.isGroup &&
+      a.class === "Equity" &&
+      a.incomeBalance === "Balance Sheet"
+  );
+}
+
+// Before the first fiscal close an unconfigured chart can still be reported.
+// Once it has prior income, leaving it in current earnings would misstate both years.
+function hasPriorIncome(
+  accounts: BalanceSheetAccount[],
+  balances: Record<string, number>
+) {
+  return accounts.some(
+    (a) =>
+      !a.isGroup &&
+      a.incomeBalance === "Income Statement" &&
+      !equals(balances[a.id] ?? 0, 0)
+  );
+}
+
+function addHierarchyDelta(
+  deltas: Map<string, number>,
+  byId: Map<string, BalanceSheetAccount>,
+  accountId: string,
+  delta: number
+): void {
+  if (delta === 0) return;
+  const visited = new Set<string>();
+  let cursor: string | null = accountId;
+  while (cursor && !visited.has(cursor)) {
+    visited.add(cursor);
+    const node = byId.get(cursor);
+    if (!node || isStatementRoot(node)) break;
+    deltas.set(node.id, (deltas.get(node.id) ?? 0) + delta);
+    cursor = node.parentId;
+  }
+}
+
+function computeVirtualCloseDeltas(
+  accounts: BalanceSheetAccount[],
+  byId: Map<string, BalanceSheetAccount>,
+  retainedEarnings: BalanceSheetAccount,
+  closedAtEnd: Record<string, number>
+): Map<string, number> {
+  const deltas = new Map<string, number>();
+  let closedDebitSigned = 0;
+
+  for (const account of accounts) {
+    if (account.isGroup || account.incomeBalance !== "Income Statement") {
+      continue;
+    }
+    const closed = closedAtEnd[account.id] ?? 0;
+    if (closed === 0) continue;
+    closedDebitSigned += toDebitSigned(account.class, closed);
+    addHierarchyDelta(deltas, byId, account.id, -closed);
+  }
+
+  const priorFyNetIncome = toDebitSigned(
+    retainedEarnings.class,
+    closedDebitSigned
+  );
+  if (priorFyNetIncome !== 0) {
+    addHierarchyDelta(deltas, byId, retainedEarnings.id, priorFyNetIncome);
+  }
+
+  return deltas;
+}
+
+/**
+ * Virtually closes prior fiscal years' cumulative Income Statement balances
+ * into Retained Earnings on a single-date financial statement without posting
+ * a year-end closing journal.
+ *
+ * Only `balanceAtDate` moves: prior-FY cumulative Revenue and Expense balances
+ * roll into Retained Earnings (and its non-root Equity ancestor groups), so the
+ * synthetic `Net Income` line carries strictly current-FYTD earnings while
+ * period `netChange` stays intact.
+ */
+export function closeBalanceSheetPriorFiscalYears<
+  T extends BalanceSheetCloseAccount
+>(
+  accounts: T[],
+  args: {
+    retainedEarningsAccountId: string | null | undefined;
+    closedAtEnd: Record<string, number>;
+  }
+): T[] | null {
+  const retainedEarnings = findValidRetainedEarnings(
+    accounts,
+    args.retainedEarningsAccountId
+  );
+  if (!retainedEarnings)
+    return hasPriorIncome(accounts, args.closedAtEnd) ? null : accounts;
+
+  const byId = indexBy(accounts, (account) => account.id);
+  const deltas = computeVirtualCloseDeltas(
+    accounts,
+    byId,
+    retainedEarnings,
+    args.closedAtEnd
+  );
+  if (deltas.size === 0) return accounts;
+
+  return accounts.map((account) => {
+    const delta = deltas.get(account.id);
+    if (!delta) return account;
+    return {
+      ...account,
+      balanceAtDate: round(account.balanceAtDate + delta)
+    };
+  });
+}
+
+/**
+ * Multi-period sibling of `closeBalanceSheetPriorFiscalYears`: closes each
+ * bucket column's prior fiscal years into Retained Earnings (and its non-root
+ * Equity ancestor groups) on `balanceAtDate` while leaving every bucket's
+ * `netChange` untouched. Never mutates the input chart.
+ */
+export function closeBalanceSheetSeriesPriorFiscalYears<
+  T extends BalanceSheetSeriesCloseAccount
+>(
+  accounts: T[],
+  args: {
+    bucketKeys: string[];
+    retainedEarningsAccountId: string | null | undefined;
+    closedByBucketKey: Record<string, Record<string, number>>;
+    includeLedgerClose?: boolean;
+  }
+): T[] | null {
+  const retainedEarnings = findValidRetainedEarnings(
+    accounts,
+    args.retainedEarningsAccountId
+  );
+  if (!retainedEarnings) {
+    return args.bucketKeys.some((key) =>
+      hasPriorIncome(accounts, args.closedByBucketKey[key] ?? {})
+    )
+      ? null
+      : accounts;
+  }
+
+  const byId = indexBy(accounts, (account) => account.id);
+  const deltasByAccount = new Map<string, Map<string, number>>();
+
+  for (const key of args.bucketKeys) {
+    const closedAtEnd = args.closedByBucketKey[key];
+    if (!closedAtEnd) continue;
+    const bucketDeltas = computeVirtualCloseDeltas(
+      accounts,
+      byId,
+      retainedEarnings,
+      closedAtEnd
+    );
+    for (const [accountId, delta] of bucketDeltas) {
+      let byBucket = deltasByAccount.get(accountId);
+      if (!byBucket) {
+        byBucket = new Map();
+        deltasByAccount.set(accountId, byBucket);
+      }
+      byBucket.set(key, delta);
+    }
+  }
+
+  if (deltasByAccount.size === 0) return accounts;
+
+  return accounts.map((account) => {
+    const byBucket = deltasByAccount.get(account.id);
+    if (!byBucket) return account;
+    const periods = { ...account.periods };
+    for (const [key, delta] of byBucket) {
+      const existing = periods[key] ?? { netChange: 0, balanceAtDate: 0 };
+      periods[key] = {
+        ...existing,
+        ...(args.includeLedgerClose && account.id === retainedEarnings.id
+          ? { yearEndClose: round(delta) }
+          : {}),
+        balanceAtDate: round(existing.balanceAtDate + delta)
+      };
+    }
+    return { ...account, periods };
+  });
+}
+
+/**
  * The trial balance: every posting account (never a group — a group's balance
  * is its accounts' balances counted again) in account-number order, filtered
  * by number or name.
@@ -2013,7 +2276,7 @@ export function getTrialBalanceRows(
     .map((account) => {
       const ending = toDebitSigned(account.class, account.balanceAtDate ?? 0);
       const netChange = toDebitSigned(account.class, account.netChange ?? 0);
-      const beginning = ending - netChange;
+      const beginning = sumDecimals([ending, -netChange]);
       const hasGross = account.debits != null && account.credits != null;
       const debits = hasGross
         ? (account.debits ?? 0)
@@ -2032,7 +2295,7 @@ export function getTrialBalanceRows(
         beginning,
         debits,
         credits,
-        close: round(netChange - (debits - credits)),
+        close: sumDecimals([netChange, -debits, credits]),
         ending,
         translatedEnding:
           account.translatedBalance == null
@@ -2056,33 +2319,17 @@ export function trialBalanceLedgerSummary(row: TrialBalanceRow) {
   };
 }
 
-/** Column totals, summed first and rounded once. */
 export function getTrialBalanceTotals(
   rows: TrialBalanceRow[]
 ): TrialBalanceTotals {
-  let beginning = 0;
-  let debits = 0;
-  let credits = 0;
-  let close = 0;
-  let ending = 0;
-  let translatedEnding: number | null = null;
-  for (const row of rows) {
-    beginning += row.beginning;
-    debits += row.debits;
-    credits += row.credits;
-    close += row.close;
-    ending += row.ending;
-    if (row.translatedEnding != null) {
-      translatedEnding = (translatedEnding ?? 0) + row.translatedEnding;
-    }
-  }
+  const translated = rows.flatMap((row) => row.translatedEnding ?? []);
   return {
-    beginning: round(beginning),
-    debits: round(debits),
-    credits: round(credits),
-    close: round(close),
-    ending: round(ending),
-    translatedEnding: translatedEnding == null ? null : round(translatedEnding)
+    beginning: sumDecimals(rows.map((row) => row.beginning)),
+    debits: sumDecimals(rows.map((row) => row.debits)),
+    credits: sumDecimals(rows.map((row) => row.credits)),
+    close: sumDecimals(rows.map((row) => row.close)),
+    ending: sumDecimals(rows.map((row) => row.ending)),
+    translatedEnding: translated.length ? sumDecimals(translated) : null
   };
 }
 
@@ -2106,13 +2353,19 @@ export const TRIAL_BALANCE_CSV_COLUMNS = [
 
 type AmountColumn = "debit" | "credit";
 
+type CsvFileError =
+  | { code: "empty-file" }
+  | { code: "unreadable-file" }
+  | { code: "duplicate-column" }
+  | { code: "wrong-column-count"; line: number };
+
 /**
  * Why a CSV was not imported. Each error carries what the editor needs to say
  * it in the user's language. `line` is the line in the file; the header is
  * line 1.
  */
 export type TrialBalanceCsvError =
-  | { code: "empty-file" }
+  | CsvFileError
   | { code: "missing-columns"; columns: string[] }
   | { code: "missing-account-number"; line: number }
   | {
@@ -2138,6 +2391,7 @@ export type TrialBalanceCsvError =
       firstLine: number;
       accountNumber: string;
     }
+  | { code: "ambiguous-account"; accountNumber: string }
   | { code: "unknown-account"; accountNumber: string };
 
 /** A row of the CSV, with its amounts. */
@@ -2169,7 +2423,8 @@ export function parseTrialBalanceAmount(value: unknown): AmountResult {
   if (text === "") return { amount: 0 };
   if (text.includes(",")) return { error: "ambiguous-amount" };
   if (!/^(\d+(\.\d*)?|\.\d+)$/.test(text)) return { error: "invalid-amount" };
-  return { amount: Number(text) };
+  const amount = Number(text);
+  return Number.isFinite(amount) ? { amount } : { error: "invalid-amount" };
 }
 
 /**
@@ -2183,9 +2438,15 @@ export function parseTrialBalanceCsv(
 ):
   | { rows: TrialBalanceCsvRow[]; errors: null }
   | { rows: null; errors: TrialBalanceCsvError[] } {
-  const parsed = parseCsv<Record<string, unknown>>(csv);
+  const file = readCsv(csv);
+  if (file.error) return { rows: null, errors: [file.error] };
+  const columns = {
+    accountNumber: file.header.indexOf("accountNumber"),
+    debit: file.header.indexOf("debit"),
+    credit: file.header.indexOf("credit")
+  };
   const missing = TRIAL_BALANCE_CSV_COLUMNS.filter(
-    (column) => !parsed.fields.includes(column)
+    (column) => columns[column] === -1
   );
   if (missing.length > 0) {
     return {
@@ -2197,15 +2458,15 @@ export function parseTrialBalanceCsv(
   const errors: TrialBalanceCsvError[] = [];
   const rows: TrialBalanceCsvRow[] = [];
   const firstLineByAccount = new Map<string, number>();
-  parsed.rows.forEach((row, index) => {
-    const line = index + 2;
-    const accountNumber = String(row.accountNumber ?? "").trim();
+  file.records.forEach(({ line, cells }) => {
+    const accountNumber = cells[columns.accountNumber];
     if (!accountNumber) {
       errors.push({ code: "missing-account-number", line });
       return;
     }
 
-    const firstLine = firstLineByAccount.get(accountNumber);
+    const numberKey = accountNumberKey(accountNumber);
+    const firstLine = firstLineByAccount.get(numberKey);
     if (firstLine !== undefined) {
       errors.push({
         code: "duplicate-account",
@@ -2215,18 +2476,19 @@ export function parseTrialBalanceCsv(
       });
       return;
     }
-    firstLineByAccount.set(accountNumber, line);
+    firstLineByAccount.set(numberKey, line);
 
     const amounts: Partial<Record<AmountColumn, number>> = {};
     for (const column of ["debit", "credit"] as const) {
-      const result = parseTrialBalanceAmount(row[column]);
+      const value = cells[columns[column]] ?? "";
+      const result = parseTrialBalanceAmount(value);
       if ("error" in result) {
         errors.push({
           code: result.error,
           line,
           accountNumber,
           column,
-          value: String(row[column] ?? "").trim()
+          value
         });
       } else {
         amounts[column] = result.amount;
@@ -2257,9 +2519,19 @@ export function mapTrialBalanceAccounts(
   | { lines: null; errors: TrialBalanceCsvError[] } {
   const errors: TrialBalanceCsvError[] = [];
   const lines: TrialBalanceCsvLine[] = [];
+  const accounts = new Map<string, string | null>();
+  for (const [number, id] of accountIdByNumber) {
+    const key = accountNumberKey(number);
+    accounts.set(key, accounts.has(key) ? null : id);
+  }
   for (const row of rows) {
-    const accountId = accountIdByNumber.get(row.accountNumber);
-    if (!accountId) {
+    const accountId = accounts.get(accountNumberKey(row.accountNumber));
+    if (accountId === null) {
+      errors.push({
+        code: "ambiguous-account",
+        accountNumber: row.accountNumber
+      });
+    } else if (!accountId) {
       errors.push({
         code: "unknown-account",
         accountNumber: row.accountNumber
@@ -2277,13 +2549,17 @@ export function mapTrialBalanceAccounts(
 // exist; the default accounts file says which of them each default role uses.
 // Pure: the route plans and applies the rows.
 
+/** Maximum characters in each chart or default accounts CSV. */
+export const MAX_CHART_CSV_LENGTH = 2_000_000;
+
 /** The columns of the chart template, in order. */
 export const CHART_CSV_COLUMNS = [
   "Account Number",
   "Account Name",
   "Class",
   "Type",
-  "Group"
+  "Group",
+  "Cash Flow Category"
 ] as const;
 
 type ChartTemplateRow = Record<(typeof CHART_CSV_COLUMNS)[number], string>;
@@ -2306,7 +2582,8 @@ export function chartTemplate(ctx: AccountImportContext): ChartTemplateRow[] {
       "Account Name": a.name,
       Class: a.class ?? "",
       Type: a.accountType ?? "",
-      Group: a.parentId ? (groupName.get(a.parentId) ?? "") : ""
+      Group: a.parentId ? (groupName.get(a.parentId) ?? "") : "",
+      "Cash Flow Category": a.cashFlowCategory ?? ""
     }));
 }
 
@@ -2371,14 +2648,15 @@ export function defaultAccountsTemplate(
 
 /** Why a file was not read. `line` is the line in the file; the header is 1. */
 export type AccountImportCsvError =
-  | { code: "empty-file" }
-  | { code: "unreadable-file" }
+  | CsvFileError
   | { code: "too-large" }
   | { code: "missing-columns"; columns: string[] }
   | { code: "missing-number"; line: number }
   | { code: "missing-name"; line: number }
   | { code: "missing-group"; line: number }
   | { code: "missing-key"; line: number }
+  | { code: "invalid-inactive"; line: number }
+  | { code: "invalid-cash-flow-category"; line: number; value: string }
   | { code: "invalid-class"; line: number; value: string };
 
 type CsvResult<Row> =
@@ -2411,6 +2689,10 @@ export function normalizeAccountClass(value: string): AccountClass | null {
 }
 
 const TYPE_SYNONYMS: Record<string, AccountType> = {
+  checking: "Bank",
+  "checking account": "Bank",
+  savings: "Bank",
+  "savings account": "Bank",
   "accounts receivable (a/r)": "Accounts Receivable",
   "accounts payable (a/p)": "Accounts Payable",
   "current asset": "Other Current Asset",
@@ -2445,18 +2727,25 @@ function readCsv(
   csv: string
 ):
   | { header: string[]; records: CsvLine[]; error: null }
-  | { error: AccountImportCsvError } {
+  | { error: CsvFileError } {
   const { lines, errors } = parseCsvLines(csv);
   if (errors.some((e) => e.type === "Quotes")) {
     return { error: { code: "unreadable-file" } };
   }
   const [header, ...records] = lines;
-  if (!header) return { error: { code: "empty-file" } };
-  return {
-    header: header.cells.map(normalize),
-    records,
-    error: null
-  };
+  if (!header || !records.length) return { error: { code: "empty-file" } };
+  const names = header.cells.map(normalize).filter(Boolean);
+  if (new Set(names).size !== names.length) {
+    return { error: { code: "duplicate-column" } };
+  }
+  // A missing cell must never become a blank that clears a mapping or a balance.
+  const invalid = records.find(
+    ({ cells }) => cells.length !== header.cells.length
+  );
+  if (invalid) {
+    return { error: { code: "wrong-column-count", line: invalid.line } };
+  }
+  return { header: header.cells, records, error: null };
 }
 
 // Header names other systems export, in the order they are tried. A column
@@ -2476,7 +2765,9 @@ const CHART_COLUMN_ALIASES = {
     "code",
     "number",
     "no",
-    "account"
+    "account",
+    // Some exports include an internal record ID alongside the GL code.
+    "account id"
   ],
   name: [
     "account name",
@@ -2515,6 +2806,7 @@ const CHART_COLUMN_ALIASES = {
     "parent",
     "report group"
   ],
+  cashFlowCategory: ["cash flow category", "cashflowcategory"],
   status: ["status", "active", "is active", "account status"]
 } as const;
 
@@ -2545,13 +2837,47 @@ function matchColumns(header: string[]) {
 
 const INACTIVE = new Set(["inactive", "archived", "false", "no", "0"]);
 
+// Sage 50 US CHART.CSV exports a numeric type and no parent group.
+// Keep these numbers scoped to its headers. Other exports use different codes.
+const SAGE_CHART_TYPES = new Map<string, [AccountType, string]>([
+  ["0", ["Cash", "Cash & Bank"]],
+  ["1", ["Accounts Receivable", "Receivables"]],
+  ["2", ["Inventory", "Inventory & Stock"]],
+  ["3", ["Accounts Receivable", "Receivable Retainage"]],
+  ["4", ["Other Current Asset", "Current Assets"]],
+  ["5", ["Fixed Asset", "Property, Plant & Equipment"]],
+  ["6", ["Accumulated Depreciation", "Property, Plant & Equipment"]],
+  ["8", ["Other Asset", "Other Assets"]],
+  ["10", ["Accounts Payable", "Payables"]],
+  ["11", ["Accounts Payable", "Payable Retainage"]],
+  ["12", ["Other Current Liability", "Current Liabilities"]],
+  ["14", ["Long Term Liability", "Long-Term Liabilities"]],
+  ["16", ["Equity - No Close", "Equity"]],
+  ["18", ["Retained Earnings", "Equity"]],
+  ["19", ["Equity - Close", "Equity"]],
+  ["21", ["Income", "Revenue"]],
+  ["23", ["Cost of Goods Sold", "Cost of Goods Sold"]],
+  ["24", ["Expense", "Operating Expenses"]]
+]);
+
 /** The customer's chart of accounts: one row per account. */
 export function parseChartCsv(csv: string): CsvResult<ChartImportRow> {
   const file = readCsv(csv);
   if (file.error) return { rows: null, errors: [file.error] };
-  const columns = matchColumns(file.header);
+  const header = file.header.map(normalize);
+  const columns = matchColumns(header);
+  const sage =
+    columns.number !== undefined &&
+    header[columns.number] === "account id" &&
+    columns.name !== undefined &&
+    header[columns.name] === "account description" &&
+    columns.class !== undefined &&
+    header[columns.class] === "account type";
+  const inactive = sage ? header.indexOf("inactive") : -1;
   const missing = (["number", "name", "group"] as const)
-    .filter((field) => columns[field] === undefined)
+    .filter(
+      (field) => columns[field] === undefined && !(sage && field === "group")
+    )
     .map((field) => CHART_FIELD_LABELS[field]);
   if (missing.length > 0) {
     return {
@@ -2559,10 +2885,6 @@ export function parseChartCsv(csv: string): CsvResult<ChartImportRow> {
       errors: [{ code: "missing-columns", columns: missing }]
     };
   }
-  if (file.records.length === 0) {
-    return { rows: null, errors: [{ code: "empty-file" }] };
-  }
-
   const errors: AccountImportCsvError[] = [];
   const rows: ChartImportRow[] = [];
   for (const { line, cells } of file.records) {
@@ -2572,18 +2894,32 @@ export function parseChartCsv(csv: string): CsvResult<ChartImportRow> {
     };
     // An inactive account in the export is not part of the new chart.
     if (INACTIVE.has(normalize(read("status")))) continue;
+    if (inactive !== -1) {
+      const flag = normalize(cells[inactive] ?? "");
+      if (flag === "true") continue;
+      if (flag !== "false") {
+        errors.push({ code: "invalid-inactive", line });
+        continue;
+      }
+    }
     const number = read("number");
     const name = read("name");
-    const group = read("group");
+    const classValue = read("class");
+    const sageType = sage ? SAGE_CHART_TYPES.get(classValue) : undefined;
+    if (sage && !sageType && /^\d+$/.test(classValue)) {
+      errors.push({ code: "invalid-class", line, value: classValue });
+      continue;
+    }
+    const group = read("group") || sageType?.[1] || "";
     if (!number) errors.push({ code: "missing-number", line });
     if (!name) errors.push({ code: "missing-name", line });
     if (!group) errors.push({ code: "missing-group", line });
 
     // Exports often put a type ("Bank") in the class column.
-    const classValue = read("class");
     const namedClass = classValue ? normalizeAccountClass(classValue) : null;
     const typeInClass =
-      classValue && !namedClass ? normalizeAccountType(classValue) : null;
+      sageType?.[0] ??
+      (classValue && !namedClass ? normalizeAccountType(classValue) : null);
     const accountClass =
       namedClass ?? (typeInClass ? classOfAccountType(typeInClass) : null);
     if (classValue && !accountClass) {
@@ -2595,9 +2931,28 @@ export function parseChartCsv(csv: string): CsvResult<ChartImportRow> {
       (typeValue ? normalizeAccountType(typeValue) : null) ?? typeInClass;
 
     if (!number || !name || !group) continue;
-    rows.push({ line, number, name, class: accountClass, accountType, group });
+    const row: ChartImportRow = {
+      line,
+      number,
+      name,
+      class: accountClass,
+      accountType,
+      group
+    };
+    if (columns.cashFlowCategory !== undefined) {
+      const value = read("cashFlowCategory");
+      row.cashFlowCategory =
+        CASH_FLOW_CATEGORIES.find(
+          (category) => normalize(category) === normalize(value)
+        ) ?? null;
+      if (value && !row.cashFlowCategory) {
+        errors.push({ code: "invalid-cash-flow-category", line, value });
+      }
+    }
+    rows.push(row);
   }
 
+  if (!rows.length && !errors.length) errors.push({ code: "empty-file" });
   return errors.length > 0 ? { rows: null, errors } : { rows, errors: null };
 }
 
@@ -2608,11 +2963,11 @@ export function parseDefaultsCsv(csv: string): CsvResult<DefaultImportRow> {
   if (file.error) return { rows: null, errors: [file.error] };
   // The key is what the template writes; a hand-made file may name the
   // default by its label instead.
-  const keyIndex = [
-    file.header.indexOf("key"),
-    file.header.indexOf("default")
-  ].find((i) => i !== -1);
-  const numberIndex = file.header.indexOf("account number");
+  const header = file.header.map(normalize);
+  const keyIndex = [header.indexOf("key"), header.indexOf("default")].find(
+    (i) => i !== -1
+  );
+  const numberIndex = header.indexOf("account number");
   if (keyIndex === undefined || numberIndex === -1) {
     return {
       rows: null,
@@ -2627,10 +2982,6 @@ export function parseDefaultsCsv(csv: string): CsvResult<DefaultImportRow> {
       ]
     };
   }
-  if (file.records.length === 0) {
-    return { rows: null, errors: [{ code: "empty-file" }] };
-  }
-
   const errors: AccountImportCsvError[] = [];
   const rows: DefaultImportRow[] = [];
   for (const { line, cells } of file.records) {

@@ -16,13 +16,13 @@ import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
-import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { type LoaderFunctionArgs, useLoaderData } from "react-router";
 import { financialReportParamsValidator } from "~/modules/accounting/accounting.models";
 import {
   getConsolidatedPeriodSeriesForReport,
   getFinancialStatementPeriodSeries
 } from "~/modules/accounting/accounting.service";
+import { reportCurrencies } from "~/modules/accounting/accounting.utils";
 import type { ExecutivePnlRowKey } from "~/modules/accounting/ui/Reports";
 import {
   ExecutivePnlSummary,
@@ -195,6 +195,7 @@ export default function ExecutivePnlRoute() {
     parentCurrency,
     fiscalStartMonth
   } = useLoaderData<typeof loader>();
+  const currencies = reportCurrencies(companies, selectedCompanyIds);
   const { t } = useLingui();
   const { locale } = useLocale();
 
@@ -239,6 +240,7 @@ export default function ExecutivePnlRoute() {
         }
       />
       <ExecutivePnlSummary
+        nativeCurrency={currencies.nativeCurrency}
         data={incomeStatement}
         periods={periods}
         columns={columns}

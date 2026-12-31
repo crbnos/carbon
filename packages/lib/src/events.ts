@@ -1134,6 +1134,12 @@ export type Events = {
       reason?: string;
     };
   };
+  "carbon/bank-feed-sync": {
+    data: {
+      companyId: string;
+      feedId: string;
+    };
+  };
   "carbon/oee-sync": {
     data: {
       companyId: string;

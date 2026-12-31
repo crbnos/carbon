@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  MoneyText,
   cn,
   DropdownMenu,
   DropdownMenuContent,
@@ -33,7 +34,12 @@ import {
   useRovingTreeFocus,
   useTree
 } from "~/components/TreeView";
-import { useRealtime, useSettings, useUrlParams } from "~/hooks";
+import {
+  useCurrencyFormatter,
+  useRealtime,
+  useSettings,
+  useUrlParams
+} from "~/hooks";
 import {
   hasAccountingCutover,
   type LedgerPath
@@ -109,16 +115,10 @@ function filterAccounts(accounts: Chart[], search: string): Chart[] {
   return accounts.filter((a) => matched.has(a.id as string));
 }
 
-function formatCurrency(value: number): string {
-  return value.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
-
 const ChartOfAccountsTree = memo(
   ({ data, search, ledgerPath }: ChartOfAccountsTreeProps) => {
     const { t } = useLingui();
+    const money = useCurrencyFormatter();
     useRealtime("journal");
     const settings = useSettings();
     const showBalances = hasAccountingCutover(settings);
@@ -314,7 +314,7 @@ const ChartOfAccountsTree = memo(
                 {showBalances &&
                   (isGroup || !ledgerPath ? (
                     <span className="w-32 text-right tabular-nums shrink-0 text-muted-foreground max-md:w-24">
-                      {formatCurrency(balance)}
+                      <MoneyText value={balance} formatter={money} />
                     </span>
                   ) : (
                     <button
@@ -325,7 +325,7 @@ const ChartOfAccountsTree = memo(
                         openLedger(account.id as string);
                       }}
                     >
-                      {formatCurrency(balance)}
+                      <MoneyText value={balance} formatter={money} />
                     </button>
                   ))}
 

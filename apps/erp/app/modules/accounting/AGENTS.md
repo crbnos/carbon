@@ -1,6 +1,6 @@
 # Accounting Module
 
-Chart of accounts, journals, periods and the close, currencies, dimensions, financial reports, fixed assets, tax codes, revenue recognition and lease runs, intercompany, and the accounting cutover.
+Ledgers, banking, close, reports, fixed assets, tax, recognition and cutover.
 
 ## The rules are the test titles
 
@@ -11,9 +11,10 @@ cd tests && pnpm exec vitest list integration/accounting
 cd apps/erp && pnpm exec vitest list app/modules/accounting
 ```
 
-- Browser flows: `tests/e2e/accounting/`; what a test can make and do: `tests/e2e/records/accounting/`. Browser tests run in CI only on demand (a `/e2e` comment), not on every pull request, so add database tests first.
+- Prefer database tests. CI runs `tests/e2e/accounting/` on `/e2e`. Helpers live in `tests/e2e/records/accounting/`.
 - SQL rules (balances, cutover guards, eliminations): `tests/integration/sql/accounting-*.test.sql` and `tests/integration/sql/intercompany-elimination.test.sql`.
-- The pure posting, cutover, tax and import planners are tested in `packages/database/src/` (`accounting-cutover.test.ts`, `journal-posting-status.test.ts`, `tax-components.test.ts`, `account-import.test.ts`).
+- See `packages/database/src/` for `accounting-cutover.test.ts`, `journal-posting-status.test.ts`, `tax-components.test.ts`, `account-import.test.ts` and `banking/`.
+- Chart and opening balance codes: `account-import-csv.test.ts`, `trial-balance-csv.test.ts`. Fiscal closing and the ledger adjustment: `accounting.utils.test.ts`, `accounting.translation.test.ts`.
 - Project and contract revenue runs: `tests/integration/projects/`. Invoice and payment postings: `tests/integration/invoicing/`.
 
 ## Rules no test proves yet
@@ -29,8 +30,14 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 
 - Which account a posting uses, and the stand-in: `resolveDefaultAccount` (`packages/database/src/journal-posting-status.ts`).
 - The one-way enable, step by step: `activateAccounting` (`accounting.service.ts`).
+- Use `summarizeBankOpening` for cutover previews. Only bank readers can see register details and staged items.
+- Bank feeds: `ui/BankAccounts/BankFeeds.ee.tsx` and `bankFeedGate`.
+- `reportCurrencies` resolves each company's currency. Use `sumDecimals` through the report and CSV. Apply display precision in `useCurrencyFormatter`.
+- `normalizeOpeningAsset` inherits omitted tax settings and clears explicit nulls.
+- `readDirectAssetFinancing` excludes noncash exchanges of assets for debt or equity before translation.
 - What a run claims and posts: `proposeRevenueRecognitionRun` (`accounting.service.ts`), `postRevenueRecognitionRun` (`accounting.server.ts`).
 - Period close and its snapshot: `closeAccountingPeriod` (`accounting.service.ts`).
+- `correctBankReconciliationBalance` appends to `bankReconciliation.notes`.
 - The tax a written line takes: `decideWrittenLineTax` (`accounting.utils.ts`).
 - Who reads journal lines: `journalLinesReadGate` (`accounting.models.ts`) and `ledgerPathFor` (`accounting.utils.ts`); every other reader is in `ci/checks/src/conformance/authz/journal-reads.json`.
 - Every inventory to asset move: `postAssetTransfer` (`accounting.service.ts`).
@@ -39,9 +46,10 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 
 ## Domain terms
 
-- Natural-signed amount — `journalLine.amount` is positive on the normal side of its account: a debit for Asset and Expense, a credit for Liability, Equity and Revenue. Write it with `toStoredAmount`. Reports that show one column use `debitSigned`: a credit is negative whatever the class.
-- Journal status — a manual entry is Draft, Posted, then Reversed. An automatic posting is Provisional before the cutover and Posted after it. Superseded is a Provisional journal dated before the cutover; it counts nowhere. Readers pick `GL_JOURNAL_STATUSES` (balances, reports), `DOCUMENT_JOURNAL_STATUSES` (one document's chain) or `OPEN_ITEM_JOURNAL_STATUSES` (payment and void lookups).
-- The accounting cutover — `companySettings.accountingCutoverDate`. Every company writes journals and sub-ledger rows; the date decides only the journal status (`hasAccountingCutover`). A Provisional journal has no period. The enable posts one `Opening Balance` journal, dated the day before the cutover, against `migrationClearingAccount`, which must then total zero.
+- `toStoredAmount` makes `journalLine.amount` positive for Asset and Expense debits and Liability, Equity and Revenue credits. `debitSigned` makes all credits negative in single-column reports.
+- Manual journals move from Draft to Posted to Reversed. Automatic entries stay Provisional until activation. Exclude Superseded. Use `GL_JOURNAL_STATUSES` for reports and close, `DOCUMENT_JOURNAL_STATUSES` for document chains and `OPEN_ITEM_JOURNAL_STATUSES` for payments and voids.
+- `activateAccounting` supersedes earlier operations, promotes Historical journals and closes their periods. The journal on the eve of `companySettings.accountingCutoverDate` opens balances or replaces historical controls with open items. Migration Clearing must net to zero.
+- Match opening bank lines by `documentLineReference`. Descriptions can repeat.
 - Stand-in line — before the cutover, a line that needs an empty default with no fallback posts to `retainedEarningsAccount` and stores the default it wanted in `accountDefaultRole`. After the cutover the posting is refused.
 - Revenue recognition — `revenueRecognitionSchedule` is the one "what to post, when" table. Each row carries its own debit and credit account. A run claims the Planned rows due by its `periodEnd` and posts one journal per month. The table also holds lease rows.
 - Run types — one engine, two runs (`runTypeFilter`). A Lease run claims rows of a rental agreement or a lessee lease. A Revenue Recognition run claims the rest: service-dated invoice lines, contracts, projects, service jobs.
@@ -66,7 +74,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 - invoicing — invoices, memos and payments post here and write `taxLedger` and the Deferral rows.
 - sales — rental agreements and contracts feed the schedule; a `Sale` line posts `Lease` journals.
 - purchasing — lessee leases post `Lease` journals; see its `AGENTS.md` (Leases).
-- inventory — movements post through account defaults; the cutover resets cost layers.
+- inventory — `getCutoverInventoryPlan` binds the mode and layers to confirmation. Preserve imported layers.
 - production — a Make to Asset job completes into a fixed asset.
 - projects — project revenue synthesizers run first in a revenue run (`runRowSynthesizers`).
 - settings — the enable locks the cutover date and the fiscal start month (`check_accounting_config_locked`).

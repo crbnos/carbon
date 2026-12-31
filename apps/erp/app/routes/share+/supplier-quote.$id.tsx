@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { sumDecimals } from "@carbon/database/precision";
 import { Input, TextArea, ValidatedForm } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { useAction } from "@carbon/query";
@@ -43,6 +44,7 @@ import {
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { async } from "@carbon/utils/async";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { groupBy } from "@carbon/utils/object";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
@@ -60,7 +62,11 @@ import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useParams } from "react-router";
 import { DateTime } from "~/components";
 import Money from "~/components/Money";
-import { CompanySettingsProvider, CurrenciesProvider } from "~/hooks";
+import {
+  CompanySettingsProvider,
+  CurrenciesProvider,
+  useCurrencyDecimals
+} from "~/hooks";
 import { getCurrenciesList } from "~/modules/accounting/accounting.server";
 import { externalSupplierQuoteValidator } from "~/modules/purchasing/purchasing.models";
 import {
@@ -241,7 +247,11 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     state: QuoteState.Valid,
     data: {
       ...supplierQuoteForSupplier({
-        quote: quote.data,
+        quote: {
+          ...quote.data,
+          currencyCode:
+            quote.data.currencyCode ?? company.data?.baseCurrencyCode ?? null
+        },
         company: company.data,
         lines: quoteLines.data ?? [],
         prices: quoteLinePrices.data ?? []
@@ -628,6 +638,7 @@ const LinePricing = ({
   quoteLinePrices: SharedSupplierQuoteLinePrice[];
 }) => {
   const { t } = useLingui();
+  const currencyDecimals = useCurrencyDecimals(currencyCode);
   const lineLabel =
     line.supplierQuoteLineType === "G/L Account"
       ? line.description || "Indirect Expense"
@@ -825,7 +836,11 @@ const LinePricing = ({
               storedPricing?.supplierTaxAmount ??
               pricing?.supplierTaxAmount ??
               0;
-            const total = unitPrice * qty + shippingCost + taxAmount;
+            const total = sumDecimals([
+              unitPrice * qty,
+              shippingCost,
+              taxAmount
+            ]);
 
             return (
               <Tr key={index}>
@@ -856,10 +871,11 @@ const LinePricing = ({
                       <NumberField
                         aria-label={t`Unit price for ${lineLabel}, quantity ${qty}`}
                         value={unitPrice}
-                        formatOptions={{
-                          style: "currency",
-                          currency: currencyCode
-                        }}
+                        formatOptions={INPUT_FORMAT.rate(
+                          currencyCode,
+                          currencyDecimals
+                        )}
+                        step={INPUT_STEP.rate}
                         isDisabled={isDisabled || !isSelected}
                         minValue={0}
                         onChange={(value) => {
@@ -903,10 +919,11 @@ const LinePricing = ({
                       <NumberField
                         aria-label={t`Shipping cost for ${lineLabel}, quantity ${qty}`}
                         value={shippingCost}
-                        formatOptions={{
-                          style: "currency",
-                          currency: currencyCode
-                        }}
+                        formatOptions={INPUT_FORMAT.money(
+                          currencyCode,
+                          currencyDecimals
+                        )}
+                        step={INPUT_STEP.money(currencyDecimals)}
                         isDisabled={isDisabled || !isSelected}
                         minValue={0}
                         onChange={(value) => {
@@ -929,10 +946,11 @@ const LinePricing = ({
                       <NumberField
                         aria-label={t`Tax for ${lineLabel}, quantity ${qty}`}
                         value={taxAmount}
-                        formatOptions={{
-                          style: "currency",
-                          currency: currencyCode
-                        }}
+                        formatOptions={INPUT_FORMAT.money(
+                          currencyCode,
+                          currencyDecimals
+                        )}
+                        step={INPUT_STEP.money(currencyDecimals)}
                         isDisabled={isDisabled || !isSelected}
                         minValue={0}
                         onChange={(value) => {

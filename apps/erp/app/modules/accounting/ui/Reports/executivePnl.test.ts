@@ -31,6 +31,34 @@ function valuesByKey(accounts: ChartPeriodSeries[]) {
 }
 
 describe("computeExecutivePnl", () => {
+  it("keeps decimal amounts exact across category sums and subtotals", () => {
+    const line = (
+      accountType: ChartPeriodSeries["accountType"],
+      netChange: number
+    ) =>
+      leaf({
+        accountType,
+        class:
+          accountType === "Income" || accountType === "Other Income"
+            ? "Revenue"
+            : "Expense",
+        periods: { "2026-01": { netChange, balanceAtDate: netChange } }
+      });
+    const { map } = valuesByKey([
+      line("Income", 0.1),
+      line("Income", 0.2),
+      line("Cost of Goods Sold", 0.1),
+      line("Expense", 0.15),
+      line("Other Income", 0.1),
+      line("Tax", 0.15)
+    ]);
+
+    expect(map.revenue).toBe(0.3);
+    expect(map.grossProfit).toBe(0.2);
+    expect(map.operatingIncome).toBe(0.05);
+    expect(map.netIncome).toBe(0);
+  });
+
   it("rolls leaves into categories and derives the subtotals", () => {
     const accounts = [
       leaf({

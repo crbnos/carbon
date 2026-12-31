@@ -37,6 +37,30 @@ function spend(
 }
 
 describe("buildIntegrationTopology", () => {
+  it("keeps ledger ownership and identity independent of active bank feeds", () => {
+    const installed = [
+      { id: "ramp", active: true },
+      { id: "rillet", active: true }
+    ];
+    const providers = [RILLET, spend()];
+    const before = buildIntegrationTopology(installed, providers);
+    const banks = ["plaid", "other-bank"];
+    const after = buildIntegrationTopology(
+      [...installed, ...banks.map((id) => ({ id, active: true }))],
+      [
+        ...providers,
+        ...banks.map((integrationId) => ({
+          integrationId,
+          role: "banking" as const
+        }))
+      ]
+    );
+    expect(after.accounting).toEqual(before.accounting);
+    expect(after.spend).toEqual(before.spend);
+    expect(after.ledgerOwnership).toEqual(before.ledgerOwnership);
+    expect(after.identityScope("ramp")).toEqual(before.identityScope("ramp"));
+  });
+
   describe("identity scope", () => {
     it("stays carbon while the spend provider owns its coding surface", () => {
       const t = buildIntegrationTopology(

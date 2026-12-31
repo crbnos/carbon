@@ -9,6 +9,7 @@ import {
   memoPage,
   memoValidator,
   paymentJournalDifference,
+  paymentUpdateValidator,
   paymentValidator,
   purchaseInvoiceRoundingAmount,
   purchaseInvoiceSupplierChange,
@@ -17,16 +18,24 @@ import {
 } from "./invoicing.models";
 
 describe("paymentValidator", () => {
+  const receipt = {
+    paymentType: "Receipt",
+    paymentDate: "2026-05-19",
+    currencyCode: "USD",
+    totalAmount: 100,
+    bankAccount: "acc1"
+  };
   const base = (overrides: Record<string, unknown>) =>
-    paymentValidator.safeParse({
-      paymentType: "Receipt",
-      paymentDate: "2026-05-19",
-      currencyCode: "USD",
-      exchangeRate: 1,
-      totalAmount: 100,
-      bankAccount: "acc1",
-      ...overrides
-    });
+    paymentValidator.safeParse({ ...receipt, ...overrides });
+
+  it.each([{}, { exchangeRate: "" }])(
+    "defaults the rate only when creating a payment with %o",
+    (fields) => {
+      const input = { ...receipt, customerId: "cust1", ...fields };
+      expect(paymentValidator.parse(input).exchangeRate).toBe(1);
+      expect(paymentUpdateValidator.parse(input).exchangeRate).toBeUndefined();
+    }
+  );
 
   // Exactly one party; either direction is legal for a customer or a supplier
   // (refunds), an employee only receives a reimbursement payout.
@@ -44,6 +53,25 @@ describe("paymentValidator", () => {
     ["Disbursement", { employeeId: "emp1", supplierId: "supp1" }, false]
   ])("%s with %o parses: %s", (paymentType, parties, success) => {
     expect(base({ paymentType, ...parties }).success).toBe(success);
+  });
+
+  it("keeps a supplier check number as text, including its leading zeros", () => {
+    expect(
+      base({
+        paymentType: "Disbursement",
+        supplierId: "supp1",
+        paymentMethod: "Check",
+        checkNumber: " 004012 "
+      }).data
+    ).toMatchObject({ paymentMethod: "Check", checkNumber: "004012" });
+  });
+
+  it.each([
+    { paymentMethod: "Cheque" },
+    { paymentMethod: "Wire", checkNumber: "004012" },
+    { checkNumber: "004012" }
+  ])("refuses inconsistent payment details %o", (fields) => {
+    expect(base({ customerId: "cust1", ...fields }).success).toBe(false);
   });
 });
 

@@ -23,7 +23,14 @@ import {
 } from "./capabilities";
 
 /** An integration's behavioural role. Mirrors `IntegrationConfig.providerRole`. */
-export type ProviderRole = "accounting" | "spend" | "oee";
+export type ProviderRole = "accounting" | "spend" | "oee" | "banking";
+
+/** Only these two roles compete for a slot and write to the accounting sync inbox. */
+export function takesRoleSlot(
+  role: string | undefined
+): role is "accounting" | "spend" {
+  return role === "accounting" || role === "spend";
+}
 
 /**
  * The registry slice this core needs, INJECTED rather than imported.

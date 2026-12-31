@@ -79,7 +79,8 @@ import {
   CurrenciesProvider,
   useCurrencyDecimals,
   useCurrencyFormatter,
-  usePercentFormatter
+  usePercentFormatter,
+  useQuantityFormatter
 } from "~/hooks";
 import {
   getCurrenciesList,
@@ -643,7 +644,7 @@ const LineItems = ({
                     formatter={formatter}
                     line={line}
                     options={pricingByLine[line.id!]}
-                    quoteCurrency={quote.currencyCode ?? "USD"}
+                    quoteCurrency={currencyCode}
                     quoteExchangeRate={quote.exchangeRate ?? 1}
                     shouldConvertCurrency={shouldConvertCurrency}
                     locale={locale}
@@ -685,6 +686,7 @@ const LinePricingOptions = ({
 }: LinePricingOptionsProps) => {
   // Settlement money at the document currency's configured decimals.
   const currencyDecimals = useCurrencyDecimals(quoteCurrency);
+  const formatQuantity = useQuantityFormatter();
   const percentFormatter = usePercentFormatter();
   const { quote, quoteLines } = useLoaderData<typeof loader>().data!;
   // Removing the only item would just empty the quote; Reject covers that.
@@ -763,8 +765,9 @@ const LinePricingOptions = ({
   });
 
   const unitPriceFormatter = useCurrencyFormatter({
-    currency: quote.currencyCode ?? "USD",
-    decimalPlaces: line.unitPricePrecision ?? 2
+    currency: quoteCurrency,
+    decimalPlaces: line.unitPricePrecision ?? undefined,
+    rate: line.unitPricePrecision == null
   });
 
   const hasAnyDiscount = options.some((option) => option.discountPercent > 0);
@@ -887,10 +890,10 @@ const LinePricingOptions = ({
                           htmlFor={`${line.id}:${option.quantity.toString()}`}
                           className="sr-only"
                         >
-                          {option.quantity}
+                          {formatQuantity(option.quantity)}
                         </label>
                       </Td>
-                      <Td>{option.quantity}</Td>
+                      <Td>{formatQuantity(option.quantity)}</Td>
                       <Td>
                         <MoneyText
                           value={option.convertedUnitPrice ?? 0}
@@ -1131,11 +1134,11 @@ const Quote = ({ data }: { data: QuoteData }) => {
   } = data;
   const { t } = useLingui();
   const { locale } = useLocale();
-  const formatter = useCurrencyFormatter({
-    currency: quote.currencyCode ?? "USD"
-  });
+  const quoteCurrency =
+    quote.currencyCode ?? company?.baseCurrencyCode ?? "USD";
+  const formatter = useCurrencyFormatter({ currency: quoteCurrency });
   // Settlement money at the document currency's configured decimals.
-  const currencyDecimals = useCurrencyDecimals(quote.currencyCode ?? "USD");
+  const currencyDecimals = useCurrencyDecimals(quoteCurrency);
 
   const { id } = useParams();
   if (!id) throw new Error("Could not find external quote id");
@@ -1363,7 +1366,7 @@ const Quote = ({ data }: { data: QuoteData }) => {
         </CardHeader>
         <CardContent>
           <LineItems
-            currencyCode={quote.currencyCode ?? "USD"}
+            currencyCode={quoteCurrency}
             locale={locale}
             formatter={formatter}
             selectedLines={selectedLines}
@@ -1417,7 +1420,7 @@ const Quote = ({ data }: { data: QuoteData }) => {
               </span>
               <Money
                 value={subtotal + totalDiscount}
-                currency={quote.currencyCode ?? "USD"}
+                currency={quoteCurrency}
                 decimalPlaces={currencyDecimals}
               />
             </HStack>
@@ -1428,7 +1431,7 @@ const Quote = ({ data }: { data: QuoteData }) => {
                   -
                   <Money
                     value={totalDiscount}
-                    currency={quote.currencyCode ?? "USD"}
+                    currency={quoteCurrency}
                     decimalPlaces={currencyDecimals}
                   />
                 </span>
@@ -1440,7 +1443,7 @@ const Quote = ({ data }: { data: QuoteData }) => {
               </span>
               <Money
                 value={tax}
-                currency={quote.currencyCode ?? "USD"}
+                currency={quoteCurrency}
                 decimalPlaces={currencyDecimals}
               />
             </HStack>
@@ -1451,7 +1454,7 @@ const Quote = ({ data }: { data: QuoteData }) => {
                 </span>
                 <Money
                   value={convertedShippingCost}
-                  currency={quote.currencyCode ?? "USD"}
+                  currency={quoteCurrency}
                   decimalPlaces={currencyDecimals}
                 />
               </HStack>
@@ -1463,7 +1466,7 @@ const Quote = ({ data }: { data: QuoteData }) => {
               </span>
               <Money
                 value={total}
-                currency={quote.currencyCode ?? "USD"}
+                currency={quoteCurrency}
                 decimalPlaces={currencyDecimals}
               />
             </HStack>

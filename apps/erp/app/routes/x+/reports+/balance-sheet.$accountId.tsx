@@ -6,18 +6,20 @@ import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { Permissions } from "@carbon/database/access";
+import { round } from "@carbon/database/precision";
 import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
+import { useRouteData } from "~/hooks";
 import {
   financialReportParamsValidator,
   journalLinesReadGate
 } from "~/modules/accounting/accounting.models";
 import { getAccountLedgerPage } from "~/modules/accounting/accounting.service";
 import { ledgerDrawerDates } from "~/modules/accounting/accounting.utils";
+import type { ChartPeriodSeries } from "~/modules/accounting/types";
 import { AccountLedgerDrawer } from "~/modules/accounting/ui/Reports";
-import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -37,16 +39,29 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   );
   const report = parsed.success ? parsed.data : null;
   const companiesParam = report?.companies ?? null;
+  const isConsolidated = companiesParam === "all";
+  const selectedCompanyId = isConsolidated ? null : companiesParam || companyId;
   const { startDate, endDate } = await ledgerDrawerDates(
     "balanceSheet",
     report,
-    async () =>
-      datetime.today(await getCompanyTimeZone(client, companyId)).toString()
+    async () => {
+      const companies = await api.accounting.getCompaniesInGroup({});
+      if (companies.error) {
+        throw redirect(
+          path.to.accounting,
+          await flash(
+            request,
+            error(companies.error, "Failed to load report companies")
+          )
+        );
+      }
+      const company = companies.data?.find(
+        (c) => c.id === (selectedCompanyId ?? companyId)
+      );
+      if (!company) throw notFound("Company not found");
+      return datetime.today(company.timezone).toString();
+    }
   );
-  const isConsolidated = companiesParam === "all";
-  const selectedCompanyId = isConsolidated
-    ? null
-    : (companiesParam ?? companyId);
 
   const [account, ledger] = await Promise.all([
     api.accounting.getAccount({ accountId }),
@@ -80,13 +95,28 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export default function BalanceSheetLedgerRoute() {
   const { account, lines, count, nextCursor, summary, startDate, endDate } =
     useLoaderData<typeof loader>();
+  // The drawer reads posted lines through the last displayed date. The parent
+  // already calculated every company's virtual close in ledger currency.
+  const sheet = useRouteData<{
+    balanceSheet: ChartPeriodSeries[];
+    periods: { key: string }[];
+  }>(path.to.balanceSheet);
+  const key = sheet?.periods.at(-1)?.key;
+  const close = key
+    ? sheet?.balanceSheet.find((row) => row.id === account.id)?.periods[key]
+        ?.yearEndClose
+    : undefined;
 
   return (
     <AccountLedgerDrawer
       account={account}
       lines={lines}
       count={count}
-      summary={summary}
+      summary={
+        close
+          ? { ...summary, close, closing: round(summary.closing + close) }
+          : summary
+      }
       startDate={startDate}
       endDate={endDate}
       nextCursor={nextCursor}

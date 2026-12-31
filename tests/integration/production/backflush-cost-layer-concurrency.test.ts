@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createJob, USER, seedBatch } from "@tests/helpers/company";
+import { stockPart } from "@tests/helpers/documents";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -148,4 +149,77 @@ test("the job's backflush does not relieve a FIFO layer a concurrent consumer em
     await consuming?.catch(() => {});
     await backflushing?.catch(() => {});
   }
+});
+
+test("concurrent partial and final completions with backflushed materials leave zero uncovered output units", async ({
+  company,
+  connect,
+  db
+}) => {
+  const connA = await connect();
+  const connB = await connect();
+  await stockPart(company, 20);
+  const job = await createJob(company, "concurrent-bf", 4);
+  // 2 parts per assembly × 4 assemblies = 8 parts ($80) to backflush.
+  await db
+    .updateTable("jobMaterial")
+    .set({ estimatedQuantity: 8 })
+    .where("id", "=", job.materialId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+  const settled = await Promise.allSettled([
+    sql`
+      SELECT complete_job_to_inventory(
+        ${job.jobId}, 2, NULL, ${company.locationId}, ${company.companyId}, ${USER}
+      )
+    `.execute(connA),
+    sql`
+      SELECT complete_job_to_inventory(
+        ${job.jobId}, 4, NULL, ${company.locationId}, ${company.companyId}, ${USER}
+      )
+    `.execute(connB)
+  ]);
+  // The cumulative-4 completion always succeeds; if it took the job lock first,
+  // the cumulative-2 call is refused for being below the 4 already received.
+  expect(settled[1]!.status).toBe("fulfilled");
+  if (settled[0]!.status === "rejected") {
+    expect(String(settled[0]!.reason)).toMatch(
+      /cannot be lower than the 4 already received/
+    );
+  }
+
+  const receivedQty = await db
+    .selectFrom("itemLedger")
+    .select((eb) => eb.fn.sum<number>("quantity").as("qty"))
+    .where("companyId", "=", company.companyId)
+    .where("documentType", "=", "Job Receipt")
+    .where("documentId", "=", job.jobId)
+    .executeTakeFirstOrThrow();
+  const outputLayers = await db
+    .selectFrom("costLedger")
+    .select(["quantity", "cost"])
+    .where("companyId", "=", company.companyId)
+    .where("documentType", "=", "Job Receipt")
+    .where("documentId", "=", job.jobId)
+    .where("itemLedgerType", "=", "Output")
+    .where("costLedgerType", "=", "Direct Cost")
+    .where("adjustment", "=", false)
+    .execute();
+  const wip = await db
+    .selectFrom("journalLine")
+    .select((eb) => eb.fn.sum<number>("amount").as("balance"))
+    .where("companyId", "=", company.companyId)
+    .where("accountId", "=", company.account("wip"))
+    .executeTakeFirstOrThrow();
+
+  expect(receivedQty.qty).toBe(4);
+  expect(outputLayers).toEqual(
+    settled[0]!.status === "fulfilled"
+      ? [
+          { quantity: 2, cost: 40 },
+          { quantity: 2, cost: 40 }
+        ]
+      : [{ quantity: 4, cost: 80 }]
+  );
+  expect(wip.balance).toBe(0);
 });

@@ -3,7 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
-import { ValidatedForm } from "@carbon/form";
+import {
+  classOfAccountType,
+  consolidatedRateForClass
+} from "@carbon/database/account-import";
+import {
+  CASH_FLOW_CATEGORIES,
+  defaultCashFlowCategory
+} from "@carbon/database/cash-flow";
+import { useControlField, ValidatedForm } from "@carbon/form";
 import {
   Button,
   HStack,
@@ -22,10 +30,18 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import type { z } from "zod";
-import { Combobox, Hidden, Input, Select, Submit } from "~/components/Form";
+import {
+  Combobox,
+  Hidden,
+  Input,
+  Select,
+  SelectControlled,
+  Submit
+} from "~/components/Form";
 import { usePermissions } from "~/hooks";
 import {
   accountAllowabilities,
+  accountTypes,
   accountValidator,
   elementsOfCost
 } from "~/modules/accounting/accounting.models";
@@ -75,7 +91,22 @@ const ChartOfAccountForm = ({
     initialValues.incomeBalance;
   const accountClass =
     (selectedGroup?.class as AccountClass) ?? initialValues.class;
-  const accountType = selectedGroup?.accountType ?? initialValues.accountType;
+  const compatibleTypes = accountTypes.filter(
+    (type) => classOfAccountType(type) === accountClass
+  );
+  const groupType = compatibleTypes.find(
+    (type) => type === selectedGroup?.accountType
+  );
+  // A posting account can be more specific than its group, e.g. Accumulated
+  // Depreciation in Fixed Assets. Imported groups can have no type at all.
+  const savedType = compatibleTypes.find(
+    (type) => type === initialValues.accountType
+  );
+  const accountType =
+    selectedGroup?.id === initialValues.parentId
+      ? (savedType ?? groupType)
+      : groupType;
+  const chooseType = selectedGroup && !groupType;
 
   const isGovernmentContracting = useGovernmentContracting();
   // Only the user's pick is state; until they pick, the saved value shows.
@@ -152,8 +183,17 @@ const ChartOfAccountForm = ({
               <Hidden name="id" />
               <Hidden name="incomeBalance" value={incomeBalance} />
               <Hidden name="class" value={accountClass} />
-              <Hidden name="accountType" value={accountType} />
-              <Hidden name="consolidatedRate" value="Average" />
+              {!chooseType && (
+                <Hidden name="accountType" value={accountType ?? ""} />
+              )}
+              <Hidden
+                name="consolidatedRate"
+                value={
+                  isEditing && accountClass === initialValues.class
+                    ? initialValues.consolidatedRate
+                    : consolidatedRateForClass(accountClass)
+                }
+              />
 
               <VStack spacing={4}>
                 <Combobox
@@ -172,7 +212,19 @@ const ChartOfAccountForm = ({
                 <Input name="name" label={t`Name`} />
                 {selectedGroup && (
                   <>
-                    {accountType && (
+                    {chooseType ? (
+                      <SelectControlled
+                        key={selectedGroup.id}
+                        name="accountType"
+                        label={t`Account Type`}
+                        isOptional={false}
+                        value={accountType ?? ""}
+                        options={compatibleTypes.map((type) => ({
+                          label: type,
+                          value: type
+                        }))}
+                      />
+                    ) : (
                       <div className="space-y-1">
                         <label className="text-sm font-medium text-muted-foreground">
                           <LabelWithHelp termId="chart-of-account-account-type-inherited">
@@ -200,6 +252,12 @@ const ChartOfAccountForm = ({
                     </div>
                   </>
                 )}
+                {!initialValues.isGroup &&
+                  incomeBalance === "Balance Sheet" && (
+                    <CashFlowCategorySelect
+                      inheritedType={chooseType ? undefined : accountType}
+                    />
+                  )}
                 {/* Government contracting: a group account takes no
                     allowability, so the fields are only for a posting account.
                     A company that does no government contracting does not see
@@ -254,5 +312,29 @@ const ChartOfAccountForm = ({
     </ModalDrawerProvider>
   );
 };
+
+function CashFlowCategorySelect({ inheritedType }: { inheritedType?: string }) {
+  const { t } = useLingui();
+  const [chosenType] = useControlField<string | undefined>("accountType");
+  const labels = {
+    Operating: t`Operating`,
+    Investing: t`Investing`,
+    Financing: t`Financing`,
+    Cash: t`Cash`
+  };
+  const category = labels[defaultCashFlowCategory(inheritedType ?? chosenType)];
+  return (
+    <Select
+      name="cashFlowCategory"
+      label={t`Cash Flow Category`}
+      placeholder={t`Default (${category})`}
+      isOptional
+      options={CASH_FLOW_CATEGORIES.map((value) => ({
+        value,
+        label: labels[value]
+      }))}
+    />
+  );
+}
 
 export default ChartOfAccountForm;

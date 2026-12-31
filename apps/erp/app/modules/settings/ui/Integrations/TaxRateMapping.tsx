@@ -190,28 +190,58 @@ export function TaxRateMapping({
     [percentFormatter]
   );
 
+  // The tab answers each row's save: a saved row moves section or takes new
+  // defaults, and unmounts before its own answer renders. Read after the
+  // reload, `requiredByCode` says which cleared rates documents still use.
+  // One fetcher drops an answer it is still waiting for when it posts again,
+  // so every row waits while one saves.
+  const rowSave = useAction<TaxCodeRowSaveData>({
+    onSuccess: ({ data }) => {
+      if (
+        data?.cleared.some(({ taxCodeId, direction }) =>
+          requiredByCode.get(taxCodeId)?.has(direction)
+        )
+      ) {
+        toast.warning(
+          t`Cleared a required rate of this tax code. Documents that use it do not sync until it is mapped and they are retried.`
+        );
+      } else if (data?.count === 0) {
+        toast.success(t`Cleared tax code mapping`);
+      } else {
+        toast.success(t`Saved tax code mapping`);
+      }
+    }
+  });
+
   const unmappedCodes = codes.filter((code) => requiredByCode.has(code.id));
   const otherCodes = codes.filter((code) => !requiredByCode.has(code.id));
 
-  const renderRow = (code: CarbonTaxCodeOption) => (
-    <TaxCodeMappingRowForm
-      key={code.id}
-      code={code}
-      isFallback={code.id === noTaxCodeId}
-      stale={{
-        sales: isStale(code.id, "sales"),
-        purchase: isStale(code.id, "purchase")
-      }}
-      formatRate={formatRate}
-      sales={mappingsByKey.get(mappingKey(code.id, "sales")) ?? null}
-      purchase={mappingsByKey.get(mappingKey(code.id, "purchase")) ?? null}
-      salesOptions={salesOptions}
-      purchaseOptions={purchaseOptions}
-      required={requiredByCode.get(code.id) ?? null}
-      mapsPurchases={directions.includes("purchase")}
-      canUpdate={canUpdate}
-    />
-  );
+  const renderRow = (code: CarbonTaxCodeOption) => {
+    const sales = mappingsByKey.get(mappingKey(code.id, "sales")) ?? null;
+    const purchase = mappingsByKey.get(mappingKey(code.id, "purchase")) ?? null;
+    return (
+      <TaxCodeMappingRowForm
+        // A form keeps the defaults it mounted with: a new key when a rate
+        // is mapped elsewhere keeps the row showing what is stored.
+        key={`${code.id}:${sales?.externalId ?? ""}:${purchase?.externalId ?? ""}`}
+        rowSave={rowSave}
+        code={code}
+        isFallback={code.id === noTaxCodeId}
+        stale={{
+          sales: isStale(code.id, "sales"),
+          purchase: isStale(code.id, "purchase")
+        }}
+        formatRate={formatRate}
+        sales={sales}
+        purchase={purchase}
+        salesOptions={salesOptions}
+        purchaseOptions={purchaseOptions}
+        required={requiredByCode.get(code.id) ?? null}
+        mapsPurchases={directions.includes("purchase")}
+        canUpdate={canUpdate}
+      />
+    );
+  };
 
   return (
     <>
@@ -287,7 +317,8 @@ export function TaxRateMapping({
           description={
             <Trans>
               Tax codes used on customers, suppliers or documents with no
-              provider rate for that use. Sync stays off until they are mapped.
+              provider rate for that use. Sync cannot be turned on until they
+              are mapped, and documents that use them do not sync.
             </Trans>
           }
           count={unmappedCodes.length}
@@ -404,12 +435,20 @@ function useDirectionOptions(
   }, [current, formatRate, providerOptions]);
 }
 
+type TaxCodeRowSaveData = {
+  data: {
+    count: number;
+    cleared: { taxCodeId: string; direction: TaxDirection }[];
+  } | null;
+};
+
 /**
  * One Carbon tax code → a sales rate and a purchase rate. Each row is its
  * own ValidatedForm posting intent=upsert-tax-code-mapping; the server reads
  * the chosen rates' names and percentages from the provider.
  */
 function TaxCodeMappingRowForm({
+  rowSave,
   code,
   isFallback,
   stale,
@@ -422,6 +461,7 @@ function TaxCodeMappingRowForm({
   mapsPurchases,
   canUpdate
 }: {
+  rowSave: ReturnType<typeof useAction<TaxCodeRowSaveData>>;
   code: CarbonTaxCodeOption;
   isFallback: boolean;
   stale: Record<TaxDirection, boolean>;
@@ -435,9 +475,6 @@ function TaxCodeMappingRowForm({
   canUpdate: boolean;
 }) {
   const { t } = useLingui();
-  const fetcher = useAction({
-    onSuccess: () => toast.success(t`Saved tax code mapping`)
-  });
   const salesChoices = useDirectionOptions(sales, salesOptions, formatRate);
   const purchaseChoices = useDirectionOptions(
     purchase,
@@ -471,17 +508,29 @@ function TaxCodeMappingRowForm({
     <ValidatedForm
       validator={taxCodeMappingUpsertValidator}
       method="post"
-      fetcher={fetcher}
+      fetcher={rowSave}
       defaultValues={{
         intent: "upsert-tax-code-mapping",
         taxCodeId: code.id,
         salesExternalId: sales?.externalId ?? undefined,
-        purchaseExternalId: purchase?.externalId ?? undefined
+        purchaseExternalId: purchase?.externalId ?? undefined,
+        salesLoadedExternalId: sales?.externalId ?? undefined,
+        purchaseLoadedExternalId: purchase?.externalId ?? undefined
       }}
       className="flex w-full items-center gap-3 p-3"
     >
       <input type="hidden" name="intent" value="upsert-tax-code-mapping" />
       <input type="hidden" name="taxCodeId" value={code.id} />
+      <input
+        type="hidden"
+        name="salesLoadedExternalId"
+        value={sales?.externalId ?? ""}
+      />
+      <input
+        type="hidden"
+        name="purchaseLoadedExternalId"
+        value={purchase?.externalId ?? ""}
+      />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-medium">{code.name}</span>
         <span className="text-xs text-muted-foreground">{detail}</span>
@@ -507,7 +556,7 @@ function TaxCodeMappingRowForm({
         <Submit
           size="sm"
           variant="secondary"
-          isDisabled={!canUpdate}
+          isDisabled={!canUpdate || rowSave.isPending}
           hideShortcutKey
         >
           <Trans>Save</Trans>

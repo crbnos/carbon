@@ -34,6 +34,9 @@ DECLARE
   payroll text := gen_random_uuid()::text;       -- People › Payroll Totals at View only
   payment_terms text := gen_random_uuid()::text; -- Accounting › Payment Terms at View only
   bank_accounts text := gen_random_uuid()::text; -- Accounting › Bank Accounts at View only
+  analyst text := gen_random_uuid()::text;
+  analyst_role text;
+  cash_account text; register_a text; register_b text; statement_a text;
   worker text := gen_random_uuid()::text;        -- no grant: owns a time card
   admin text := gen_random_uuid()::text;         -- on company A's Admin role
   admin_role text;
@@ -60,6 +63,7 @@ BEGIN
   ON CONFLICT (id) DO NOTHING;
   INSERT INTO "employeeType" (name, "companyId") VALUES ('Role A', company_a) RETURNING id INTO role_a;
   INSERT INTO "employeeType" (name, "companyId") VALUES ('Role B', company_b) RETURNING id INTO role_b;
+  INSERT INTO "employeeType" (name, "companyId") VALUES ('Financial analyst', company_a) RETURNING id INTO analyst_role;
   INSERT INTO "user" (id, email) VALUES
     (intercompany, intercompany || '@authz.invalid'),
     (suppliers, suppliers || '@authz.invalid'),
@@ -74,6 +78,7 @@ BEGIN
     (payroll, payroll || '@authz.invalid'),
     (payment_terms, payment_terms || '@authz.invalid'),
     (bank_accounts, bank_accounts || '@authz.invalid'),
+    (analyst, analyst || '@authz.invalid'),
     (worker, worker || '@authz.invalid'),
     (admin, admin || '@authz.invalid');
   INSERT INTO employee (id, "companyId", "employeeTypeId", active) VALUES
@@ -90,6 +95,7 @@ BEGIN
     (payroll, company_a, role_a, true),
     (payment_terms, company_a, role_a, true),
     (bank_accounts, company_a, role_a, true),
+    (analyst, company_a, analyst_role, true),
     (worker, company_a, role_a, true);
   INSERT INTO "employeeType" (name, "companyId", "systemType", protected)
     VALUES ('Admin', company_a, 'Admin', true) RETURNING id INTO admin_role;
@@ -108,6 +114,7 @@ BEGIN
     (payroll, company_a, 'employee'),
     (payment_terms, company_a, 'employee'),
     (bank_accounts, company_a, 'employee'),
+    (analyst, company_a, 'employee'),
     (worker, company_a, 'employee'),
     (admin, company_a, 'employee');
   INSERT INTO permission ("companyId", "userId", module, page, level, "createdBy") VALUES
@@ -124,6 +131,19 @@ BEGIN
     (company_a, payroll, 'People', 'people.payrollTotals', 'View', 'system'),
     (company_a, payment_terms, 'Accounting', 'accounting.paymentTerms', 'View', 'system'),
     (company_a, bank_accounts, 'Accounting', 'accounting.bankAccounts', 'View', 'system');
+  INSERT INTO permission ("companyId", "employeeTypeId", module, page, level, "createdBy") VALUES
+    (company_a, analyst_role, 'Accounting', 'accounting.companyBankAccounts', 'View', 'system'),
+    (company_a, analyst_role, 'Accounting', 'accounting.bankReconciliation', 'View', 'system');
+
+  -- The two registers point to the same group chart. A grant follows the company.
+  INSERT INTO account (name, class, "accountType", "incomeBalance", "isGroup", "companyGroupId", "createdBy")
+    VALUES ('Cash', 'Asset', 'Bank', 'Balance Sheet', false, grp, 'system') RETURNING id INTO cash_account;
+  INSERT INTO "bankAccount" (name, "glAccountId", "currencyCode", "companyId", "createdBy")
+    VALUES ('Checking', cash_account, 'USD', company_a, 'system') RETURNING id INTO register_a;
+  INSERT INTO "bankAccount" (name, "glAccountId", "currencyCode", "companyId", "createdBy")
+    VALUES ('Checking', cash_account, 'USD', company_b, 'system') RETURNING id INTO register_b;
+  INSERT INTO "bankStatement" ("bankAccountId", "companyId", "startDate", "endDate", "createdBy")
+    VALUES (register_a, company_a, '2026-09-01', '2026-09-30', 'system') RETURNING id INTO statement_a;
 
   INSERT INTO supplier ("readableId", name, "companyId", "createdBy")
     VALUES ('PF-SUP', 'Permission foundations supplier', company_a, 'system') RETURNING id INTO supplier_a;
@@ -214,6 +234,21 @@ BEGIN
   IF n <> 1 THEN RAISE EXCEPTION 'Bank Accounts: View must read a supplier bank account, read %', n; END IF;
   SELECT count(*) INTO n FROM "customerBankAccount" WHERE id = customer_bank;
   IF n <> 1 THEN RAISE EXCEPTION 'Bank Accounts: View must read a customer bank account, read %', n; END IF;
+
+  IF EXISTS (SELECT FROM "bankAccount" WHERE id = register_a)
+    OR EXISTS (SELECT FROM "bankStatement" WHERE id = statement_a)
+  THEN RAISE EXCEPTION 'Counterparty bank details must not grant access to company banking'; END IF;
+  PERFORM pg_temp.act_as(analyst);
+  IF NOT EXISTS (SELECT FROM "bankAccount" WHERE id = register_a)
+    OR NOT EXISTS (SELECT FROM "bankStatement" WHERE id = statement_a)
+    OR EXISTS (SELECT FROM "bankAccount" WHERE id = register_b)
+    OR EXISTS (SELECT FROM "customerBankAccount" WHERE id = customer_bank)
+  THEN RAISE EXCEPTION 'The analyst should see only company A banking'; END IF;
+  PERFORM pg_temp.act_as(admin);
+  IF NOT EXISTS (SELECT FROM "bankStatement" WHERE id = statement_a)
+  THEN RAISE EXCEPTION 'Company Admin should see bank statements'; END IF;
+  UPDATE "bankAccount" SET active = false WHERE id = register_a;
+  IF FOUND THEN RAISE EXCEPTION 'Even Admin must use the service to update bank accounts'; END IF;
 
   -- An invoice viewer reads its own side's contacts and addresses, never the other side's.
   PERFORM pg_temp.act_as(sales_invoices);

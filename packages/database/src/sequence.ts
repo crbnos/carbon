@@ -16,7 +16,7 @@ import {
 } from "./serial-number-timing.ts";
 
 export async function getNextSequence(
-  trx: Transaction<KyselyDatabase>,
+  trx: Kysely<KyselyDatabase>,
   tableName: string,
   companyId: string
 ): Promise<string> {
@@ -34,7 +34,7 @@ export async function getNextSequence(
  * COMPANY's midnight — document numbering is ledger-scoped.
  */
 export async function getNextSequences(
-  trx: Transaction<KyselyDatabase>,
+  trx: Kysely<KyselyDatabase>,
   tableName: string,
   companyId: string,
   count: number

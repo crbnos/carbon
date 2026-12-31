@@ -14,10 +14,10 @@ import {
 import {
   applyCarbonToOpeningTrialBalance,
   dayBeforeCutover,
-  getMigrationClearing,
   saveOpeningTrialBalance,
   setCutoverInvoiceIgnored
 } from "@carbon/database/accounting-cutover-reads";
+import { fetchAll } from "@carbon/database/fetch-all";
 import { debitSigned } from "@carbon/database/ledger";
 import { getIntegrationIdsByRole, getIntegrationsByRole } from "@carbon/ee";
 import {
@@ -28,11 +28,13 @@ import {
 } from "@carbon/ee/accounting";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
+import { Alert, AlertDescription, AlertTitle } from "@carbon/react";
 import { getErrorMessage } from "@carbon/utils/errors";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { LuTriangleAlert } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData } from "react-router";
 import { SetupBody, SetupSection } from "~/components/Setup";
@@ -43,7 +45,11 @@ import {
   openingTrialBalanceImportValidator,
   openingTrialBalanceValidator
 } from "~/modules/accounting/accounting.models";
-import { getActivationCutover } from "~/modules/accounting/accounting.service";
+import {
+  getActivationCutover,
+  getActivationOpeningValidation,
+  summarizeBankOpening
+} from "~/modules/accounting/accounting.service";
 import {
   mapTrialBalanceAccounts,
   parseTrialBalanceCsv
@@ -57,6 +63,7 @@ import {
   type TrialBalanceImportResult,
   type TrialBalancePullResult
 } from "~/modules/accounting/ui/Activation";
+import { serviceContext } from "~/modules/service-context.server";
 import { getDatabaseClient } from "~/services/database.server";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -100,19 +107,25 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(
-    request,
-    accountingActivationGate("View")
-  );
+  const auth = await authorize(request, accountingActivationGate("View"));
+  const { client, companyId } = auth;
   const { cutoverDate } = await getActivationCutover(
     client,
     companyId,
     request
   );
-  const [clearing, provider] = await Promise.all([
-    getMigrationClearing(getDatabaseClient(), { companyId, cutoverDate }),
+  const [openingValidation, provider] = await Promise.all([
+    getActivationOpeningValidation(getDatabaseClient(), {
+      companyId,
+      cutoverDate
+    }),
     getTrialBalanceProvider(client, companyId)
   ]);
+  const { clearing } = openingValidation;
+  const bankOpening = summarizeBankOpening(
+    serviceContext(auth),
+    openingValidation.bankOpening
+  );
   return {
     cutoverDate,
     provider,
@@ -121,13 +134,18 @@ export async function loader({ request }: LoaderFunctionArgs) {
     clearing: {
       rows: clearing.rows,
       total: clearing.total,
+      controlBlockers: clearing.controlBlockers,
+      unreviewedCarbonBridge: clearing.unreviewedCarbonBridge,
+      staleCarbonBridge: clearing.staleCarbonBridge,
       items: clearing.items.map((item) =>
         toClearingItem(item, clearing.settledFromCutoverIds)
       ),
       ignoredItems: clearing.ignoredItems.map((item) =>
         toClearingItem(item, clearing.settledFromCutoverIds)
       )
-    }
+    },
+    bankOpeningPassed: bankOpening.passed,
+    bankOpeningBlockers: bankOpening.blockers
   };
 }
 
@@ -333,10 +351,17 @@ export async function action({ request }: ActionFunctionArgs) {
       );
     }
     try {
+      const reviewedBridge = formData.get("reviewedBridge") === "true";
+      const rawBridgeNote = formData.get("bridgeNote");
+      const bridgeNote =
+        typeof rawBridgeNote === "string" && rawBridgeNote.trim().length > 0
+          ? rawBridgeNote.trim()
+          : null;
       await applyCarbonToOpeningTrialBalance(db, {
         companyId,
         userId,
-        cutoverDate: validation.data.cutoverDate
+        cutoverDate: validation.data.cutoverDate,
+        ...(reviewedBridge ? { reviewedBridge, bridgeNote } : {})
       });
     } catch (err) {
       return data(
@@ -369,17 +394,16 @@ export async function action({ request }: ActionFunctionArgs) {
       );
     }
 
-    const numbers = [...new Set(parsed.rows.map((row) => row.accountNumber))];
-    const accounts =
-      numbers.length > 0
-        ? await client
-            .from("account")
-            .select("id, number")
-            .eq("companyGroupId", companyGroupId)
-            .eq("isGroup", false)
-            .eq("active", true)
-            .in("number", numbers)
-        : { data: [], error: null };
+    // An exact IN filter would hide case collisions and unmatched spellings.
+    const accounts = await fetchAll<{ id: string; number: string | null }>(() =>
+      client
+        .from("account")
+        .select("id, number")
+        .eq("companyGroupId", companyGroupId)
+        .eq("isGroup", false)
+        .eq("active", true)
+        .order("id")
+    );
     if (accounts.error) {
       return data<TrialBalanceImportResult>(
         {},
@@ -431,8 +455,15 @@ export async function action({ request }: ActionFunctionArgs) {
 
 /** Step 4: the prior system's trial balance, and Migration Clearing. */
 export default function AccountingActivationTrialBalanceRoute() {
-  const { cutoverDate, provider, trialBalance, controlAccountIds, clearing } =
-    useLoaderData<typeof loader>();
+  const {
+    cutoverDate,
+    provider,
+    trialBalance,
+    controlAccountIds,
+    clearing,
+    bankOpeningPassed,
+    bankOpeningBlockers
+  } = useLoaderData<typeof loader>();
 
   return (
     <>
@@ -461,27 +492,52 @@ export default function AccountingActivationTrialBalanceRoute() {
           description={
             <Trans>
               On a control account, Carbon opens the balance from its own open
-              items, inventory and fixed assets. The trial balance must agree:
-              every difference stays on Migration Clearing, which must total
-              zero. Open an account to see its items, and ignore an invoice the
-              prior system already settled. Apply to Trial Balance sets each
-              control account to Carbon's total and puts what is left on
-              Retained Earnings.
+              items, inventory and fixed assets. Each control account must agree
+              independently: every difference stays on Migration Clearing, which
+              must total zero. Open an account to see its items, and ignore an
+              invoice the prior system already settled. Apply to Trial Balance
+              sets each control account to Carbon's total while preserving your
+              original source trial balance assertion.
             </Trans>
           }
           actions={
             <ApplyCarbonButton
               cutoverDate={cutoverDate}
-              hasDifference={!isMigrationClearingZero(clearing.total)}
+              hasDifference={
+                !isMigrationClearingZero(clearing.total) ||
+                clearing.controlBlockers.length > 0
+              }
             />
           }
         >
+          {!bankOpeningPassed && (
+            <Alert variant="destructive">
+              <LuTriangleAlert className="h-4 w-4" />
+              <AlertTitle>
+                <Trans>
+                  Bank registers must reconcile with the trial balance
+                </Trans>
+              </AlertTitle>
+              {bankOpeningBlockers.length > 0 && (
+                <AlertDescription>
+                  <ul className="list-disc pl-4">
+                    {bankOpeningBlockers.map((blocker) => (
+                      <li key={blocker.bankAccountId}>{blocker.reason}</li>
+                    ))}
+                  </ul>
+                </AlertDescription>
+              )}
+            </Alert>
+          )}
           <MigrationClearingTable
             cutoverDate={cutoverDate}
             rows={clearing.rows}
             total={clearing.total}
             items={clearing.items}
             ignoredItems={clearing.ignoredItems}
+            blockers={clearing.controlBlockers}
+            unreviewedCarbonBridge={clearing.unreviewedCarbonBridge}
+            staleCarbonBridge={clearing.staleCarbonBridge}
           />
         </SetupSection>
       </SetupBody>

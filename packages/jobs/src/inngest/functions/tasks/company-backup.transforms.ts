@@ -21,6 +21,7 @@ import {
   type Catalog,
   type ColumnInfo,
   type CompanyBackup,
+  type ForeignKey,
   mapWithConcurrency,
   newIdForTable,
   READABLE_ID_TABLES,
@@ -49,6 +50,20 @@ const STEP_FILE_TABLES = new Set([
   "jobOperationStepRecordFile",
   "jobOperationStepResultFile"
 ]);
+
+// Migration rows mix Carbon IDs with immutable source keys and audit evidence.
+// Remap only the references that the destination company owns.
+const MIGRATION_PROVENANCE_IDS = [
+  "inventoryAccountId",
+  "itemId",
+  "locationId",
+  "storageUnitId",
+  "projectId",
+  "trackedEntityId",
+  "purchaseOrderId",
+  "receiptId",
+  "purchaseOrderLineIds"
+];
 
 export type DanglingRef = {
   table: string;
@@ -420,7 +435,16 @@ export function buildRowTransforms(
   const identity: RowTransform = (v) => v;
   if (!ctx.remap) return columns.map(() => identity);
 
-  const fkByColumn = new Map(table.foreignKeys.map((fk) => [fk.column, fk]));
+  // A statement line's bankAccountId also pins it to its statement's account.
+  // Only the reference to bankAccount.id supplies the replacement id.
+  const fkByColumn = new Map<string, ForeignKey>();
+  for (const fk of table.foreignKeys) {
+    const current = fkByColumn.get(fk.column);
+    if (fk.refColumn === "id" || current?.refColumn !== "id") {
+      fkByColumn.set(fk.column, fk);
+    }
+  }
+
   // A company-singleton (one row per company) keys itself by `id -> company`, so
   // its `id` IS the company id. On remap it must follow the company, not mint a
   // fresh id (which would orphan the row and dangle the id->company FK).
@@ -467,6 +491,41 @@ export function buildRowTransforms(
               )
             : rewriteStoragePath(path, sourceCompanyId, companyId, idRewrite)
         );
+    }
+    if (
+      table.name === "externalIntegrationMapping" &&
+      col.name === "metadata"
+    ) {
+      const rewrite = (id: unknown) =>
+        typeof id === "string" ? (ctx.idRewrite.get(id) ?? id) : id;
+      return (value) => {
+        if (!value || typeof value !== "object") return value;
+        if ("dispositions" in value && Array.isArray(value.dispositions)) {
+          const dispositions = value.dispositions.map((row) =>
+            row && typeof row === "object" && "entityId" in row
+              ? { ...row, entityId: rewrite(row.entityId) }
+              : row
+          );
+          return { ...value, dispositions };
+        }
+        if (
+          "provenance" in value &&
+          value.provenance &&
+          typeof value.provenance === "object" &&
+          !Array.isArray(value.provenance)
+        ) {
+          const provenance: Record<string, unknown> = { ...value.provenance };
+          for (const key of MIGRATION_PROVENANCE_IDS) {
+            if (!(key in provenance)) continue;
+            const ref = provenance[key];
+            provenance[key] = Array.isArray(ref)
+              ? ref.map(rewrite)
+              : rewrite(ref);
+          }
+          return { ...value, provenance };
+        }
+        return value;
+      };
     }
     if (table.name === "documentEdit" && col.name === "settings") {
       return (v) => rewriteDocumentEditRowKeys(v, ctx.idRewrite);

@@ -16,6 +16,7 @@ import {
   BACKUP_INTEGRATION,
   BACKUP_KIND,
   BACKUP_VERSION,
+  BANK_FEED_MAPPING_TYPES,
   backupAssetsDir,
   backupTablePath,
   buildScopeFilter,
@@ -187,10 +188,11 @@ export async function buildCompanyBackup(
   let dumped = 0; // incremented as each table completes (single-threaded → safe)
   await mapWithConcurrency(exportable, TABLE_CONCURRENCY, async (table) => {
     const columns = exportableColumns(table);
-    // a prior import's revert ledger must never travel in an artifact
+    // Keep provider account identifiers and an import's revert ledger local.
     const ledgerFilter =
       table.name === "externalIntegrationMapping"
-        ? sql` AND ${sql.id("integration")} != ${BACKUP_INTEGRATION}`
+        ? sql` AND ${sql.id("integration")} != ${BACKUP_INTEGRATION}
+               AND ${sql.id("entityType")} NOT IN (${sql.join(BANK_FEED_MAPPING_TYPES)})`
         : sql``;
     // A skipCorrupted export leaves out the rows computeScopeExclusions decided on.
     const exclusion = exclusions?.predicates.get(table.name);

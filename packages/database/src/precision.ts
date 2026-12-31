@@ -38,6 +38,49 @@ export function round(
   return shift(fn(shift(value, scale)), -scale);
 }
 
+/** Match Postgres round(sum(numeric), scale). Keep decimal digits through
+ * cancellation and half-unit ties. Return NaN for unrepresentable totals. */
+export function sumAtScale(values: Iterable<number>, scale: number): number {
+  if (
+    !Number.isSafeInteger(scale) ||
+    scale < 0 ||
+    !Number.isFinite(10 ** scale)
+  )
+    return NaN;
+  return decimalSum(values, scale);
+}
+
+/** Sum stored decimals without first rounding to the internal or display scale. */
+export function sumDecimals(values: Iterable<number>): number {
+  return decimalSum(values);
+}
+
+function decimalSum(values: Iterable<number>, scale?: number): number {
+  let total = 0n;
+  let places = scale ?? 0;
+  for (const value of values) {
+    if (!Number.isFinite(value)) return NaN;
+    const [mantissa, exponent] = value.toExponential().split("e");
+    const [whole, fraction = ""] = mantissa!.split(".");
+    const digits = fraction.length - Number(exponent);
+    if (digits > places) {
+      total *= 10n ** BigInt(digits - places);
+      places = digits;
+    }
+    total += BigInt(whole + fraction) * 10n ** BigInt(places - digits);
+  }
+
+  if (scale === undefined) return Number(`${total}e-${places}`);
+
+  // BigInt division truncates toward zero. Add half a unit in the sum's direction.
+  const unit = 10n ** BigInt(places - scale);
+  const units = (total + (total < 0n ? -unit : unit) / 2n) / unit;
+  if (units > Number.MAX_SAFE_INTEGER || units < Number.MIN_SAFE_INTEGER)
+    return NaN;
+  const result = shift(Number(units), -scale);
+  return shift(result, scale) === Number(units) ? result : NaN;
+}
+
 /** Value equality at the one float-noise tolerance. Two 5dp quantities that
  *  differ only by ~1e-12 float residue (0.98 + 0.02 vs 1) are the SAME
  *  quantity — use this instead of `===`/`!==` when a raw compare would mistake

@@ -17,14 +17,16 @@ import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useState } from "react";
-import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { type LoaderFunctionArgs, useLoaderData } from "react-router";
 import { financialReportParamsValidator } from "~/modules/accounting/accounting.models";
 import {
   getConsolidatedPeriodSeriesForReport,
   getFinancialStatementPeriodSeries
 } from "~/modules/accounting/accounting.service";
-import { selectReportCompanyIds } from "~/modules/accounting/accounting.utils";
+import {
+  reportCurrencies,
+  selectReportCompanyIds
+} from "~/modules/accounting/accounting.utils";
 import {
   exportPeriodReport,
   getPeriodColumnLabel,
@@ -211,6 +213,7 @@ export default function IncomeStatementRoute() {
     parentCurrency,
     fiscalStartMonth
   } = useLoaderData<typeof loader>();
+  const currencies = reportCurrencies(companies, selectedCompanyIds);
   const ledgerPath = useLedgerPath(path.to.incomeStatementLedger);
   const [search, setSearch] = useState("");
   const { locale } = useLocale();
@@ -248,6 +251,7 @@ export default function IncomeStatementRoute() {
         onSearchChange={setSearch}
       />
       <MultiPeriodStatementTree
+        nativeCurrency={currencies.nativeCurrency}
         data={incomeStatement}
         periods={periods}
         columns={columns}
@@ -257,7 +261,7 @@ export default function IncomeStatementRoute() {
         search={search}
         ledgerPath={ledgerPath}
       />
-      <RecordOutlet />
+      <RecordOutlet context={currencies} />
     </VStack>
   );
 }

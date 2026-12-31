@@ -44,6 +44,26 @@ const cell = (amount: number, quantity: number, lineCount: number) => ({
 });
 
 describe("buildPivotTree", () => {
+  it("nets decimals exactly in cells, rows, columns and the grand total", () => {
+    const result = build(
+      [
+        group("a", "x", "c1", 0.1, 0.1),
+        group("a", "y", "c1", 0.2, 0.2),
+        group("b", "x", "c1", -0.3, -0.3)
+      ],
+      { rowCount: 2 }
+    );
+
+    const parent = result.flatTree.find((node) => node.id === "a")!.data;
+    expect(parent.cells.c1).toEqual(cell(0.3, 0.3, 2));
+    expect(parent.total).toEqual(cell(0.3, 0.3, 2));
+    expect(result.columnTotals.c1).toEqual(cell(0, 0, 3));
+    expect(result.grandTotal).toEqual(cell(0, 0, 3));
+    expect(
+      applyPercentOfTotal(parent.cells, result.columnTotals, "amount").c1
+    ).toBe(0);
+  });
+
   it("sorts one-dimension rows by ABS(measure) desc with Unassigned last", () => {
     const result = build([
       group("a", null, "c1", 100, 5, 2),

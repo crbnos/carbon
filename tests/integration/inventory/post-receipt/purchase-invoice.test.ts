@@ -167,14 +167,15 @@ const lineOf = (f: Company, receiptId: string, itemId: string) =>
 async function enterBatch(
   { f, items, inventory }: Setup,
   receiptId: string,
-  quantity: number
+  quantity: number,
+  batchNumber = "LOT-1"
 ) {
   const line = await lineOf(f, receiptId, items.batch);
   unwrap(
     await setReceiptLineBatch(inventory, {
       receiptId,
       receiptLineId: line.id,
-      batchNumber: "LOT-1",
+      batchNumber,
       quantity
     })
   );
@@ -617,38 +618,56 @@ test("after the cutover, the receipt of an invoice from before it is refused", a
   });
 });
 
-test("an Average item's cost and WIP come out exact when the price does not divide evenly", async ({
-  db,
-  client
-}) => {
-  const setup = await setUp(db, client);
-  const { f, items } = setup;
-  await f.db
-    .updateTable("itemCost")
-    .set({ costingMethod: "Average", unitCost: 1 })
-    .where("itemId", "=", items.batch)
-    .where("companyId", "=", f.companyId)
-    .execute();
-  // 3 units at 3.33333, and 1 of freight on the invoice: 10.99999 in all.
-  const { receiptId } = await postInvoice(
-    setup,
-    [{ itemId: items.batch, quantity: 3, price: 3.33333 }],
-    { shipping: 1 }
-  );
-  await enterBatch(setup, receiptId, 3);
+test.for([1, 3])(
+  "an Average item's cost and WIP come out exact across %i receipt lines",
+  async (lineCount, { db, client }) => {
+    const setup = await setUp(db, client);
+    const { f, items } = setup;
+    await f.db
+      .updateTable("itemCost")
+      .set({ costingMethod: "Average", unitCost: 1 })
+      .where("itemId", "=", items.batch)
+      .where("companyId", "=", f.companyId)
+      .execute();
+    // 3 units at 3.33333, and 1 of freight on the invoice: 10.99999 in all.
+    const { invoiceId, receiptId } = await postInvoice(
+      setup,
+      [{ itemId: items.batch, quantity: 3, price: 3.33333 }],
+      { shipping: 1 }
+    );
+    await enterBatch(setup, receiptId, 3);
+    if (lineCount === 3) {
+      const line = await lineOf(f, receiptId, items.batch);
+      const split = () =>
+        splitReceiptLine(setup.inventory, {
+          receiptId,
+          receiptLineId: line.id,
+          locationId: f.locationId,
+          quantity: 1
+        });
+      unwrap(await split());
+      unwrap(await split());
+    }
 
-  unwrap(await postReceipt(setup.inventory, { receiptId }));
+    unwrap(await postReceipt(setup.inventory, { receiptId }));
 
-  const { gl } = await stateOf(setup, receiptId);
-  expect(gl).toEqual({ inventory: 10.99999, wip: 0, payables: 10.99999 });
-  const cost = await f.db
-    .selectFrom("itemCost")
-    .select("unitCost")
-    .where("itemId", "=", items.batch)
-    .where("companyId", "=", f.companyId)
-    .executeTakeFirstOrThrow();
-  expect(cost.unitCost).toBeCloseTo(3.66666, 4);
-});
+    const { gl } = await stateOf(setup, receiptId);
+    expect(gl).toEqual({ inventory: 10.99999, wip: 0, payables: 10.99999 });
+    const cost = await f.db
+      .selectFrom("itemCost")
+      .select("unitCost")
+      .where("itemId", "=", items.batch)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
+    expect(cost.unitCost).toBeCloseTo(3.66666, 4);
+    unwrap(await voidPurchaseInvoice(setup.invoicing, { invoiceId }));
+    expect((await stateOf(setup, receiptId)).gl).toEqual({
+      inventory: 0,
+      wip: 0,
+      payables: 0
+    });
+  }
+);
 
 /** Bills 4 of a batch at 5 at one location and more at another (6 at 5), and
  *  receives the 4. */
@@ -694,6 +713,72 @@ test("with one receipt per location, voiding takes back the posted one and leave
     receipt: "Voided"
   });
   expect((await stateOf(setup, draft)).receipt).toBe("Draft");
+});
+
+test("voiding two posted receipts keeps each location's journal and batch on its own receipt", async ({
+  db,
+  client
+}) => {
+  const setup = await setUp(db, client);
+  const { f } = setup;
+  const { invoiceId, posted, draft } = await receiveOneOfTwo(setup);
+  await enterBatch(setup, draft, 6, "LOT-2");
+  unwrap(await postReceipt(setup.inventory, { receiptId: draft }));
+
+  unwrap(await voidPurchaseInvoice(setup.invoicing, { invoiceId }));
+
+  const reversed = await db
+    .selectFrom("receipt as r")
+    .innerJoin("journalLine as l", "l.documentId", "r.id")
+    .innerJoin("journal as j", "j.id", "l.journalId")
+    .innerJoin("trackedActivity as a", "a.sourceDocumentId", "r.id")
+    .innerJoin("trackedActivityInput as i", "i.trackedActivityId", "a.id")
+    .innerJoin("trackedEntity as t", "t.id", "i.trackedEntityId")
+    .select([
+      "r.id",
+      "r.receiptId",
+      "r.status",
+      "j.description",
+      "l.amount",
+      "a.sourceDocumentReadableId",
+      "t.readableId",
+      "i.quantity"
+    ])
+    .where("r.companyId", "=", f.companyId)
+    .where("l.companyId", "=", f.companyId)
+    .where("j.companyId", "=", f.companyId)
+    .where("a.companyId", "=", f.companyId)
+    .where("i.companyId", "=", f.companyId)
+    .where("t.companyId", "=", f.companyId)
+    .where("a.type", "=", "Void Receipt")
+    .where("l.documentType", "=", "Receipt")
+    .where("l.accountId", "=", f.account("inventory"))
+    .where("l.amount", "<", 0)
+    .orderBy("t.readableId")
+    .execute();
+  expect(
+    reversed.map(({ id, amount, readableId, quantity }) => [
+      id,
+      amount,
+      readableId,
+      quantity
+    ])
+  ).toEqual([
+    [posted, -20, "LOT-1", 4],
+    [draft, -30, "LOT-2", 6]
+  ]);
+  for (const receipt of reversed) {
+    expect(receipt).toMatchObject({
+      status: "Voided",
+      description: `VOID Purchase Receipt ${receipt.receiptId}`,
+      sourceDocumentReadableId: receipt.receiptId
+    });
+  }
+  expect(await stateOf(setup, posted)).toMatchObject({
+    gl: { inventory: 0, wip: 0, payables: 0 },
+    onHand: { batch: 0 },
+    units: ["LOT-1 Consumed 0", "LOT-2 Consumed 0"]
+  });
 });
 
 test("force deleting an invoice with a receipt still in Draft leaves no cost layer open for its goods", async ({

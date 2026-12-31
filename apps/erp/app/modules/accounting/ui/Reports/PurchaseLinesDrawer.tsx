@@ -2,7 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { sumDecimals } from "@carbon/database/precision";
 import {
+  MoneyText,
   Drawer,
   DrawerBody,
   DrawerContent,
@@ -21,6 +23,7 @@ import { formatDate } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useMemo } from "react";
+import { useCurrencyFormatter, useQuantityFormatter } from "~/hooks";
 import type { PurchaseLinePivotLine } from "~/modules/accounting/types";
 
 // The drill-through RPC caps results at 500 lines; surface the cap when hit.
@@ -33,17 +36,6 @@ type PurchaseLinesDrawerProps = {
   lines: PurchaseLinePivotLine[] | null;
   isLoading: boolean;
 };
-
-function formatAmount(value: number): string {
-  return value.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
-
-function formatQuantity(value: number): string {
-  return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
-}
 
 /**
  * Presentational drill-through drawer for one Purchases pivot cell — mirrors
@@ -60,16 +52,13 @@ const PurchaseLinesDrawer = ({
   const { t } = useLingui();
   const { locale } = useLocale();
 
+  const money = useCurrencyFormatter();
+  const formatQuantity = useQuantityFormatter();
   const totals = useMemo(
-    () =>
-      (lines ?? []).reduce(
-        (acc, line) => {
-          acc.amount += line.amount;
-          acc.quantity += line.quantity;
-          return acc;
-        },
-        { amount: 0, quantity: 0 }
-      ),
+    () => ({
+      amount: sumDecimals((lines ?? []).map((line) => line.amount)),
+      quantity: sumDecimals((lines ?? []).map((line) => line.quantity))
+    }),
     [lines]
   );
 
@@ -149,7 +138,7 @@ const PurchaseLinesDrawer = ({
                         </p>
                       </Td>
                       <Td className="px-4 text-right tabular-nums">
-                        {formatAmount(line.amount)}
+                        <MoneyText value={line.amount} formatter={money} />
                       </Td>
                       <Td className="px-4 text-right tabular-nums">
                         {formatQuantity(line.quantity)}
@@ -163,7 +152,7 @@ const PurchaseLinesDrawer = ({
                       <Trans>Total</Trans>
                     </Td>
                     <Td className="px-4 text-right tabular-nums">
-                      {formatAmount(totals.amount)}
+                      <MoneyText value={totals.amount} formatter={money} />
                     </Td>
                     <Td className="px-4 text-right tabular-nums">
                       {formatQuantity(totals.quantity)}

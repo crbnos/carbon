@@ -169,6 +169,43 @@ const PRIVATE_READS: [string, PageId, PageId][] = [
   ["integrationConnection", "settings.integrations", "settings.printing"],
   ["supplierBankAccount", "accounting.bankAccounts", "accounting.paymentTerms"],
   ["customerBankAccount", "accounting.bankAccounts", "accounting.paymentTerms"],
+  ["bankAccount", "accounting.companyBankAccounts", "accounting.bankAccounts"],
+  [
+    "bankStatement",
+    "accounting.bankReconciliation",
+    "accounting.companyBankAccounts"
+  ],
+  [
+    "bankStatementLine",
+    "accounting.bankReconciliation",
+    "accounting.reporting"
+  ],
+  [
+    "bankReconciliation",
+    "accounting.bankReconciliation",
+    "accounting.bankAccounts"
+  ],
+  [
+    "bankReconciliationMatch",
+    "accounting.bankReconciliation",
+    "accounting.reporting"
+  ],
+  [
+    "bankReconciliationMatchStatementLine",
+    "accounting.bankReconciliation",
+    "accounting.reporting"
+  ],
+  [
+    "bankReconciliationMatchJournalLine",
+    "accounting.bankReconciliation",
+    "accounting.journalEntries"
+  ],
+  ["bankMatchingRule", "accounting.bankReconciliation", "accounting.reporting"],
+  [
+    "accountingCutoverBankItem",
+    "accounting.bankReconciliation",
+    "accounting.reporting"
+  ],
   ["timeCardEntry", "people.timecards", "people.employees"],
   ["payrollPeriodTotal", "people.payrollTotals", "people.holidays"]
 ] as const;

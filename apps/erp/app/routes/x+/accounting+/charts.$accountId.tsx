@@ -48,7 +48,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(
+  const { client, userId, companyGroupId } = await authorize(
     request,
     Permissions.Accounting.ChartOfAccounts.Edit
   );
@@ -78,11 +78,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
 
     const { id, ...d } = validation.data;
-    if (!id) throw new Error("id not found");
+    if (!id || id !== accountId) throw notFound("Account not found");
 
     const updateAccount = await upsertAccount(client, {
       id,
       ...d,
+      companyGroupId,
       number: null,
       isGroup: true,
       consolidatedRate: "Average",
@@ -113,11 +114,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   const { id, ...d } = validation.data;
-  if (!id) throw new Error("id not found");
+  if (!id || id !== accountId) throw notFound("Account not found");
 
   const updateAccount = await upsertAccount(client, {
     id,
     ...d,
+    companyGroupId,
     parentId: d.parentId || undefined,
     customFields: setCustomFields(formData),
     updatedBy: userId
@@ -171,6 +173,7 @@ export default function EditChartOfAccountsRoute() {
     parentId: account?.parentId ?? undefined,
     isGroup: account?.isGroup ?? false,
     accountType: account?.accountType ?? undefined,
+    cashFlowCategory: account?.cashFlowCategory ?? undefined,
     class: account?.class ?? "Asset",
     incomeBalance: account?.incomeBalance ?? "Balance Sheet",
     consolidatedRate: account?.consolidatedRate ?? "Average",

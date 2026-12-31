@@ -82,11 +82,30 @@ function ItemTypeLabel({ type }: { type: string }) {
   }
 }
 
-/** An account default that is empty or names an inactive account. The other
- *  kind is a Migration Clearing account that is not an Equity posting
- *  account (status `migration-clearing-wrong-kind`). */
+/** Empty or inactive defaults have a separate message from incompatible accounts. */
 function isUnsetDefault(item: ActivationCheckItem) {
   return item.status === null || item.status === "Inactive";
+}
+
+function DefaultProblem({ item }: { item: ActivationCheckItem }) {
+  switch (item.status) {
+    case "Inactive":
+      return <Trans>(inactive account)</Trans>;
+    case "group-account":
+      return <Trans>(account group)</Trans>;
+    case "invalid-bank-account":
+      return <Trans>(requires a Bank or Cash posting account)</Trans>;
+    case "invalid-sales-account":
+    case "invalid-shipping-revenue-account":
+      return <Trans>(requires a Revenue posting account)</Trans>;
+    case "shipping-same-as-sales":
+      return <Trans>(same account as Sales)</Trans>;
+    case "retained-earnings-not-equity":
+    case "migration-clearing-wrong-kind":
+      return <Trans>(requires an Equity posting account)</Trans>;
+    default:
+      return null;
+  }
 }
 
 /** A blocking document's or job's status, as its own pages show it. */
@@ -190,7 +209,7 @@ function ReadinessCheckRow({
   const label = (() => {
     switch (check.key) {
       case "account-defaults":
-        return t`Every account default is set`;
+        return t`Required account defaults are set`;
       case "fiscal-settings":
         return t`Fiscal year and base currency are set`;
       case "cutover-date":
@@ -223,16 +242,10 @@ function ReadinessCheckRow({
                 >
                   {defaultLabels.get(item.id) ?? item.readableId}
                 </Link>
-                {item.status === "Inactive" && (
+                {item.status && (
                   <span className="text-muted-foreground">
                     {" "}
-                    <Trans>(inactive account)</Trans>
-                  </span>
-                )}
-                {!isUnsetDefault(item) && (
-                  <span className="text-muted-foreground">
-                    {" "}
-                    <Trans>(not an Equity posting account)</Trans>
+                    <DefaultProblem item={item} />
                   </span>
                 )}
               </li>
@@ -275,6 +288,20 @@ function useCheckDetail(check: ActivationCheck): string | null {
       const wrongKind = check.reasons.includes("migration-clearing-wrong-kind");
       return [
         unset ? t`Set these account defaults to an active account.` : "",
+        check.reasons.includes("group-account")
+          ? t`Choose a posting account for each default that uses a group.`
+          : "",
+        check.reasons.includes("invalid-bank-account")
+          ? t`Set each bank default to an active Bank or Cash posting account.`
+          : "",
+        check.reasons.includes("invalid-sales-account") ||
+        check.reasons.includes("invalid-shipping-revenue-account") ||
+        check.reasons.includes("shipping-same-as-sales")
+          ? t`Choose different active Revenue posting accounts for Sales and Shipping Revenue.`
+          : "",
+        check.reasons.includes("retained-earnings-not-equity")
+          ? t`Set Retained Earnings to an active Equity posting account.`
+          : "",
         wrongKind
           ? t`Set the Migration Clearing account to an active Equity account that is not a group.`
           : ""

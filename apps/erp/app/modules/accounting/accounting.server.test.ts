@@ -4,12 +4,17 @@
 
 import { claims, testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
+import { defaultAccountValidator } from "~/modules/accounting/accounting.models";
 import {
+  createAccount,
   createFiscalYearPeriods,
   importChartOfAccounts,
+  previewChartOfAccountsImport,
   reopenPeriod,
   reverseJournalEntry,
-  saveJournalEntry
+  saveJournalEntry,
+  updateAccount,
+  updateDefaultAccounts
 } from "~/modules/accounting/accounting.server";
 import { accountMoveRefusal } from "~/modules/accounting/accounting.utils";
 
@@ -57,35 +62,125 @@ describe("saveJournalEntry", () => {
   });
 });
 
-describe("importChartOfAccounts", () => {
-  const importAs = (permissions: ReturnType<typeof accountingWithout>) =>
-    importChartOfAccounts(context(permissions), {
-      chart: [
-        {
-          line: 2,
-          number: "1000",
-          name: "Cash",
-          class: "Asset",
-          accountType: null,
-          group: "Current Assets"
-        }
-      ],
-      defaults: [{ line: 2, key: "bankCash", number: "1000" }],
-      resolutions: { targets: {} }
-    });
+it("refuses a posting account with an incompatible class on create and update", () => {
+  const account = {
+    name: "Credit Card",
+    accountType: "Credit Card",
+    incomeBalance: "Balance Sheet",
+    class: "Asset",
+    consolidatedRate: "Current"
+  };
+  for (const operation of [createAccount, updateAccount]) {
+    const input =
+      operation === createAccount ? account : { ...account, id: "acc-1" };
+    expect(operation.input.safeParse(input).success).toBe(false);
+    expect(
+      operation.input.safeParse({ ...input, class: "Liability" }).success
+    ).toBe(true);
+  }
+});
+
+it("accepts null to clear only the six legacy project and service defaults", () => {
+  const input = Object.fromEntries(
+    Object.keys(defaultAccountValidator.shape).map((key) => [key, key])
+  );
+  const schema = updateDefaultAccounts.input;
+  for (const key of [
+    "projectWorkInProgressAccount",
+    "contractLossProvisionAccount",
+    "projectExpenseAccount",
+    "warrantyExpenseAccount",
+    "costOfServiceAccount",
+    "serviceRevenueAccount"
+  ]) {
+    const { [key]: _, ...omitted } = input;
+    expect(schema.parse(omitted)).toEqual(omitted);
+    expect(schema.parse({ ...input, [key]: "" })[key]).toBe("");
+    expect(schema.parse({ ...input, [key]: null })[key]).toBe("");
+    for (const value of [123, [], {}]) {
+      expect(schema.safeParse({ ...input, [key]: value }).success).toBe(false);
+    }
+  }
+  for (const patch of [
+    { salesAccount: null },
+    { salesAccount: undefined },
+    { scrapAccount: null }
+  ]) {
+    expect(schema.safeParse({ ...input, ...patch }).success).toBe(false);
+  }
+});
+
+describe("chart of accounts import", () => {
+  const input = {
+    chart: [
+      {
+        line: 2,
+        number: "1000",
+        name: "Cash",
+        class: "Asset" as const,
+        accountType: null,
+        group: "Current Assets"
+      }
+    ],
+    defaults: [{ line: 2, key: "bankCash", number: "1000" }],
+    resolutions: { targets: {} }
+  };
+  const write = {
+    ...input,
+    dryRun: false as const,
+    confirmationToken: "confirmation"
+  };
 
   // The posting rewrites the default accounts and the asset classes as the system.
-  it.each(["accounting.defaultAccounts", "accounting.assetClasses"])(
-    "refuses a role without %s, before the import runs",
-    async (page) => {
-      const result = await importAs(accountingWithout(page));
-      expect(result).toBeRefused({ category: "forbidden" });
-    }
-  );
+  it.each([
+    "accounting.chartOfAccounts",
+    "accounting.defaultAccounts",
+    "accounting.assetClasses"
+  ])("refuses both preview and apply without %s", async (page) => {
+    const ctx = context(accountingWithout(page));
+    expect(await previewChartOfAccountsImport(ctx, input)).toBeRefused({
+      category: "forbidden"
+    });
+    expect(await importChartOfAccounts(ctx, write)).toBeRefused({
+      category: "forbidden"
+    });
+  });
 
   it("admits a role with all three pages", async () => {
-    const result = await importAs(accountingWithout());
+    const result = await importChartOfAccounts(context(), write);
     expect(result.isErr() && result.error.category).not.toBe("forbidden");
+  });
+
+  it("refuses a write marked dry run or missing its confirmation", () => {
+    expect(
+      importChartOfAccounts.input.safeParse({ ...write, dryRun: true }).success
+    ).toBe(false);
+    expect(
+      importChartOfAccounts.input.safeParse({ ...input, dryRun: false }).success
+    ).toBe(false);
+    expect(
+      importChartOfAccounts.input.safeParse({
+        ...input,
+        confirmationToken: "confirmation"
+      }).success
+    ).toBe(false);
+    expect(
+      previewChartOfAccountsImport.input.safeParse({ ...input, dryRun: false })
+        .success
+    ).toBe(false);
+  });
+
+  it("cannot assign two accounts to the same chart line", async () => {
+    const chart = [
+      ...input.chart,
+      { ...input.chart[0]!, number: "2000", name: "Other" }
+    ];
+    expect(
+      await previewChartOfAccountsImport(context(), { ...input, chart })
+    ).toBeRefused("Validation");
+    expect(
+      await importChartOfAccounts(context(), { ...write, chart })
+    ).toBeRefused("Validation");
   });
 });
 

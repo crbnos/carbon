@@ -6,6 +6,34 @@ import type { KyselyDatabase } from "@carbon/database/client";
 import { type Kysely, sql } from "kysely";
 
 /**
+ * A backup can predate the repair for zero-cost FIFO and LIFO output. Use
+ * the migration's proof after all ledgers load. The view excludes issued
+ * units, paid jobs and receipts that already have a layer.
+ */
+export async function restoreZeroCostJobReceipts(
+  trx: Kysely<KyselyDatabase>,
+  companyId: string
+): Promise<void> {
+  await sql`
+    INSERT INTO "costLedger" (
+      "companyId", "documentId", "itemId", "projectId", "postingDate", "createdAt",
+      "trackedEntityId", "externalDocumentId", quantity, "remainingQuantity", cost,
+      "documentType", "itemLedgerType", "costLedgerType", adjustment
+    )
+    SELECT r."companyId", r."documentId", r."itemId", r."projectId", r."postingDate",
+           r."createdAt", r."trackedEntityId", r.id, r.quantity, r.quantity, 0,
+           'Job Receipt', 'Positive Adjmt.', 'Direct Cost', false
+    FROM util.unlayered_zero_cost_job_receipts r
+    WHERE r."companyId" = ${companyId}
+      AND NOT EXISTS (
+        SELECT 1 FROM "costLedger" cl
+        WHERE cl."companyId" = r."companyId" AND cl."documentId" = r."documentId"
+          AND cl."documentType" = 'Job Receipt' AND cl."externalDocumentId" = r.id
+      )
+  `.execute(trx);
+}
+
+/**
  * Recomputes `receipt.inspectionStatus` and `receipt.rejectedAtInspection` for
  * every receipt of the company that has inspection lots, after a load. The
  * refresh normally runs from an interceptor on `inspection`, which a load with

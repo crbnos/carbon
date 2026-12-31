@@ -10,6 +10,7 @@ import { validator } from "@carbon/form";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { z } from "zod";
+import { useCurrencyDecimals } from "~/hooks/useCurrencies";
 import {
   currencyFormValidator,
   exchangeRateOverrideValidator
@@ -109,12 +110,13 @@ export default function EditExchangeRateRoute() {
   const { currency, rate, rateSource, exchangeRateHistory } =
     useLoaderData<typeof loader>();
 
+  const configuredDecimals = useCurrencyDecimals(currency?.code);
   const initialValues = {
     id: currency?.id ?? undefined,
     name: currency?.currencyCode?.name ?? "",
     code: currency?.code ?? "",
     historicalExchangeRate: currency?.historicalExchangeRate ?? undefined,
-    decimalPlaces: currency?.decimalPlaces ?? 2,
+    decimalPlaces: currency?.decimalPlaces ?? configuredDecimals,
     ...getCustomFields(currency?.customFields)
   };
 

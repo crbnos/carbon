@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { cn } from "@carbon/react";
+import { MoneyText, cn } from "@carbon/react";
 import type {
   ReportColumnGranularity,
   ReportPeriodBucket
@@ -26,7 +26,7 @@ import {
   useRovingTreeFocus,
   useTree
 } from "~/components/TreeView";
-import { useRealtime, useUrlParams } from "~/hooks";
+import { useCurrencyFormatter, useRealtime, useUrlParams } from "~/hooks";
 import type { LedgerPath } from "~/modules/accounting/accounting.utils";
 import type { ChartPeriodSeries } from "~/modules/accounting/types";
 import { NET_INCOME_ACCOUNT_ID } from "~/modules/accounting/types";
@@ -55,18 +55,11 @@ type MultiPeriodStatementTreeProps = {
   /** When true, cells show the bucket's translated balance instead */
   showTranslated?: boolean;
   parentCurrency?: string | null;
+  nativeCurrency?: string | null;
   search: string;
   /** When provided, clicking a leaf account opens its ledger drill-down */
   ledgerPath?: LedgerPath;
 };
-
-function formatCurrency(value: number | null | undefined): string {
-  if (value == null) return "-";
-  return value.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
 
 export function getPeriodColumnLabel(
   bucket: ReportPeriodBucket,
@@ -120,6 +113,7 @@ const MultiPeriodStatementTree = memo(
     columns,
     measure,
     showTranslated = false,
+    nativeCurrency,
     parentCurrency,
     search,
     ledgerPath
@@ -128,6 +122,9 @@ const MultiPeriodStatementTree = memo(
     const { isPhone, estimatedRowHeight, stepper, visiblePeriods } =
       usePeriodStep(periods, columns);
     const { locale } = useLocale();
+    const money = useCurrencyFormatter({
+      currency: (showTranslated ? parentCurrency : nativeCurrency) ?? undefined
+    });
     useRealtime("journal");
     const navigate = useNavigate();
     const [params] = useUrlParams();
@@ -382,7 +379,11 @@ const MultiPeriodStatementTree = memo(
                       )}
                       style={{ width: PERIOD_COLUMN_WIDTH }}
                     >
-                      {formatCurrency(value)}
+                      {value == null ? (
+                        "-"
+                      ) : (
+                        <MoneyText value={value} formatter={money} />
+                      )}
                     </span>
                   );
                 })}

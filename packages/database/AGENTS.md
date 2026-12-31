@@ -11,9 +11,8 @@ cd packages/database && pnpm exec vitest list
 cd packages/database && pnpm exec vitest list src/access
 ```
 
-- The exports that need a real database are tested in `tests/integration/`, by module: mostly `platform/` (rows, sequences, authz sync, events, the dataset wipe), `accounting/`, `quality/`, `inventory/` and `production/`.
-- What Postgres alone decides (policies, RLS helpers, SQL functions) is in `tests/integration/sql/`.
-- A subpath whose rule is shared with another package is pinned there too: `packages/utils/src/field-registry.test.ts`, `packages/ee/src/workflows/seed-workflows.test.ts`.
+- Database tests live in `tests/integration/` by module. See `platform/` for rows, sequences, authz sync, events and dataset wipes, and `sql/` for policies, RLS helpers and SQL functions.
+- Shared rules also have tests in `packages/utils/src/field-registry.test.ts` and `packages/ee/src/workflows/seed-workflows.test.ts`.
 - `src/datasets/` has its own guide.
 
 ## Rules no test proves yet
@@ -30,7 +29,9 @@ cd packages/database && pnpm exec vitest list src/access
 ## Where to start reading
 
 - Previous load and daily usage: `src/refill-reads.ts`.
-- Which subpaths exist: `exports` in `package.json`. Each maps to one file.
+- Each `package.json` export maps to one file.
+- `src/banking/` parses and matches on the server. File undo checks `bankStatementLine.feedConfirmedAt`. Use `sumAtScale` for settlement and `sumDecimals` for full ledger totals.
+- GL code matching and consolidation rates live in `src/account-import.ts`.
 - A Postgres handle, the pool, a transaction: `getProcessPool`, `withTransaction` (`src/client.ts`).
 - PostgREST-shaped reads and writes over Kysely: `selectRows` (`src/rows.ts`).
 - A failed query from either client is a `DatabaseError`; `classify` gives its `kind` and `reason`, the one place a SQLSTATE is read (`src/database-error.ts`). From anything a caller holds: `describeCause` (`src/error-reason.ts`).

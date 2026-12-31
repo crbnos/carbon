@@ -8,11 +8,18 @@ import { chunkArray } from "@carbon/utils/arrays";
 import { sql } from "kysely";
 import { clearCompanyAccessCaches } from "../../../backups/access-cache";
 import {
+  assertBankRegisterCurrency,
+  ensureBankingDefaults
+} from "../../../backups/banking";
+import {
   groupConflictClause,
   rebuildDerivedGroups
 } from "../../../backups/derived-groups";
 import { openMissingJobPauses } from "../../../backups/derived-job-pauses";
-import { refreshReceiptInspectionStatuses } from "../../../backups/derived-receipts";
+import {
+  refreshReceiptInspectionStatuses,
+  restoreZeroCostJobReceipts
+} from "../../../backups/derived-receipts";
 import { applyTableRenames } from "../../../backups/renames";
 import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
@@ -27,6 +34,7 @@ import {
   filterUnpopulated,
   getCompanyTableCatalog,
   isUserScopedIdentityTable,
+  withMigrationMappingsOnly,
   RESEED_SKIPPED_TABLES,
   readBackup,
   restoreAssetsFromBackup,
@@ -137,7 +145,10 @@ export const companyImportFunction = inngest.createFunction(
 
       const catalog = await getCompanyTableCatalog(db);
       // Renamed tables move onto their current names before the gate sees them.
-      const backup = applyTableRenames(catalog, raw);
+      const backup = withMigrationMappingsOnly(
+        applyTableRenames(catalog, raw),
+        companyId
+      );
       const compatibility = assertBackupImportable(catalog, backup);
       if (!compatibility.ok) {
         throw new Error(
@@ -300,6 +311,13 @@ export const companyImportFunction = inngest.createFunction(
       const counts: Record<string, number> = {};
 
       await db.transaction().execute(async (trx) => {
+        if (importTables.some((table) => table.name === "bankAccount")) {
+          await assertBankRegisterCurrency(
+            trx,
+            companyId,
+            backup.data.bankAccount
+          );
+        }
         if (replicaMode) {
           await sql`SET LOCAL session_replication_role = 'replica'`.execute(
             trx
@@ -442,7 +460,9 @@ export const companyImportFunction = inngest.createFunction(
         // no groups yet.
         await rebuildDerivedGroups(trx, companyId);
         await refreshReceiptInspectionStatuses(trx, companyId);
+        await restoreZeroCostJobReceipts(trx, companyId);
         await openMissingJobPauses(trx, companyId);
+        await ensureBankingDefaults(trx, companyId);
       });
       await clearCompanyAccessCaches(db, companyId);
 

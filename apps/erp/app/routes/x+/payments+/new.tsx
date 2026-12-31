@@ -26,7 +26,6 @@ import { NewRecordPage } from "~/components/NewRecordPage";
 import { getDefaultAccounts } from "~/modules/accounting/accounting.service";
 import { paymentValidator } from "~/modules/invoicing/invoicing.models";
 import {
-  checkDepositDocument,
   getDepositDocuments,
   getSeedableOpenInvoices,
   getSeededDiscounts
@@ -194,24 +193,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action(args: ActionFunctionArgs) {
-  const { client, companyId } = await authorize(
+  const { api } = await authorize(
     args.request,
     Permissions.Invoicing.Payments.Create
   );
   const input = await validator(paymentValidator).request(args);
   if ("invalid" in input) return input.invalid;
-  // `createPayment` refuses the same deposit; checked here too so only that
-  // refusal lands on the "Deposit for" field, and every other one is a toast.
-  const depositError = await checkDepositDocument(
-    client,
-    companyId,
-    input.data
-  );
-  if (depositError) {
-    return validationError({ fieldErrors: { depositDocument: depositError } });
-  }
   const formData = input.formData ?? new FormData();
-  const { api } = await authorize(args.request);
   const result = await api.invoicing.createPayment({
     ...input.data,
     customFields: setCustomFields(formData, { isCreate: true }),
@@ -225,6 +213,11 @@ export async function action(args: ActionFunctionArgs) {
     financingRequestId:
       String(formData.get("financingRequestId") ?? "") || undefined
   });
+  if (result.error?.category === "validation") {
+    return validationError({
+      fieldErrors: { depositDocument: result.error.message }
+    });
+  }
   if (!result.data) {
     return respond(args.request, result).redirect(path.to.paymentNew);
   }

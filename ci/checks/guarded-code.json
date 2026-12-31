@@ -4,6 +4,18 @@
     {
       "file": "apps/erp/app/modules/accounting/accounting.service.ts",
       "functions": [
+        "lockReconciliation",
+        "completeBankReconciliation",
+        "reopenBankReconciliation"
+      ],
+      "tests": [
+        "tests/integration/accounting/banking.test.ts",
+        "tests/integration/accounting/period-close-concurrency.test.ts"
+      ]
+    },
+    {
+      "file": "apps/erp/app/modules/accounting/accounting.service.ts",
+      "functions": [
         "lockAccountingPeriod",
         "unlockAccountingPeriod",
         "setPeriodCloseStatus",
@@ -11,6 +23,11 @@
         "reopenAccountingPeriod"
       ],
       "tests": ["tests/integration/accounting/period-close-concurrency.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/accounting/accounting.service.ts",
+      "functions": ["updateDefaultAccounts"],
+      "tests": ["tests/integration/accounting/default-accounts.test.ts"]
     },
     {
       "file": "apps/erp/app/modules/accounting/accounting.service.ts",
@@ -143,6 +160,11 @@
       "file": "apps/erp/app/modules/items/items.service.ts",
       "functions": ["updateChangeNoticeAffectedItemChangeType"],
       "tests": ["tests/integration/items/change-notice-draft-discard.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/settings/settings.service.ts",
+      "functions": ["updateCompanyWithBaseCurrencyChange"],
+      "tests": ["tests/integration/settings/base-currency-change.test.ts"]
     },
     {
       "file": "apps/erp/app/modules/settings/settings.service.ts",

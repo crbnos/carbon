@@ -8,6 +8,9 @@ import type {
   getAccount,
   getAccountingPeriods,
   getAccountsList,
+  getBankAccounts,
+  getBankReconciliation,
+  getBankReconciliations,
   getCostCenters,
   getCostCentersTree,
   getCurrencies,
@@ -43,6 +46,16 @@ export type AccountIncomeBalance =
 export type AccountClass = Database["public"]["Enums"]["glAccountClass"];
 
 export type AccountType = Database["public"]["Enums"]["accountType"];
+
+export type BankAccount = Awaited<ReturnType<typeof getBankAccounts>>[number];
+
+export type BankReconciliation = Awaited<
+  ReturnType<typeof getBankReconciliation>
+>;
+
+export type BankReconciliationListItem = Awaited<
+  ReturnType<typeof getBankReconciliations>
+>[number];
 
 export type Chart = Account & Transaction;
 
@@ -437,6 +450,8 @@ export type TranslatedTransaction = Transaction & {
 export type PeriodCell = {
   netChange: number;
   balanceAtDate: number;
+  /** Unposted prior earnings in the ledger's currency, for the balance sheet drawer. */
+  yearEndClose?: number;
   translatedBalance?: number;
   translatedNetChange?: number;
   exchangeRate?: number;
@@ -521,7 +536,7 @@ export type AccountLedgerLine = {
 export type AccountLedgerSummary = {
   opening: number;
   netChange: number;
-  /** The trial balance's unposted year-end close; no ledger line shows it. */
+  /** The unposted year-end close. No ledger line shows it. */
   close?: number;
   closing: number;
 };

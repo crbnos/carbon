@@ -8,6 +8,7 @@
 // `{ data, error }`, with the refusal it gave (`@carbon/errors`).
 
 import type { Database } from "@carbon/database";
+import type { BankStatementInputLine } from "@carbon/database/banking/parse-statement";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import type { ServiceError } from "@carbon/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -154,6 +155,14 @@ export type PostingContract = {
   "post-charge": {
     input: { type?: "post" | "void"; chargeId: string };
     output: unknown;
+  };
+  "import-bank-statement-lines": {
+    input: {
+      bankAccountId: string;
+      dryRun: boolean;
+      lines: BankStatementInputLine[];
+    };
+    output: { imported: number; skipped: number };
   };
   "update-purchased-prices": {
     input:

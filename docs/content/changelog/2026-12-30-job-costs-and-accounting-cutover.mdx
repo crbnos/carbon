@@ -1,0 +1,38 @@
+---
+title: "Job costs, accounting cutover and cash flow reports"
+description: "Job closes now roll back on posting errors. Accounting imports check permissions and preserve opening inventory costs through restore."
+date: "2026-12-30"
+tags: ["accounting", "production", "inventory"]
+image: "/changelog/2026-12-30-job-costs-and-accounting-cutover.svg"
+---
+
+Before you switch on [accounting](/docs/reference/accounting), check the opening balances and confirm that your migration user can post each document type.
+
+## Job completion and close
+
+A final [job receipt](/docs/reference/jobs) needs new units to absorb remaining work in process. If a variance fails to post, `production_closeJob` returns an error and leaves the job Completed. Integrations that checked for a warning after a successful close should handle the error and retry after correcting the posting problem.
+
+## Opening balances and permissions
+
+Opening [invoices](/docs/reference/invoices) with cash settlements require Payments Edit. For memos, grant Credit Memos Edit or Supplier Credits Edit as appropriate. If a source ID identifies several customers or suppliers, specify the Carbon ID.
+
+The cutover readiness check now tests each historical journal and month for balance. To see private bank details, a reviewer needs View on both Company Bank Accounts and Bank Reconciliation. Other reviewers can use `bankOpening.passed`.
+
+## Service invoices
+
+When a service invoice posts, Carbon records partial or final billing on its lines. Invoice editors cannot change that decision. After a later void, [service revenue runs](/docs/reference/service-jobs) still accrue the unbilled balance on a partial invoice and preserve a final discount, even when a full discount left no journal. For an older void, a historical run stops before accruing more revenue if it cannot verify whether the discounted bill was final.
+
+## Financial reports
+
+[Cash flow and trial balance](/docs/reference/financial-reports) totals keep ledger precision until display. The report uses the selected company's currency or the parent currency for translated amounts.
+
+## Posting summaries
+
+Choose daily summaries for [Xero](/docs/integrations/accounting). QuickBooks Online and Rillet send individual journals. Retrying an older Xero batch keeps its members in the summary, even after you switch to individual posting.
+
+<Accordion title="Fixes">
+- Restoring a backup keeps imported opening layers and their migration checkpoints together.
+- A later invoice void preserves inventory values for earlier report dates.
+- Use the same opening statement date for every bank register before activation. [Correct conflicting dates](/docs/reference/accounting#opening-items-before-activation) before importing another feed.
+- The opening trial balance includes a payable that was still outstanding at cutoff, even if you later voided the bill.
+</Accordion>

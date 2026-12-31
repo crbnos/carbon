@@ -16,19 +16,83 @@
 
 import { MIGRATION_CLEARING_ACCOUNT_CLASS } from "./accounting-cutover.ts";
 import type { AccountDefaultColumn } from "./accounting-cutover/shared.ts";
-import { ACCOUNT_DEFAULT_COLUMNS } from "./accounting-cutover/shared.ts";
+import {
+  ACCOUNT_DEFAULT_COLUMNS,
+  isFeatureAccountDefault
+} from "./accounting-cutover/shared.ts";
+import type { CashFlowCategory } from "./cash-flow.ts";
 import { Constants } from "./constants.ts";
 import { hasDefaultFallback } from "./journal-posting-status.ts";
 import type { AccountClass } from "./ledger.ts";
 
 export type { AccountDefaultColumn };
-export { ACCOUNT_DEFAULT_COLUMNS };
+export { ACCOUNT_DEFAULT_COLUMNS, isFeatureAccountDefault };
 
 export type AccountType =
   (typeof Constants)["public"]["Enums"]["accountType"][number];
 
 export const ACCOUNT_TYPES: readonly AccountType[] =
   Constants.public.Enums.accountType;
+
+/** Leave unchanged bank and Equity choices alone when editing other defaults. */
+export const BANK_AND_EQUITY_DEFAULTS = [
+  "bankCashAccount",
+  "bankLocalCurrencyAccount",
+  "bankForeignCurrencyAccount",
+  "retainedEarningsAccount",
+  "migrationClearingAccount"
+] as const satisfies readonly AccountDefaultColumn[];
+
+/** Import and activation check these accounts against their posting roles. */
+export const VALIDATED_DEFAULTS = [
+  ...BANK_AND_EQUITY_DEFAULTS,
+  "salesAccount",
+  "salesShippingRevenueAccount"
+] as const satisfies readonly AccountDefaultColumn[];
+
+/** Check a posting default. Imported leaves and picker options are already active leaves. */
+export function defaultAccountError(
+  role: (typeof VALIDATED_DEFAULTS)[number],
+  account:
+    | (Pick<ChartAccount, "accountType" | "class"> &
+        Partial<Pick<ChartAccount, "active" | "isGroup" | "incomeBalance">>)
+    | undefined,
+  isSalesAccount = false
+) {
+  const leaf = account && account.active !== false && !account.isGroup;
+  if (role === "salesAccount" || role === "salesShippingRevenueAccount") {
+    if (role === "salesShippingRevenueAccount" && isSalesAccount) {
+      return "shipping-same-as-sales";
+    }
+    // The importer derives incomeBalance from the class. Check both on saved rows.
+    if (
+      leaf &&
+      account.class === "Revenue" &&
+      (account.incomeBalance === undefined ||
+        account.incomeBalance === "Income Statement")
+    ) {
+      return null;
+    }
+    return role === "salesAccount"
+      ? "invalid-sales-account"
+      : "invalid-shipping-revenue-account";
+  }
+  if (role === "migrationClearingAccount") {
+    return leaf && account.class === MIGRATION_CLEARING_ACCOUNT_CLASS
+      ? null
+      : "migration-clearing-not-equity";
+  }
+  if (role === "retainedEarningsAccount") {
+    return leaf && account.class === "Equity"
+      ? null
+      : "retained-earnings-not-equity";
+  }
+  return leaf &&
+    account.class === "Asset" &&
+    (account.accountType === "Bank" || account.accountType === "Cash")
+    ? null
+    : "invalid-bank-account";
+}
 
 /** The type a row gets when the chart file gives none. */
 const DEFAULT_ACCOUNT_TYPE_BY_CLASS: Record<AccountClass, AccountType> = {
@@ -38,6 +102,16 @@ const DEFAULT_ACCOUNT_TYPE_BY_CLASS: Record<AccountClass, AccountType> = {
   Revenue: "Income",
   Expense: "Expense"
 };
+
+/** Match the seeded chart when creating an account or changing its class. */
+export function consolidatedRateForClass(
+  accountClass: AccountClass
+): "Historical" | "Average" | "Current" {
+  if (accountClass === "Equity") return "Historical";
+  return incomeBalanceOf(accountClass) === "Income Statement"
+    ? "Average"
+    : "Current";
+}
 
 export function incomeBalanceOf(
   accountClass: AccountClass
@@ -127,9 +201,14 @@ export const ROLE_NAMES = {
   realizedExchangeLossAccount: "Realized Exchange Loss"
 } as const satisfies Record<AccountDefaultColumn, string>;
 
-/** The roles activation readiness demands: every default with no fallback. */
+/** A feature posting checks its own account, and fallback roles can post without one. */
+export function isRequiredDefault(role: AccountDefaultColumn): boolean {
+  return !hasDefaultFallback(role) && !isFeatureAccountDefault(role);
+}
+
+/** Chart imports require the same default roles as activation. */
 export function requiredRoles(): AccountDefaultColumn[] {
-  return ACCOUNT_DEFAULT_COLUMNS.filter((role) => !hasDefaultFallback(role));
+  return ACCOUNT_DEFAULT_COLUMNS.filter(isRequiredDefault);
 }
 
 /**
@@ -164,6 +243,8 @@ export type AccountReference = { table: string; column: string } & (
  * keeping the target's own row.
  */
 export const REFERENCE_POLICY: readonly AccountReference[] = [
+  { table: "bankAccount", column: "glAccountId", policy: "repoint" },
+  { table: "bankMatchingRule", column: "targetAccountId", policy: "repoint" },
   { table: "shippingMethod", column: "carrierAccountId", policy: "repoint" },
   { table: "purchaseOrderLine", column: "accountId", policy: "repoint" },
   // A rejected amendment can restore this saved line after the import.
@@ -315,7 +396,23 @@ export function classOfAccountType(type: AccountType): AccountClass {
   return CLASS_OF_TYPE[type];
 }
 
+/** A register posts to a Bank or Cash asset or a Credit Card liability. */
+export function isBankRegisterAccount(
+  account: Pick<ChartAccount, "class" | "accountType">
+) {
+  const { accountType } = account;
+  return (
+    (accountType === "Bank" ||
+      accountType === "Cash" ||
+      accountType === "Credit Card") &&
+    account.class === classOfAccountType(accountType)
+  );
+}
+
 const key = (value: string) => value.trim().toLowerCase();
+
+/** Use only for matching. Preserve the customer's original number in the chart. */
+export const accountNumberKey = key;
 
 /** One row of the customer's chart of accounts. Values are trimmed. */
 export type ChartImportRow = {
@@ -325,6 +422,8 @@ export type ChartImportRow = {
   name: string;
   class: AccountClass | null;
   accountType: AccountType | null;
+  /** Absent keeps a claimed account's override. Null restores its type's default. */
+  cashFlowCategory?: CashFlowCategory | null;
   group: string;
 };
 
@@ -343,6 +442,7 @@ export type ChartAccount = {
   name: string;
   class: AccountClass | null;
   accountType: AccountType | null;
+  cashFlowCategory?: CashFlowCategory | null;
   incomeBalance: "Balance Sheet" | "Income Statement";
   parentId: string | null;
   isGroup: boolean;
@@ -355,6 +455,12 @@ export type AccountUsage = {
   movableReferencesByCompany: Record<string, number>;
   /** Rows it never moves (posted history). None exist before activation. */
   historyReferences: number;
+  /** Even an inactive register reserves its company's posting account. */
+  bankRegisters?: {
+    companyId: string;
+    active: boolean;
+    hasActivity: boolean;
+  }[];
 };
 
 export type AccountImportCompany = {
@@ -393,6 +499,7 @@ export type AccountImportError =
   | { code: "duplicate-number"; line: number; firstLine: number; value: string }
   | { code: "duplicate-name"; line: number; firstLine: number; value: string }
   | { code: "missing-class"; line: number }
+  | { code: "cash-flow-on-income-statement"; line: number }
   | {
       code: "class-type-mismatch";
       line: number;
@@ -404,7 +511,21 @@ export type AccountImportError =
   | { code: "duplicate-default"; line: number; firstLine: number; key: string }
   | { code: "default-not-in-chart"; line: number; value: string }
   | { code: "default-missing"; key: string }
+  | {
+      code: "omitted-default-in-use";
+      key: AccountDefaultColumn;
+      companyId: string;
+      accountId: string;
+    }
   | { code: "migration-clearing-not-equity"; line: number }
+  | { code: "retained-earnings-not-equity"; line: number }
+  | { code: "invalid-bank-account"; line: number }
+  | { code: "invalid-bank-register"; line: number }
+  | { code: "bank-register-conflict"; line: number }
+  | { code: "bank-register-has-activity"; accountId: string }
+  | { code: "invalid-sales-account"; line: number }
+  | { code: "invalid-shipping-revenue-account"; line: number }
+  | { code: "shipping-same-as-sales"; line: number }
   | { code: "account-has-history"; accountId: string }
   | { code: "target-not-in-chart"; accountId: string; line: number };
 
@@ -414,6 +535,7 @@ type ChartChange = {
   name: string;
   class: AccountClass;
   accountType: AccountType;
+  cashFlowCategory: CashFlowCategory | null;
   group: string;
 };
 
@@ -435,7 +557,7 @@ export type AccountImportPlan = {
     companyIds: string[];
     targetLine: number | null;
   }[];
-  /** Every default role, the same in every company; null clears it. */
+  /** Supplied rows apply to the group. A blank clears, an omitted role stays per company. */
   roleMoves: { role: AccountDefaultColumn; toLine: number | null }[];
   /** Every fixed asset class of every company, with all its accounts. */
   assetClassMoves: {
@@ -507,7 +629,7 @@ function indexChart(rows: ChartImportRow[], errors: AccountImportError[]) {
 
 /**
  * 2. The defaults: every key known, once, and every number in the chart.
- * Returns the chart line each key names; null for a key left blank.
+ * Track supplied keys separately so a mistyped number never counts as an omitted row.
  */
 function resolveDefaults(
   rows: DefaultImportRow[],
@@ -561,7 +683,7 @@ function resolveDefaults(
       errors.push({ code: "default-missing", key: k });
     }
   }
-  return targetByKey;
+  return { targetByKey, keyLine };
 }
 
 /**
@@ -658,7 +780,7 @@ export function planAccountImport(
   const assetClassNames = [
     ...new Set(ctx.fixedAssetClasses.map((c) => c.name))
   ];
-  const targetByKey = resolveDefaults(
+  const { targetByKey, keyLine } = resolveDefaults(
     defaultRows,
     assetClassNames,
     lineByNumber,
@@ -673,9 +795,16 @@ export function planAccountImport(
 
   // 5. Every other Carbon leaf goes: deleted when nothing uses it, else
   // merged into the row the review picks.
+  const kept = new Set(claimByLine.values());
   for (const leaf of leafById.values()) {
-    if (decided.has(leaf.id)) continue;
+    if (kept.has(leaf.id)) continue;
     const usage = usageOf(leaf.id);
+    // A default can merge a register automatically, before the review picks a target.
+    if (usage.bankRegisters?.some((b) => b.hasActivity)) {
+      errors.push({ code: "bank-register-has-activity", accountId: leaf.id });
+      continue;
+    }
+    if (decided.has(leaf.id)) continue;
     const companyIds = Object.entries(usage.movableReferencesByCompany)
       .filter(([, count]) => count > 0)
       .map(([companyId]) => companyId)
@@ -725,8 +854,20 @@ export function planAccountImport(
       });
       continue;
     }
+    if (
+      row.cashFlowCategory &&
+      incomeBalanceOf(rowClass) === "Income Statement"
+    ) {
+      errors.push({ code: "cash-flow-on-income-statement", line: row.line });
+    }
     classByLine.set(row.line, rowClass);
   }
+
+  // A final chart line can keep its own register and receive several others.
+  const registerSources = Map.groupBy(
+    merges.filter((m) => usageOf(m.sourceId).bankRegisters?.length),
+    (m) => m.targetLine
+  );
 
   // 7. Kept rows update their account; the rest are created.
   for (const row of chartRows) {
@@ -734,6 +875,13 @@ export function planAccountImport(
     if (!rowClass) continue;
     const accountId = claimByLine.get(row.line);
     const account = accountId ? accountById.get(accountId) : undefined;
+    if (
+      account &&
+      account.class !== rowClass &&
+      usageOf(account.id).historyReferences > 0
+    ) {
+      errors.push({ code: "account-has-history", accountId: account.id });
+    }
     // A claimed account keeps its type when the row gives none and the class
     // still fits it.
     const accountType =
@@ -742,14 +890,52 @@ export function planAccountImport(
       classOfAccountType(account.accountType) === rowClass
         ? account.accountType
         : DEFAULT_ACCOUNT_TYPE_BY_CLASS[rowClass]);
+    const sources = registerSources.get(row.line)?.map((m) => m.sourceId) ?? [];
+    if (accountId && usageOf(accountId).bankRegisters?.length)
+      sources.push(accountId);
+    if (sources.length) {
+      const registers = sources.flatMap(
+        (id) => usageOf(id).bankRegisters ?? []
+      );
+      if (
+        sources.some((id) => accountById.get(id)?.class !== rowClass) ||
+        (registers.some((b) => b.active) &&
+          !isBankRegisterAccount({ class: rowClass, accountType }))
+      ) {
+        errors.push({ code: "invalid-bank-register", line: row.line });
+      }
+      if (
+        new Set(registers.map((b) => b.companyId)).size !== registers.length
+      ) {
+        errors.push({ code: "bank-register-conflict", line: row.line });
+      }
+    }
     const change: ChartChange = {
       line: row.line,
       number: row.number,
       name: row.name,
       class: rowClass,
       accountType,
+      cashFlowCategory:
+        incomeBalanceOf(rowClass) === "Income Statement"
+          ? null
+          : row.cashFlowCategory === undefined
+            ? (account?.cashFlowCategory ?? null)
+            : row.cashFlowCategory,
       group: row.group
     };
+    for (const role of VALIDATED_DEFAULTS) {
+      if (targetByKey.get(role) !== row.line) continue;
+      const code = defaultAccountError(
+        role,
+        change,
+        targetByKey.get("salesAccount") === row.line
+      );
+      // A single account may serve all three bank roles.
+      if (code && !errors.some((e) => e.code === code && e.line === row.line)) {
+        errors.push({ code, line: row.line });
+      }
+    }
     if (!accountId || !account) {
       plan.creates.push(change);
       continue;
@@ -762,17 +948,34 @@ export function planAccountImport(
       (account.number ?? "") !== row.number ||
       account.name !== row.name ||
       account.class !== rowClass ||
+      account.incomeBalance !== incomeBalanceOf(rowClass) ||
       account.accountType !== accountType ||
+      (account.cashFlowCategory ?? null) !== change.cashFlowCategory ||
       key(currentGroup) !== key(row.group) ||
       !account.active;
     if (changed) plan.updates.push({ ...change, accountId });
   }
 
   // 8. Defaults and fixed asset classes, for every company of the group.
-  plan.roleMoves = ACCOUNT_DEFAULT_COLUMNS.map((role) => ({
-    role,
-    toLine: targetByKey.get(role) ?? null
-  }));
+  for (const role of ACCOUNT_DEFAULT_COLUMNS) {
+    const toLine = targetByKey.get(role);
+    if (toLine !== undefined) {
+      plan.roleMoves.push({ role, toLine });
+    } else if (!keyLine.has(role) && !isRequiredDefault(role)) {
+      // A missing row cannot authorize deleting or redirecting a sibling's default.
+      for (const { id: companyId } of ctx.companies) {
+        const accountId = ctx.defaultsByCompany[companyId]?.[role];
+        if (accountId && !kept.has(accountId)) {
+          errors.push({
+            code: "omitted-default-in-use",
+            key: role,
+            companyId,
+            accountId
+          });
+        }
+      }
+    }
+  }
   for (const fac of ctx.fixedAssetClasses) {
     const toLines: Partial<Record<FixedAssetClassColumn, number>> = {};
     for (const column of FIXED_ASSET_CLASS_COLUMNS) {
@@ -814,18 +1017,7 @@ export function planAccountImport(
     }
   }
 
-  // 10. Migration Clearing must be Equity.
-  const clearingLine = targetByKey.get("migrationClearingAccount");
-  if (
-    clearingLine !== null &&
-    clearingLine !== undefined &&
-    classByLine.has(clearingLine) &&
-    classByLine.get(clearingLine) !== MIGRATION_CLEARING_ACCOUNT_CLASS
-  ) {
-    errors.push({ code: "migration-clearing-not-equity", line: clearingLine });
-  }
-
-  // 11. The companies whose documents or journals move.
+  // 10. The companies whose documents or journals move.
   for (const company of ctx.companies) {
     let repointedReferences = 0;
     for (const merge of merges) {

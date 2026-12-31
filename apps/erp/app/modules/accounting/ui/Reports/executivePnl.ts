@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { sumDecimals } from "@carbon/database/precision";
 import type { ChartPeriodSeries, PeriodCell } from "~/modules/accounting/types";
 import { NET_INCOME_ACCOUNT_ID } from "~/modules/accounting/types";
 
@@ -106,39 +107,42 @@ export function computeExecutivePnl(
 ): ExecutivePnlRow[] {
   const showTranslated = options.showTranslated ?? false;
 
-  const zero = (): Record<string, number> =>
-    Object.fromEntries(bucketKeys.map((key) => [key, 0]));
-
-  const sums: Record<BaseCategory, Record<string, number>> = {
-    revenue: zero(),
-    cogs: zero(),
-    operatingExpenses: zero(),
-    otherIncome: zero(),
-    otherExpense: zero(),
-    tax: zero()
-  };
-
-  for (const account of accounts) {
-    const category = categoryOf(account);
-    if (!category) continue;
-    for (const key of bucketKeys) {
-      sums[category][key] += cellValue(account.periods?.[key], showTranslated);
-    }
-  }
-
   const derive = (fn: (key: string) => number): Record<string, number> =>
     Object.fromEntries(bucketKeys.map((key) => [key, fn(key)]));
 
-  const grossProfit = derive((k) => sums.revenue[k]! - sums.cogs[k]!);
-  const operatingIncome = derive(
-    (k) => grossProfit[k]! - sums.operatingExpenses[k]!
+  const byCategory = Map.groupBy(accounts, categoryOf);
+  const sumCategory = (category: BaseCategory) => {
+    const leaves = byCategory.get(category) ?? [];
+    return derive((key) =>
+      sumDecimals(
+        leaves.map((account) =>
+          cellValue(account.periods?.[key], showTranslated)
+        )
+      )
+    );
+  };
+  const sums = {
+    revenue: sumCategory("revenue"),
+    cogs: sumCategory("cogs"),
+    operatingExpenses: sumCategory("operatingExpenses"),
+    otherIncome: sumCategory("otherIncome"),
+    otherExpense: sumCategory("otherExpense"),
+    tax: sumCategory("tax")
+  };
+
+  const grossProfit = derive((k) =>
+    sumDecimals([sums.revenue[k]!, -sums.cogs[k]!])
   );
-  const netIncome = derive(
-    (k) =>
-      operatingIncome[k]! +
-      sums.otherIncome[k]! -
-      sums.otherExpense[k]! -
-      sums.tax[k]!
+  const operatingIncome = derive((k) =>
+    sumDecimals([grossProfit[k]!, -sums.operatingExpenses[k]!])
+  );
+  const netIncome = derive((k) =>
+    sumDecimals([
+      operatingIncome[k]!,
+      sums.otherIncome[k]!,
+      -sums.otherExpense[k]!,
+      -sums.tax[k]!
+    ])
   );
 
   const marginsOf = (

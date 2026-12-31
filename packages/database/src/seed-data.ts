@@ -519,6 +519,15 @@ export const sequences = [
     step: 1
   },
   {
+    table: "bankReconciliation",
+    name: "Bank Reconciliation",
+    prefix: "BR-",
+    suffix: null,
+    next: 0,
+    size: 6,
+    step: 1
+  },
+  {
     table: "depreciationRun",
     name: "Depreciation Run",
     prefix: "DR",
@@ -2499,6 +2508,16 @@ export const periodCloseTaskDefinitions = [
     taskType: "Auto",
     autoCheckKey: "draft-journals",
     sortOrder: 2,
+    required: true,
+    severity: "Blocker",
+    active: true,
+    isSystem: true
+  },
+  {
+    name: "Reconcile bank accounts",
+    taskType: "Auto",
+    autoCheckKey: "bank-reconciliation-complete",
+    sortOrder: 3,
     required: true,
     severity: "Blocker",
     active: true,

@@ -591,6 +591,37 @@ const OVERRIDES: Record<string, Tool["permission"]> = {
     EDIT,
     ["invoicing.salesInvoices", "Create"],
     ["service.jobs", "Edit"]
+  ),
+  // Pre-cutover PO receipts create both Purchase Orders and Receipts.
+  purchasing_importOpeningPurchaseReceipts: allOf(
+    ["view", "create"],
+    ["inventory.receipts", "Create"],
+    ["purchasing.purchaseOrders", "Create"]
+  ),
+  // Accounting cutover operations gate on `accountingActivationGate`
+  // (`accounting.reporting` OR `settings.accounting`, matching the wizard).
+  accounting_getCutoverReadiness: readAny(
+    "accounting.reporting",
+    "settings.accounting"
+  ),
+  accounting_getMigrationClearing: readAny(
+    "accounting.reporting",
+    "settings.accounting"
+  ),
+  accounting_saveOpeningTrialBalance: choice(
+    "Edit",
+    "accounting.reporting",
+    "settings.accounting"
+  ),
+  accounting_setCutoverItemCost: choice(
+    "Edit",
+    "accounting.reporting",
+    "settings.accounting"
+  ),
+  accounting_enableAccountingCutover: choice(
+    "Edit",
+    "accounting.reporting",
+    "settings.accounting"
   )
 };
 

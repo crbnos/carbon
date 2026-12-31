@@ -371,6 +371,7 @@ export const PAYMENTS: PaymentSpec[] = [
     customer: "Cedar Valley Hydraulics",
     dateOffset: -44,
     amount: 345,
+    paymentMethod: "ACH",
     reference: "ACH 3308-4410",
     applies: [{ invoiceKey: "paid", amount: 345 }]
   },
@@ -380,6 +381,8 @@ export const PAYMENTS: PaymentSpec[] = [
     customer: "Dominion Ag Equipment",
     dateOffset: -9,
     amount: 78,
+    paymentMethod: "Check",
+    checkNumber: "5561",
     reference: "CHK 5561",
     applies: [{ invoiceKey: "partial", amount: 78 }]
   },
@@ -399,6 +402,7 @@ export const PAYMENTS: PaymentSpec[] = [
     supplier: "Midway Bearing & Seal",
     dateOffset: -31,
     amount: 118.2,
+    paymentMethod: "ACH",
     reference: "ACH 6120-7734",
     applies: [{ invoiceKey: "paid", amount: 118.2 }]
   },
@@ -408,6 +412,8 @@ export const PAYMENTS: PaymentSpec[] = [
     supplier: "Midway Bearing & Seal",
     dateOffset: -13,
     amount: 140,
+    paymentMethod: "Check",
+    checkNumber: "30871",
     reference: "CHK 30871",
     applies: [{ invoiceKey: "partial", amount: 140 }]
   },
@@ -430,6 +436,8 @@ export const PAYMENTS: PaymentSpec[] = [
     customer: "Granite State Instruments",
     dateOffset: -1,
     amount: 360,
+    paymentMethod: "Check",
+    checkNumber: "30912",
     reference: "Check 30912 — 316 plate",
     applies: []
   },
@@ -440,6 +448,7 @@ export const PAYMENTS: PaymentSpec[] = [
     supplier: "Rock River Metals",
     dateOffset: 0,
     amount: 442.5,
+    paymentMethod: "ACH",
     reference: "ACH batch 0930 — bar stock",
     applies: []
   }
@@ -923,6 +932,7 @@ export const CLOSE_TASKS: PeriodCloseTaskSpec[] = [
 export const precisionAccounting: AccountingData = {
   fixedAssets: FIXED_ASSETS,
   journalEntries: JOURNAL_ENTRIES,
+  bankAccount: { name: "Operating checking", accountNumberLast4: "0840" },
   payments: PAYMENTS,
   memos: MEMOS,
   projects: PROJECTS,

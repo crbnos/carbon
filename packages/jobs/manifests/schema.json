@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261229100005",
+  "schemaVersion": "20261230184325",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-29T08:27:31.604Z",
+  "exportedAt": "2026-12-30T19:08:20.933Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -34,7 +34,8 @@
         "isSystem",
         "allowability",
         "unallowableReason",
-        "elementOfCost"
+        "elementOfCost",
+        "cashFlowCategory"
       ]
     },
     {
@@ -351,6 +352,159 @@
         "rowCount",
         "sizeBytes",
         "createdAt"
+      ]
+    },
+    {
+      "name": "bankAccount",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "name",
+        "glAccountId",
+        "currencyCode",
+        "institutionName",
+        "accountNumberLast4",
+        "routingCode",
+        "iban",
+        "swiftBic",
+        "nextCheckNumber",
+        "openingStatementBalance",
+        "openingStatementDate",
+        "reconciliationRequired",
+        "csvMapping",
+        "active",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "customFields"
+      ]
+    },
+    {
+      "name": "bankMatchingRule",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "bankAccountId",
+        "name",
+        "priority",
+        "direction",
+        "conditions",
+        "actionType",
+        "targetAccountId",
+        "descriptionTemplate",
+        "dimensionValues",
+        "active",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "bankReconciliation",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "reconciliationId",
+        "bankAccountId",
+        "accountingPeriodId",
+        "statementDate",
+        "beginningBalance",
+        "endingStatementBalance",
+        "clearedBalance",
+        "status",
+        "completedAt",
+        "completedBy",
+        "reopenedAt",
+        "reopenedBy",
+        "notes",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "bankReconciliationMatch",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "bankReconciliationId",
+        "bankAccountId",
+        "matchSource",
+        "matchedRuleId",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "bankStatement",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "bankAccountId",
+        "statementSource",
+        "format",
+        "fileName",
+        "startDate",
+        "endDate",
+        "openingBalance",
+        "closingBalance",
+        "importedLineCount",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "bankStatementLine",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "bankAccountId",
+        "bankStatementId",
+        "transactionDate",
+        "valueDate",
+        "amount",
+        "currencyCode",
+        "counterpartyName",
+        "memo",
+        "reference",
+        "checkNumber",
+        "externalLineHash",
+        "matchStatus",
+        "rawPayload",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "feedConfirmedAt",
+        "openingCoverage"
+      ]
+    },
+    {
+      "name": "bankReconciliationMatchStatementLine",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "matchId",
+        "bankAccountId",
+        "bankStatementLineId",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
@@ -1351,6 +1505,41 @@
         "intercompanyPartnerId",
         "createdBy",
         "accountDefaultRole"
+      ]
+    },
+    {
+      "name": "accountingCutoverBankItem",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "bankAccountId",
+        "transactionDate",
+        "amount",
+        "paymentMethod",
+        "checkNumber",
+        "reference",
+        "description",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt",
+        "externalId",
+        "journalLineId"
+      ]
+    },
+    {
+      "name": "bankReconciliationMatchJournalLine",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "matchId",
+        "journalLineId",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
       ]
     },
     {
@@ -6551,19 +6740,19 @@
         "planningSegmentId",
         "orderType",
         "quantity",
+        "scrapQuantity",
         "dueDate",
         "releaseDate",
         "supplierId",
         "previousQuantity",
+        "previousScrapQuantity",
         "previousDueDate",
         "previousReleaseDate",
         "previousSupplierId",
         "createdBy",
         "createdAt",
         "updatedBy",
-        "updatedAt",
-        "scrapQuantity",
-        "previousScrapQuantity"
+        "updatedAt"
       ]
     },
     {
@@ -7775,7 +7964,8 @@
         "appliesToCostLedgerId",
         "trackedEntityId",
         "projectId",
-        "projectBorrowId"
+        "projectBorrowId",
+        "receiptStandardCost"
       ]
     },
     {
@@ -8657,7 +8847,9 @@
         "serviceJobId",
         "taxCodeId",
         "taxesShipping",
-        "partNumberDisplay"
+        "partNumberDisplay",
+        "serviceJobFinalBilling",
+        "serviceJobPartialBilling"
       ]
     },
     {
@@ -9272,7 +9464,9 @@
         "rentalAgreementId",
         "customerContractId",
         "purchaseOrderId",
-        "postError"
+        "postError",
+        "paymentMethod",
+        "checkNumber"
       ]
     },
     {
@@ -9931,6 +10125,9 @@
   "excludedTables": [
     "apiKey",
     "apiKeyRateLimit",
+    "bankFeedConnection",
+    "bankFeed",
+    "bankFeedReview",
     "companyIntegration",
     "employeePin",
     "integrationConnection",

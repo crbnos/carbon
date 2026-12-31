@@ -381,6 +381,24 @@ export async function clearResolvedSyncOperations(
   return { error: error ? (error as { message: string }).message : null };
 }
 
+// Both workers must agree which journals need summary recovery after a
+// settings change. Older members only name their failed or completed batch.
+const DAILY_SUMMARY_FIELDS = [
+  ["granularity", "daily-summary"],
+  ["consolidation", "true"],
+  ["consolidationBatch", null],
+  ["consolidatedInto", null]
+] as const;
+const DAILY_SUMMARY_FILTER = DAILY_SUMMARY_FIELDS.map(([key, value]) =>
+  value ? `metadata->>${key}.eq.${value}` : `metadata->>${key}.not.is.null`
+).join(",");
+// PostgREST's neq excludes NULL, so include absent stamps explicitly.
+const INDIVIDUAL_FILTER = DAILY_SUMMARY_FIELDS.map(([key, value]) =>
+  value
+    ? `or(metadata->>${key}.is.null,metadata->>${key}.neq.${value})`
+    : `metadata->>${key}.is.null`
+).join(",");
+
 /**
  * Claim up to `limit` operations for a drain: Pending rows plus "In Flight"
  * rows whose lastAttemptAt is older than 10 minutes (abandoned by a crashed
@@ -411,14 +429,15 @@ export async function claimPendingOperations(
     entityTypes?: string[];
     excludeEntityTypes?: string[];
     /**
-     * Leave journalEntry operations stamped `metadata.granularity =
-     * "daily-summary"` un-claimed (still Pending) — they belong to the
-     * daily-consolidation cron. Individual-granularity (and legacy
-     * unstamped) journal operations claim normally. The event-path drain
-     * sets this whenever it is not holding ALL journal operations via the
-     * transitional consolidation flag.
+     * Leave daily journal entries, legacy members and recovery markers for
+     * the daily-consolidation cron. Unstamped entries without a batch
+     * reference claim normally.
      */
     holdDailySummaryJournalEntries?: boolean;
+    /** Legacy operations need a durable owner before a provider can accept the batch. */
+    dailySummaryBatches?: ReadonlyMap<string, string>;
+    /** Drain previously stamped journals and their recovery markers. */
+    dailySummaryOnly?: boolean;
     direction?: SyncOperationDirection;
   }
 ): Promise<{ data: SyncOperation[]; error: string | null }> {
@@ -429,9 +448,8 @@ export async function claimPendingOperations(
   const inclusion =
     args.entityTypes && args.entityTypes.length > 0 ? args.entityTypes : null;
   const exclusion = getClaimEntityTypeExclusion(args.excludeEntityTypes);
-  // NOT (entityType = journalEntry AND metadata->>granularity = daily-summary)
-  const dailySummaryHold =
-    "entityType.neq.journalEntry,metadata->>granularity.is.null,metadata->>granularity.neq.daily-summary";
+  // Leave both members and recovery markers for Xero's daily worker.
+  const dailySummaryHold = `entityType.neq.journalEntry,and(${INDIVIDUAL_FILTER})`;
   const now = new Date();
   const staleBefore = new Date(
     now.getTime() - SYNC_OPERATION_STALE_IN_FLIGHT_MS
@@ -450,6 +468,9 @@ export async function claimPendingOperations(
   }
   if (args.holdDailySummaryJournalEntries) {
     pendingQuery = pendingQuery.or(dailySummaryHold);
+  }
+  if (args.dailySummaryOnly) {
+    pendingQuery = pendingQuery.or(DAILY_SUMMARY_FILTER);
   }
   if (args.direction) {
     pendingQuery = pendingQuery.eq("direction", args.direction);
@@ -476,6 +497,9 @@ export async function claimPendingOperations(
   if (args.holdDailySummaryJournalEntries) {
     staleQuery = staleQuery.or(dailySummaryHold);
   }
+  if (args.dailySummaryOnly) {
+    staleQuery = staleQuery.or(DAILY_SUMMARY_FILTER);
+  }
   if (args.direction) {
     staleQuery = staleQuery.eq("direction", args.direction);
   }
@@ -496,8 +520,12 @@ export async function claimPendingOperations(
   const claimed: SyncOperation[] = [];
 
   for (const candidate of candidates) {
+    const consolidationBatch = args.dailySummaryBatches?.get(candidate.id);
     const updated = await syncOperationTable(client)
       .update({
+        ...(consolidationBatch && !candidate.metadata?.granularity
+          ? { metadata: { ...candidate.metadata, consolidationBatch } }
+          : {}),
         status: "In Flight",
         lastAttemptAt: now.toISOString(),
         attemptCount: candidate.attemptCount + 1,
@@ -981,6 +1009,7 @@ export async function getSyncOperations(
     integration: string;
     status?: SyncOperationStatus | SyncOperationStatus[];
     entityType?: string;
+    dailySummaryOnly?: boolean;
     limit?: number;
     offset?: number;
     after?: SyncOperationCursor;
@@ -1010,6 +1039,9 @@ export async function getSyncOperations(
 
   if (args.entityType) {
     query = query.eq("entityType", args.entityType);
+  }
+  if (args.dailySummaryOnly) {
+    query = query.or(DAILY_SUMMARY_FILTER);
   }
 
   if (args.after) query = query.or(afterSyncOperation(args.after));

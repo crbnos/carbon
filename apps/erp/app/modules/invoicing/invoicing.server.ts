@@ -122,10 +122,13 @@ import {
 } from "~/modules/shared/shared.service";
 import { stripSpecialCharacters } from "~/utils/string";
 import {
+  importOpenPayablesValidator,
+  importOpenReceivablesValidator,
   isMemoLocked,
   isPurchaseInvoiceLocked,
   paymentRequestStatusTypes,
   paymentRequestValidator,
+  paymentUpdateValidator,
   paymentValidator,
   purchaseInvoiceValidator,
   reimbursementLinesValidator,
@@ -1880,33 +1883,12 @@ export const createPayment = defineServiceFn({
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
 
-    // The deposit ids arrive as hidden fields: never trust them to name this
-    // company's, this customer's, open document.
-    const depositError = await service.checkDepositDocument(
+    const draft = await service.validatePaymentDraft(
       client,
       companyId,
       payment
     );
-    if (depositError) return new ValidationError({ message: depositError });
-
-    const configured = await Result.tryPromise({
-      try: () =>
-        service.getPaymentCurrencyConfiguration(
-          client,
-          companyId,
-          payment.currencyCode
-        ),
-      catch: (error) => error
-    });
-    if (configured.isErr()) {
-      return new RuleError({
-        message: getErrorMessage(
-          configured.error,
-          "Invalid currency configuration"
-        ),
-        cause: configured.error
-      });
-    }
+    if (isServiceError(draft)) return draft;
 
     let paymentId = payment.paymentId;
     if (!paymentId) {
@@ -1991,13 +1973,23 @@ export const createPayment = defineServiceFn({
  * requests the payment receives are then Paid (a failure is logged, the
  * payment stays posted).
  *
+ * @param paymentId - The payment id.
+ * @param postingDate - Optional backdated posting date (YYYY-MM-DD) permitted
+ *   only while `accountingCutoverDate IS NULL` (pre-cutover migration). Left
+ *   out, the payment posts on its payment date. Refused once accounting is
+ *   enabled, refused after today, and requires Edit on Journal Entries when
+ *   dated before today.
+ *
  * @mcp
  */
 export const postPayment = defineServiceFn({
-  input: z.object({ paymentId: z.string() }),
+  input: z.object({
+    paymentId: z.string(),
+    postingDate: backdatedPostingDateInput
+  }),
   permission: Permissions.Invoicing.Payments.Edit,
 
-  async run(ctx, { paymentId }) {
+  async run(ctx, { paymentId, postingDate }) {
     const refused = await refuseUnlessOwned(ctx, "payment", { id: paymentId });
     if (refused) return refused;
     const posted = await invokePosting(
@@ -2005,7 +1997,8 @@ export const postPayment = defineServiceFn({
       "post-payment",
       {
         type: "post",
-        paymentId
+        paymentId,
+        postingDate
       },
       service.postPayment
     );
@@ -2534,24 +2527,12 @@ export const payReimbursement = defineServiceFn({
       });
     }
 
-    const configured = await Result.tryPromise({
-      try: () =>
-        service.getPaymentCurrencyConfiguration(
-          client,
-          companyId,
-          reimbursement.currencyCode
-        ),
-      catch: (error) => error
-    });
-    if (configured.isErr()) {
-      return new RuleError({
-        message: getErrorMessage(
-          configured.error,
-          "Invalid currency configuration"
-        ),
-        cause: configured.error
-      });
-    }
+    const currency = await service.validatePaymentCurrency(
+      client,
+      companyId,
+      reimbursement.currencyCode
+    );
+    if (isServiceError(currency)) return currency;
 
     const next = await getNextSequence(client, "payment", companyId);
     if (next.error || !next.data) {
@@ -3950,50 +3931,54 @@ export const getAvailableOnAccountCreditSources = defineServiceFn({
  * Change a payment's party, date, currency, amount and bank account.
  *
  * @remarks
- * Changes a Draft payment and clears its last post error. A party or
+ * Changes the Draft payment `id` and clears its last post error. A party or
  * deposit document (sales order, rental agreement, customer contract,
- * purchase order) that is not sent is cleared. Does not post the payment.
+ * purchase order) that is not sent is cleared. A new deposit needs an open
+ * document of the same party. A saved deposit may stay after it closes.
+ * The currency must be configured. An omitted exchange rate keeps its saved
+ * value in the same currency. Switching to the company's base currency sets
+ * the rate to 1. Switching to a foreign currency requires a positive rate.
+ * An omitted payment method or check number is preserved. Switching away
+ * from Check clears the number. This operation does not post the payment.
  * To edit custom fields on a posted payment, use
  * `settings_setRecordCustomFields` with the same Edit permission.
  *
  * @mcp
  */
 export const updatePayment = defineServiceFn({
-  input: z
-    .strictObject({
-      paymentType: z.enum(["Receipt", "Disbursement"]),
-      customerId: z.string().optional(),
-      supplierId: z.string().optional(),
-      employeeId: z.string().optional(),
-      paymentDate: z.string().min(1),
-      currencyCode: z.string().min(1),
-      exchangeRate: z
-        .number()
-        .gt(0)
-        .describe("The exchange rate of the payment currency.")
-        .optional(),
-      totalAmount: z.number().min(0),
-      bankAccount: z.string().min(1),
-      reference: z.string().optional(),
-      memo: z.string().optional(),
-      salesOrderId: z.string().optional(),
-      rentalAgreementId: z.string().optional(),
-      customerContractId: z.string().nullable().optional(),
-      purchaseOrderId: z.string().nullable().optional(),
-      paymentId: z.string().optional(),
-      customFields: customFieldValues.optional(),
-      id: z.string().describe("The payment to change.").optional()
+  input: paymentUpdateValidator
+    .safeExtend({
+      id: z.string().describe("The payment to change."),
+      customFields: customFieldValues.optional()
     })
-    .required({ id: true }),
+    .strict(),
   permission: Permissions.Invoicing.Payments.Edit,
   async run(ctx, input) {
-    return unwrap(
+    const client = ctx.asCaller.supabase;
+    const companyId = ctx.company.id;
+    const saved = unwrap(
       ctx,
-      await service.upsertPayment(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate(),
-        { draftOnly: true, companyId: ctx.company.id }
-      )
+      await service.getPayment(client, input.id, companyId)
+    );
+    if (isServiceError(saved)) return saved;
+    const draft = await service.validatePaymentDraft(
+      client,
+      companyId,
+      input,
+      saved
+    );
+    if (isServiceError(draft)) return draft;
+    const updated = await service.upsertPayment(client, {
+      ...payload(ctx, input).forUpdate(),
+      exchangeRate: draft.exchangeRate,
+      expectedCurrencyCode: saved.currencyCode
+    });
+    if (updated.error) return refusal(updated.error);
+    return (
+      updated.data ??
+      new ConflictError({
+        message: "The payment changed. Reload it before saving."
+      })
     );
   }
 });
@@ -4239,14 +4224,10 @@ export const updateMemo = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertMemo(
-        ctx.asCaller.supabase,
-        {
-          ...payload(ctx, input).forUpdate(),
-          companyGroupId: ctx.company.groupId
-        },
-        { draftOnly: true }
-      )
+      await service.upsertMemo(ctx.asCaller.supabase, {
+        ...payload(ctx, input).forUpdate(),
+        companyGroupId: ctx.company.groupId
+      })
     );
   }
 });
@@ -5461,13 +5442,16 @@ export const previewPurchaseInvoiceLedgerPosting = defineServiceFn({
  * inventory with a write-up of their cost layers, the rest to purchase price
  * variance, a fixed asset's cost to its class's asset account, and value the
  * opening balance already holds to the offset account. It credits Accounts
- * Payable keyed to the invoice. The invoice itself does not change.
+ * Payable keyed to the invoice. A line with no quantity and no amount is left
+ * out. The invoice itself does not change.
  *
  * Needs Edit on Journal Entries. Refused for an invoice with a payment
  * applied, one after the cutover, one the cutover recorded as settled, one
- * whose payable is already in the GL, and for lines it does not handle: a
- * tax code, a lease, a project charge, outside processing, a line with no
- * purchase order, or an asset received before the cutover.
+ * whose payable is already in the GL (also once what settled it before the
+ * cutover is reversed), and for lines it does not handle: a tax code, a lease,
+ * a project charge, outside processing, an asset received before the cutover,
+ * goods on no purchase order of an item with no stock at the cutover, unless
+ * the invoice brought them in, or two lines on one purchase order line.
  *
  * @param postingDate - The journal's date, on or after the accounting cutover.
  * @param openingOffsetAccountId - The account for value the opening balance
@@ -5826,5 +5810,87 @@ export const linkPaymentRequestPayment = defineServiceFn({
       });
       return { id, paymentId, alreadyLinked: request === null };
     });
+  }
+});
+
+/**
+ * Preview or commit a pre-cutover batch of open accounts receivable documents.
+ *
+ * @remarks
+ * Pre-cutover bulk loader (`accountingCutoverDate IS NULL`, 1 to 200 rows per
+ * batch, up to 1 MiB) creating posted open AR invoices (each with a newly
+ * minted `opportunityId`), credit/debit memos, unapplied customer payments,
+ * customer deposits, and optional dated pre-cutover partial settlements.
+ * Preview and commit require Sales Invoices Edit. Cash and partial settlements
+ * also require Payments Edit. Both memo directions require Credit Memos Edit.
+ *
+ * Set `dryRun: true` for a side-effect-free preview returning row dispositions,
+ * projected base totals, and an HMAC `confirmationToken`. Set `dryRun: false`
+ * to commit atomically under the company settings lock and migration advisory
+ * lock with outbound sync suppression (`withMigrationSyncSuppression`) and
+ * idempotent `externalIntegrationMapping` (`entityType = "openReceivable"`).
+ * Identical replays return `status: "unchanged"` with zero duplicate rows.
+ * Refused with `AlreadyActivated` once accounting cutover is active.
+ *
+ * @param sourceSystem - Source ERP slug (letters, digits, `.`, `_`, `-`).
+ * @param sourceCompanyId - Source ERP company id preserved verbatim as text.
+ * @param snapshotId - Frozen source snapshot identifier.
+ * @param batchId - Optional batch identifier for checkpoint correlation.
+ * @param sourceRevision - Optional batch-level source revision (defaults to `"1"`).
+ * @param extractedAt - Optional ISO extraction timestamp from the source snapshot.
+ * @param cutoverDate - Optional planned cutover date (YYYY-MM-DD); every row date must precede it.
+ * @param dryRun - True for side-effect-free preview; false for atomic commit.
+ * @param confirmationToken - Optional HMAC preview token verified under lock.
+ * @param rows - 1 to 200 open receivable document rows.
+ *
+ * @mcp
+ */
+export const importOpenReceivables = defineServiceFn({
+  input: importOpenReceivablesValidator,
+  permission: Permissions.Invoicing.SalesInvoices.Edit,
+
+  async run(ctx, input) {
+    return service.stageOpenReceivablesBatch(ctx, input);
+  }
+});
+
+/**
+ * Preview or commit a pre-cutover batch of open accounts payable documents.
+ *
+ * @remarks
+ * Pre-cutover bulk loader (`accountingCutoverDate IS NULL`, 1 to 200 rows per
+ * batch, up to 1 MiB) creating posted open AP invoices, credit/debit memos,
+ * unapplied supplier payments, supplier prepayments, and optional dated
+ * pre-cutover partial settlements.
+ * Preview and commit require Purchase Invoices Edit. Cash and partial settlements
+ * also require Payments Edit. Both memo directions require Supplier Credits Edit.
+ *
+ * Set `dryRun: true` for a side-effect-free preview returning row dispositions,
+ * projected base totals, and an HMAC `confirmationToken`. Set `dryRun: false`
+ * to commit atomically under the company settings lock and migration advisory
+ * lock with outbound sync suppression (`withMigrationSyncSuppression`) and
+ * idempotent `externalIntegrationMapping` (`entityType = "openPayable"`).
+ * Identical replays return `status: "unchanged"` with zero duplicate rows.
+ * Refused with `AlreadyActivated` once accounting cutover is active.
+ *
+ * @param sourceSystem - Source ERP slug (letters, digits, `.`, `_`, `-`).
+ * @param sourceCompanyId - Source ERP company id preserved verbatim as text.
+ * @param snapshotId - Frozen source snapshot identifier.
+ * @param batchId - Optional batch identifier for checkpoint correlation.
+ * @param sourceRevision - Optional batch-level source revision (defaults to `"1"`).
+ * @param extractedAt - Optional ISO extraction timestamp from the source snapshot.
+ * @param cutoverDate - Optional planned cutover date (YYYY-MM-DD); every row date must precede it.
+ * @param dryRun - True for side-effect-free preview; false for atomic commit.
+ * @param confirmationToken - Optional HMAC preview token verified under lock.
+ * @param rows - 1 to 200 open payable document rows.
+ *
+ * @mcp
+ */
+export const importOpenPayables = defineServiceFn({
+  input: importOpenPayablesValidator,
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
+
+  async run(ctx, input) {
+    return service.stageOpenPayablesBatch(ctx, input);
   }
 });

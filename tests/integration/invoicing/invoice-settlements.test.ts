@@ -1296,6 +1296,7 @@ test("changing a draft payment to a supplier clears its customer", async ({
   const supplierId = await supplier(company);
   const saved = await upsertPayment(client, {
     id,
+    companyId: company.companyId,
     updatedBy: "system",
     paymentType: "Receipt",
     supplierId,

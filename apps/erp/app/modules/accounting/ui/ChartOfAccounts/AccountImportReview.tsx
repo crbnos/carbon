@@ -3,11 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  ACCOUNT_DEFAULT_COLUMNS,
   type AccountImportCompany,
   type AccountImportError,
   type AccountImportPlan,
   type ChartImportRow,
-  defaultKeyLabel
+  defaultKeyLabel,
+  isRequiredDefault
 } from "@carbon/database/account-import";
 import {
   Alert,
@@ -21,6 +23,7 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
+import { indexBy, indexByMapped } from "@carbon/utils/arrays";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
@@ -50,12 +53,17 @@ function PlanErrorMessage({
   accounts: Record<string, AccountImportAccount>;
   companies: AccountImportCompany[];
 }) {
-  const account = "accountId" in error ? label(accounts[error.accountId]) : "";
+  const account =
+    "accountId" in error
+      ? label(accounts[error.accountId]) || error.accountId
+      : "";
+  const company =
+    "companyId" in error
+      ? (companies.find((c) => c.id === error.companyId)?.name ??
+        error.companyId)
+      : "";
   switch (error.code) {
     case "accounting-activated": {
-      const company =
-        companies.find((c) => c.id === error.companyId)?.name ??
-        error.companyId;
       return (
         <Trans>
           Accounting is set up for {company}, so the chart of accounts can no
@@ -83,6 +91,13 @@ function PlanErrorMessage({
       return (
         <Trans>Chart line {error.line}: a new account needs a class.</Trans>
       );
+    case "cash-flow-on-income-statement":
+      return (
+        <Trans>
+          Clear the cash flow category on chart line {error.line}. Only balance
+          sheet accounts can have a cash flow category.
+        </Trans>
+      );
     case "class-type-mismatch": {
       const { line, accountType } = error;
       const accountClass = error.class;
@@ -101,6 +116,61 @@ function PlanErrorMessage({
         </Trans>
       );
     }
+    case "invalid-bank-register":
+      return (
+        <Trans>
+          Keep the bank register's account class on chart line {error.line}.
+          Choose Bank or Cash for assets or Credit Card for liabilities.
+        </Trans>
+      );
+    case "bank-register-conflict":
+      return (
+        <Trans>
+          Chart line {error.line} would combine two bank registers in one
+          company. Give each register its own account.
+        </Trans>
+      );
+    case "bank-register-has-activity":
+      return (
+        <Trans>
+          Keep {account} in the chart. Its bank register has activity and cannot
+          move to another account.
+        </Trans>
+      );
+    case "invalid-bank-account":
+      return (
+        <Trans>
+          Use a Bank or Cash account for the bank default on chart line{" "}
+          {error.line}.
+        </Trans>
+      );
+    case "invalid-sales-account":
+      return (
+        <Trans>
+          Use a Revenue posting account for Sales on chart line {error.line}.
+        </Trans>
+      );
+    case "invalid-shipping-revenue-account":
+      return (
+        <Trans>
+          Use a Revenue posting account for Shipping Revenue on chart line{" "}
+          {error.line}.
+        </Trans>
+      );
+    case "shipping-same-as-sales":
+      return (
+        <Trans>
+          Sales and Shipping Revenue both use chart line {error.line}. Choose a
+          different Revenue account for Shipping Revenue.
+        </Trans>
+      );
+    case "retained-earnings-not-equity":
+      return (
+        <Trans>
+          Use an Equity account for Retained Earnings on chart line {error.line}
+          .
+        </Trans>
+      );
     case "migration-clearing-not-equity":
       return (
         <Trans>
@@ -136,9 +206,21 @@ function PlanErrorMessage({
       const name = defaultKeyLabel(error.key);
       return <Trans>{name} needs an account number.</Trans>;
     }
+    case "omitted-default-in-use": {
+      const name = defaultKeyLabel(error.key);
+      return (
+        <Trans>
+          {company} uses {account} for {name}. The import would remove or merge
+          this account. Add the {name} row and enter a new account number or
+          leave the number blank to clear the default for all companies.
+        </Trans>
+      );
+    }
     case "account-has-history":
       return (
-        <Trans>{account} has posted history, so it cannot be removed.</Trans>
+        <Trans>
+          {account} has accounting history. Keep this account and its class.
+        </Trans>
       );
     case "target-not-in-chart":
       return (
@@ -192,12 +274,21 @@ export default function AccountImportReview({
   onTarget
 }: AccountImportReviewProps) {
   const { t } = useLingui();
-  const rowByLine = new Map(rows.map((r) => [r.line, r]));
+  const rowByLine = indexBy(rows, (row) => row.line);
   const rowLabel = (line: number) => {
     const row = rowByLine.get(line);
     return row ? `${row.number} ${row.name}` : String(line);
   };
-  const companyName = new Map(companies.map((c) => [c.id, c.name]));
+  const companyName = indexByMapped(
+    companies,
+    (c) => c.id,
+    (c) => c.name
+  );
+  const targets = indexByMapped(
+    plan.roleMoves,
+    (move) => move.role,
+    (move) => move.toLine
+  );
   const rowOptions = rows.map((r) => ({
     label: `${r.number} ${r.name}`,
     value: String(r.line)
@@ -225,6 +316,25 @@ export default function AccountImportReview({
             </ul>
           </AlertDescription>
         </Alert>
+      )}
+
+      {plan.errors.length === 0 && (
+        <ActionTable
+          title={<Trans>Optional defaults</Trans>}
+          headers={[t`Default account`, t`In the file`, t`On apply`]}
+          rows={ACCOUNT_DEFAULT_COLUMNS.filter(
+            (role) => !isRequiredDefault(role) && targets.get(role) == null
+          ).map((role) => ({
+            key: role,
+            cells: [
+              defaultKeyLabel(role),
+              targets.has(role) ? t`Blank account number` : t`Row omitted`,
+              targets.has(role)
+                ? t`Clear for all companies`
+                : t`Keep each company's current choice`
+            ]
+          }))}
+        />
       )}
 
       {plan.replacements.length > 0 && (

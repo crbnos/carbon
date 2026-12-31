@@ -13,6 +13,7 @@ export type Group =
   | "google"
   | "xero"
   | "quickbooks"
+  | "plaid"
   | "jira"
   | "onshape"
   | "onshapeV2"
@@ -33,6 +34,7 @@ export const FEATURES = {
   google: "Google",
   xero: "Xero",
   quickbooks: "QuickBooks",
+  plaid: "Plaid",
   jira: "Jira",
   onshape: "Onshape",
   onshapeV2: "Onshape V2",
@@ -518,6 +520,25 @@ export const schema = define({
     group: "quickbooks",
     description: "Unused; the webhook reads QUICKBOOKS_WEBHOOK_VERIFIER_TOKEN",
     secret: true
+  },
+
+  // ── plaid ─────────────────────────────────────────────────────────────────
+  PLAID_CLIENT_ID: {
+    group: "plaid",
+    description: "Plaid client ID for direct bank feeds",
+    secret: true,
+    needed: true
+  },
+  PLAID_SECRET: {
+    group: "plaid",
+    description: "Plaid secret for the selected environment",
+    secret: true,
+    needed: true
+  },
+  PLAID_ENV: {
+    group: "plaid",
+    description: "sandbox (default) or production",
+    type: z.enum(["sandbox", "production"])
   },
 
   // ── jira ──────────────────────────────────────────────────────────────────

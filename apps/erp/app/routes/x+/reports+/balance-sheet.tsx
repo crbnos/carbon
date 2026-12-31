@@ -17,15 +17,18 @@ import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useState } from "react";
-import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { type LoaderFunctionArgs, useLoaderData } from "react-router";
 import { financialReportParamsValidator } from "~/modules/accounting/accounting.models";
 import {
   applyCtaToReportPeriodSeriesForReport,
   getConsolidatedPeriodSeriesForReport,
-  getFinancialStatementPeriodSeries
+  getFinancialStatementPeriodSeries,
+  getReportFiscalStartMonth
 } from "~/modules/accounting/accounting.service";
-import { selectReportCompanyIds } from "~/modules/accounting/accounting.utils";
+import {
+  reportCurrencies,
+  selectReportCompanyIds
+} from "~/modules/accounting/accounting.utils";
 import {
   exportPeriodReport,
   getPeriodColumnLabel,
@@ -33,8 +36,6 @@ import {
   ReportFilters,
   useLedgerPath
 } from "~/modules/accounting/ui/Reports";
-import { months } from "~/modules/shared/shared.models";
-import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 import { revalidateOnSearchChange } from "~/utils/revalidate";
@@ -69,12 +70,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ? parsed.data.showTranslated
     : false;
 
-  const [companies, fiscalYearSettings] = await Promise.all([
-    api.accounting.getCompaniesInGroup({}),
-    api.accounting.getFiscalYearSettings({})
-  ]);
-  const fiscalStartMonth =
-    months.indexOf(fiscalYearSettings.data?.startMonth ?? "January") + 1;
+  const companies = await api.accounting.getCompaniesInGroup({});
   if (companies.error) {
     throw redirect(
       path.to.accounting,
@@ -93,16 +89,32 @@ export async function loader({ request }: LoaderFunctionArgs) {
     companiesList.map((c) => c.id),
     companyId
   );
-  if (!selectedCompanyIds) {
+  const isMultiCompany = (selectedCompanyIds?.length ?? 0) > 1;
+  const reportingCompany = companiesList.find(
+    (c) => c.id === (isMultiCompany ? companyId : selectedCompanyIds?.[0])
+  );
+  if (!selectedCompanyIds || !reportingCompany) {
     throw new Response("Company not found", { status: 404 });
   }
-  const isMultiCompany = selectedCompanyIds.length > 1;
+  const fiscalYear = await getReportFiscalStartMonth(
+    companyGroupId,
+    reportingCompany.id
+  );
+  if (fiscalYear.error) {
+    throw redirect(
+      path.to.accounting,
+      await flash(
+        request,
+        error(fiscalYear.error, "Failed to load fiscal year settings")
+      )
+    );
+  }
+  const fiscalStartMonth = fiscalYear.data;
 
   // Default range: last 6 months to date (in the company's business timezone) —
   // the current partial month plus the five preceding whole months.
   const range = defaultReportRange(
-    endDateParam ??
-      datetime.today(await getCompanyTimeZone(client, companyId)).toString()
+    endDateParam ?? datetime.today(reportingCompany.timezone).toString()
   );
   const endDate = range.endDate;
   const startDate = startDateParam ?? range.startDate;
@@ -173,21 +185,21 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   // Single company
-  const selectedCompanyId = selectedCompanyIds[0]!;
-  const selectedCompany = companiesList.find((c) => c.id === selectedCompanyId);
   const isForeignCurrency =
     !!parentCurrency &&
-    !!selectedCompany?.baseCurrencyCode &&
-    selectedCompany.baseCurrencyCode !== parentCurrency;
+    !!reportingCompany.baseCurrencyCode &&
+    reportingCompany.baseCurrencyCode !== parentCurrency;
   const showTranslated = showTranslatedParam && isForeignCurrency;
 
   const series = await getFinancialStatementPeriodSeries(
     client,
     companyGroupId,
-    selectedCompanyId,
+    reportingCompany.id,
     {
       buckets,
       includeCurrentYearEarnings: true,
+      includeLedgerClose: true,
+      fiscalStartMonth,
       ...(showTranslated && parentCurrency
         ? { translate: { targetCurrency: parentCurrency } }
         : {})
@@ -254,6 +266,7 @@ export default function BalanceSheetRoute() {
     parentCurrency,
     fiscalStartMonth
   } = useLoaderData<typeof loader>();
+  const currencies = reportCurrencies(companies, selectedCompanyIds);
   const ledgerPath = useLedgerPath(path.to.balanceSheetLedger);
   const [search, setSearch] = useState("");
   const { locale } = useLocale();
@@ -291,6 +304,7 @@ export default function BalanceSheetRoute() {
         onSearchChange={setSearch}
       />
       <MultiPeriodStatementTree
+        nativeCurrency={currencies.nativeCurrency}
         data={balanceSheet}
         periods={periods}
         columns={columns}
@@ -300,7 +314,7 @@ export default function BalanceSheetRoute() {
         search={search}
         ledgerPath={ledgerPath}
       />
-      <RecordOutlet />
+      <RecordOutlet context={currencies} />
     </VStack>
   );
 }

@@ -250,6 +250,15 @@ const projectTable = <T extends Table>(
     delete: projectModule(column, "delete", { via })
   });
 
+// Reads require the private page. Only the service can write, after checking
+// the company's chart, period locks and reconciliation status.
+const bankAccess = {
+  read: "view",
+  create: false,
+  update: false,
+  delete: false
+} as const;
+
 export const manifest = {
   ability: company(),
   account: group({ read: "employee" }),
@@ -257,6 +266,7 @@ export const manifest = {
     create: false,
     delete: false
   }),
+  accountingCutoverBankItem: company(bankAccess),
   accountingCutoverIgnoredInvoice: company(),
   // Read and written only through Kysely: `setCutoverItemCost` (gated by
   // accounting setup Edit) and the cutover inventory reads.
@@ -337,6 +347,17 @@ export const manifest = {
   attributeDataType: policies({ select: referenceData }),
   auditLogArchive: serviceOnly(),
   balloon: company({ read: "employee" }),
+  bankAccount: company(bankAccess),
+  bankFeed: serviceOnly(),
+  bankFeedConnection: serviceOnly(),
+  bankFeedReview: serviceOnly(),
+  bankMatchingRule: company(bankAccess),
+  bankReconciliation: company(bankAccess),
+  bankReconciliationMatch: company(bankAccess),
+  bankReconciliationMatchJournalLine: company(bankAccess),
+  bankReconciliationMatchStatementLine: company(bankAccess),
+  bankStatement: company(bankAccess),
+  bankStatementLine: company(bankAccess),
   batchProperty: company(),
   capacityReservation: company({ read: "employee" }),
   charge: policies({

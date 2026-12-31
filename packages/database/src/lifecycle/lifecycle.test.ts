@@ -104,6 +104,14 @@ const columns = {
     lifecycle.assemblyInstructionStepStatus,
     "assemblyStepStatus"
   ],
+  "bankReconciliation.status": [
+    lifecycle.bankReconciliationStatus,
+    "bankReconciliationStatus"
+  ],
+  "bankStatementLine.matchStatus": [
+    lifecycle.bankStatementLineMatchStatus,
+    "bankStatementLineStatus"
+  ],
   "changeOrder.status": [lifecycle.changeOrderStatus, "changeOrderStatus"],
   "changeOrderActionTask.status": [
     lifecycle.changeOrderActionTaskStatus,

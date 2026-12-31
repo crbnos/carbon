@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { MIGRATION_INTEGRATION_PREFIX } from "@carbon/database/migration-batch";
 import {
   CHANGE_LOGGED_TABLES,
   REALTIME_TABLES
@@ -15,11 +16,18 @@ import { NonRetriableError, staticSchema } from "inngest";
 import { sql } from "kysely";
 import { clearCompanyAccessCaches } from "../../../backups/access-cache";
 import {
+  assertBankRegisterCurrency,
+  ensureBankingDefaults
+} from "../../../backups/banking";
+import {
   groupConflictClause,
   rebuildDerivedGroups
 } from "../../../backups/derived-groups";
 import { openMissingJobPauses } from "../../../backups/derived-job-pauses";
-import { refreshReceiptInspectionStatuses } from "../../../backups/derived-receipts";
+import {
+  refreshReceiptInspectionStatuses,
+  restoreZeroCostJobReceipts
+} from "../../../backups/derived-receipts";
 import { applyTableRenames } from "../../../backups/renames";
 import { removeBucketPrefix } from "../../../backups/storage";
 import { getJobDatabaseClient, type JobDatabase } from "../../../db";
@@ -41,8 +49,10 @@ import {
   readBackup,
   restoreAssetsFromBackup,
   type ScopeViolation,
+  SECRET_TABLES,
   selectWipeableTables,
   throttleProgress,
+  withMigrationMappingsOnly,
   wipeScopedData,
   writeBackupManifest
 } from "./company-backup";
@@ -79,7 +89,7 @@ type Logger = Record<"info" | "warn" | "error", (...args: unknown[]) => void>;
 export async function wipeAndLoad(
   db: JobDatabase,
   catalog: Catalog,
-  backup: CompanyBackup,
+  sourceBackup: CompanyBackup,
   opts: {
     companyId: string;
     userId: string;
@@ -104,6 +114,7 @@ export async function wipeAndLoad(
     onProgress
   } = opts;
 
+  const backup = withMigrationMappingsOnly(sourceBackup, companyId);
   // Refuse if the schema would let a kept row dangle once we wipe (drift guard).
   const safe = assertWipeSafe(catalog);
   if (!safe.ok) {
@@ -119,9 +130,13 @@ export async function wipeAndLoad(
   const wipeTables = selectWipeableTables(catalog, { includeGroup });
   const loadTables = wipeTables.filter(
     (t) =>
+      !SECRET_TABLES.includes(t.name) &&
       !(remap && isUserScopedIdentityTable(t)) &&
       (backup.data[t.name]?.length ?? 0) > 0
   );
+  const mappings = byName.get("externalIntegrationMapping");
+  if (mappings && backup.data.externalIntegrationMapping?.length)
+    loadTables.push(mappings);
   const backupColumns = new Map(
     backup.manifest.tables.map((t) => [t.name, new Set(t.columns)])
   );
@@ -156,6 +171,7 @@ export async function wipeAndLoad(
   let inserted = 0;
 
   await db.transaction().execute(async (trx) => {
+    await assertBankRegisterCurrency(trx, companyId, backup.data.bankAccount);
     if (replicaMode) {
       await sql`SET LOCAL session_replication_role = 'replica'`.execute(trx);
     }
@@ -173,6 +189,17 @@ export async function wipeAndLoad(
       .execute();
 
     await onProgress?.({ phase: "wipe", done: 0, total: wipeTables.length });
+    // Consent stays live. A removed binding must release its provider account ID.
+    await trx
+      .deleteFrom("externalIntegrationMapping")
+      .where("companyId", "=", companyId)
+      .where((eb) =>
+        eb.or([
+          eb("integration", "like", `${MIGRATION_INTEGRATION_PREFIX}%`),
+          eb("entityType", "=", "bankFeed")
+        ])
+      )
+      .execute();
     await wipeScopedData(
       trx,
       wipeTables,
@@ -283,7 +310,9 @@ export async function wipeAndLoad(
       wipedGroups.map((g) => g.id)
     );
     await refreshReceiptInspectionStatuses(trx, companyId);
+    await restoreZeroCostJobReceipts(trx, companyId);
     await openMissingJobPauses(trx, companyId);
+    await ensureBankingDefaults(trx, companyId);
 
     // Every list an open client keeps a copy of has just been replaced. With
     // triggers off nothing logged that, so say it here: a null row id tells

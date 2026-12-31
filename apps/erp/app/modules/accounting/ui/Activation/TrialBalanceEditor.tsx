@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { TrialBalanceLine } from "@carbon/database/accounting-cutover";
-import { equals, round } from "@carbon/database/precision";
+import { equals, round, sumDecimals } from "@carbon/database/precision";
 import { useAction } from "@carbon/query";
 import {
   Alert,
@@ -48,6 +48,7 @@ import {
 import { accountingActivationGate } from "~/modules/accounting/accounting.models";
 import type { TrialBalanceCsvError } from "~/modules/accounting/accounting.utils";
 import type { AccountListItem } from "~/modules/accounting/types";
+import { AccountImportCsvErrorMessage } from "~/modules/accounting/ui/ChartOfAccounts/AccountImportCsvErrors";
 import { activationStepPath, useAccountsById } from "./ActivationSteps";
 
 /** What the trial balance step's action returns when an import fails. */
@@ -124,7 +125,10 @@ export default function TrialBalanceEditor({
   const saved = useMemo(() => {
     const byAccount = new Map<string, number>();
     for (const line of lines) {
-      byAccount.set(line.accountId, round(line.debit - line.credit));
+      byAccount.set(
+        line.accountId,
+        round(sumDecimals([line.debit, -line.credit]))
+      );
     }
     return byAccount;
   }, [lines]);
@@ -165,7 +169,7 @@ export default function TrialBalanceEditor({
     debit: balance > 0 ? balance : 0,
     credit: balance < 0 ? -balance : 0
   }));
-  const total = round(entered.reduce((sum, line) => sum + line.balance, 0));
+  const total = round(sumDecimals(entered.map((line) => line.balance)));
   const isBalanced = equals(total, 0);
   const hasEdits = Object.keys(edits).length > 0;
 
@@ -426,11 +430,11 @@ function TrialBalanceCsvErrorMessage({
 }) {
   switch (error.code) {
     case "empty-file":
-      return <Trans>The CSV file is empty.</Trans>;
-    case "missing-columns": {
-      const columns = error.columns.join(", ");
-      return <Trans>The CSV has no {columns} column.</Trans>;
-    }
+    case "unreadable-file":
+    case "duplicate-column":
+    case "wrong-column-count":
+    case "missing-columns":
+      return <AccountImportCsvErrorMessage error={error} />;
     case "missing-account-number": {
       const { line } = error;
       return <Trans>Line {line} has no account number.</Trans>;
@@ -471,6 +475,15 @@ function TrialBalanceCsvErrorMessage({
         <Trans>
           Line {line}: account {accountNumber} is already on line {firstLine}.
           Put each account on one line.
+        </Trans>
+      );
+    }
+    case "ambiguous-account": {
+      const { accountNumber } = error;
+      return (
+        <Trans>
+          More than one account matches {accountNumber}. Give each account a
+          unique number before importing.
         </Trans>
       );
     }

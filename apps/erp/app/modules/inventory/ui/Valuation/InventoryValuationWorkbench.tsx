@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
+import { sumDecimals } from "@carbon/database/precision";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -37,10 +38,12 @@ import { Enumerable } from "~/components/Enumerable";
 import { useUnitOfMeasure } from "~/components/Form/UnitOfMeasure";
 import {
   useCurrencyFormatter,
+  useQuantityFormatter,
   usePercentFormatter,
   usePermissions,
   useUrlParams
 } from "~/hooks";
+import type { InventoryReconciliationEligibility } from "~/modules/inventory/inventory.service";
 import type {
   InventoryTieOutRow,
   InventoryValuationRow
@@ -53,6 +56,10 @@ type InventoryValuationWorkbenchProps = {
   // The tie-out query failed — distinct from "accounting disabled" (null).
   tieOutError?: boolean;
   asOfDate: string;
+  companyToday: string;
+  accountingCutoverDate?: string | null;
+  reconciliationEligibility: InventoryReconciliationEligibility | null;
+  reconciliationEligibilityError?: boolean;
   groupBy: "location" | "item";
   locationId: string | null;
   locations: { id: string; name: string }[];
@@ -94,6 +101,10 @@ export function InventoryValuationWorkbench({
   tieOut,
   tieOutError,
   asOfDate,
+  companyToday,
+  accountingCutoverDate = null,
+  reconciliationEligibility,
+  reconciliationEligibilityError,
   groupBy,
   locationId,
   locations
@@ -108,17 +119,23 @@ export function InventoryValuationWorkbench({
   const unitOfMeasures = useUnitOfMeasure();
 
   const money = useCallback(
-    (n: number) => (
-      <MoneyText value={Number(n)} formatter={currencyFormatter} />
-    ),
+    (n: number) => <MoneyText value={n} formatter={currencyFormatter} />,
     [currencyFormatter]
   );
-  const quantity = useCallback((n: number) => Number(n).toLocaleString(), []);
+  const quantity = useQuantityFormatter();
+  const rate = useCurrencyFormatter({ rate: true });
 
-  const isDated = asOfDate < new Date().toISOString().slice(0, 10);
+  const isDated = asOfDate < companyToday;
+  const isFuture = asOfDate > companyToday;
+  const isVerifiedHistorical = Boolean(
+    isDated &&
+    accountingCutoverDate &&
+    asOfDate >= accountingCutoverDate &&
+    reconciliationEligibility?.allowed
+  );
 
   const grandTotal = useMemo(
-    () => rows.reduce((acc, r) => acc + Number(r.totalValue), 0),
+    () => sumDecimals(rows.map((row) => row.totalValue)),
     [rows]
   );
 
@@ -141,38 +158,29 @@ export function InventoryValuationWorkbench({
     const sorted = [...byGroup.entries()].sort(([, a], [, b]) =>
       a.label.localeCompare(b.label)
     );
-    const groupRows = sorted.map(([id, { label, children }]) => ({
-      kind: "group" as const,
-      id,
-      label,
-      item:
-        groupBy === "item" && children[0]
-          ? {
-              itemId: children[0].itemId,
-              readableIdWithRevision: children[0].readableIdWithRevision,
-              name: children[0].name,
-              thumbnailPath: children[0].thumbnailPath,
-              type: children[0].type
-            }
-          : undefined,
-      quantityOnHand: children.reduce(
-        (s, c) => s + Number(c.quantityOnHand),
-        0
-      ),
-      quantityOnHold: children.reduce(
-        (s, c) => s + Number(c.quantityOnHold),
-        0
-      ),
-      quantityRejected: children.reduce(
-        (s, c) => s + Number(c.quantityRejected),
-        0
-      ),
-      totalValue: children.reduce((s, c) => s + Number(c.totalValue), 0),
-      pctOfTotal:
-        grandTotal === 0
-          ? 0
-          : children.reduce((s, c) => s + Number(c.totalValue), 0) / grandTotal
-    }));
+    const groupRows = sorted.map(([id, { label, children }]) => {
+      const totalValue = sumDecimals(children.map((c) => c.totalValue));
+      return {
+        kind: "group" as const,
+        id,
+        label,
+        item:
+          groupBy === "item" && children[0]
+            ? {
+                itemId: children[0].itemId,
+                readableIdWithRevision: children[0].readableIdWithRevision,
+                name: children[0].name,
+                thumbnailPath: children[0].thumbnailPath,
+                type: children[0].type
+              }
+            : undefined,
+        quantityOnHand: sumDecimals(children.map((c) => c.quantityOnHand)),
+        quantityOnHold: sumDecimals(children.map((c) => c.quantityOnHold)),
+        quantityRejected: sumDecimals(children.map((c) => c.quantityRejected)),
+        totalValue,
+        pctOfTotal: grandTotal === 0 ? 0 : totalValue / grandTotal
+      };
+    });
     const childMap: Record<string, InventoryValuationRow[]> = {};
     for (const [id, { children }] of sorted) childMap[id] = children;
     return { groups: groupRows, childrenByGroup: childMap };
@@ -201,8 +209,7 @@ export function InventoryValuationWorkbench({
             // One row per stock stripe (Projects Phase 2a).
             rowId: `${r.locationId}:${r.itemId}:${r.projectId ?? ""}`,
             groupId: g.id,
-            pctOfTotal:
-              grandTotal === 0 ? 0 : Number(r.totalValue) / grandTotal,
+            pctOfTotal: grandTotal === 0 ? 0 : r.totalValue / grandTotal,
             ...r
           });
         }
@@ -213,9 +220,9 @@ export function InventoryValuationWorkbench({
         kind: "group",
         id: "grand-total",
         label: t`Total`,
-        quantityOnHand: groups.reduce((s, g) => s + g.quantityOnHand, 0),
-        quantityOnHold: groups.reduce((s, g) => s + g.quantityOnHold, 0),
-        quantityRejected: groups.reduce((s, g) => s + g.quantityRejected, 0),
+        quantityOnHand: sumDecimals(groups.map((g) => g.quantityOnHand)),
+        quantityOnHold: sumDecimals(groups.map((g) => g.quantityOnHold)),
+        quantityRejected: sumDecimals(groups.map((g) => g.quantityRejected)),
         totalValue: grandTotal,
         pctOfTotal: grandTotal === 0 ? 0 : 1
       });
@@ -410,7 +417,7 @@ export function InventoryValuationWorkbench({
         header: t`Unit Cost`,
         cell: ({ row }) =>
           row.original.kind === "detail" ? (
-            <span className="tabular-nums">{money(row.original.unitCost)}</span>
+            <MoneyText value={row.original.unitCost} formatter={rate} rate />
           ) : null,
         meta: {
           exportValue: (row: ValuationRow) =>
@@ -460,6 +467,7 @@ export function InventoryValuationWorkbench({
     detailLabel,
     money,
     quantity,
+    rate,
     percentFormatter,
     unitOfMeasures
   ]);
@@ -470,9 +478,9 @@ export function InventoryValuationWorkbench({
   const tieOutTotal = useMemo(() => {
     const list = tieOut ?? [];
     return {
-      subledgerValue: list.reduce((s, r) => s + Number(r.subledgerValue), 0),
-      glBalance: list.reduce((s, r) => s + Number(r.glBalance), 0),
-      variance: list.reduce((s, r) => s + Number(r.variance), 0)
+      subledgerValue: sumDecimals(list.map((row) => row.subledgerValue)),
+      glBalance: sumDecimals(list.map((row) => row.glBalance)),
+      variance: sumDecimals(list.map((row) => row.variance))
     };
   }, [tieOut]);
 
@@ -571,24 +579,69 @@ export function InventoryValuationWorkbench({
                   {money(tieOutTotal.variance)}
                 </span>
               </div>
+              {reconciliationEligibilityError ? (
+                <div className="rounded-md border border-border bg-muted/50 p-2.5 text-xs text-muted-foreground flex items-start gap-2">
+                  <LuTriangleAlert className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <span>
+                    <Trans>
+                      Reconciliation eligibility could not be verified. Refresh
+                      and try again.
+                    </Trans>
+                  </span>
+                </div>
+              ) : reconciliationEligibility &&
+                !reconciliationEligibility.allowed ? (
+                <div className="rounded-md border border-border bg-muted/50 p-2.5 text-xs text-muted-foreground flex flex-col gap-1.5">
+                  <div className="flex items-start gap-2">
+                    <LuTriangleAlert className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                    <span>{reconciliationEligibility.reason}</span>
+                  </div>
+                  {reconciliationEligibility.existingDraftJournalId ? (
+                    <Hyperlink
+                      to={path.to.journalEntry(
+                        reconciliationEligibility.existingDraftJournalId
+                      )}
+                      className="text-xs pl-6"
+                    >
+                      <Trans>
+                        Open draft{" "}
+                        {reconciliationEligibility.existingDraftJournalEntryId}
+                      </Trans>
+                    </Hyperlink>
+                  ) : null}
+                </div>
+              ) : null}
               {hasVariance &&
               permissions.has(Permissions.Accounting.JournalEntries.Create) ? (
-                <reconcileFetcher.Form
-                  method="post"
-                  action={path.to.inventoryValuationReconcile}
-                >
-                  <input type="hidden" name="asOfDate" value={asOfDate} />
+                reconciliationEligibility?.allowed &&
+                !reconciliationEligibilityError ? (
+                  <reconcileFetcher.Form
+                    method="post"
+                    action={path.to.inventoryValuationReconcile}
+                  >
+                    <input type="hidden" name="asOfDate" value={asOfDate} />
+                    <Button
+                      type="submit"
+                      variant="secondary"
+                      className="w-full"
+                      leftIcon={<LuScale />}
+                      isLoading={reconcileFetcher.state !== "idle"}
+                      isDisabled={reconcileFetcher.state !== "idle"}
+                    >
+                      <Trans>Reconcile</Trans>
+                    </Button>
+                  </reconcileFetcher.Form>
+                ) : (
                   <Button
-                    type="submit"
+                    type="button"
                     variant="secondary"
                     className="w-full"
                     leftIcon={<LuScale />}
-                    isLoading={reconcileFetcher.state !== "idle"}
-                    isDisabled={reconcileFetcher.state !== "idle"}
+                    isDisabled
                   >
-                    <Trans>Reconcile</Trans>
+                    <Trans>Reconcile unavailable</Trans>
                   </Button>
-                </reconcileFetcher.Form>
+                )
               ) : null}
             </div>
           </PopoverContent>
@@ -665,11 +718,38 @@ export function InventoryValuationWorkbench({
 
   return (
     <VStack spacing={0} className="h-full">
-      {isDated ? (
+      {isFuture ? (
         <div className="w-full flex items-center gap-2 px-4 py-2 text-sm text-muted-foreground border-b border-border">
           <LuInfo className="size-4 shrink-0" />
           <Trans>
-            Values apply today's unit costs to historical quantities.
+            Future dates cannot be reconciled. Select today's date or a verified
+            post-cutover date to review and draft an adjustment.
+          </Trans>
+        </div>
+      ) : isVerifiedHistorical ? (
+        <div className="w-full flex items-center gap-2 px-4 py-2 text-sm text-muted-foreground border-b border-border">
+          <LuInfo className="size-4 shrink-0" />
+          <Trans>
+            Historical values as of {asOfDate} are reconstructed from dated cost
+            movements since the {accountingCutoverDate} accounting cutover.
+          </Trans>
+        </div>
+      ) : reconciliationEligibility &&
+        !reconciliationEligibility.allowed &&
+        (reconciliationEligibility.code === "HISTORICAL_VALUATION_UNVERIFIED" ||
+          reconciliationEligibility.code === "MISSING_COST_COVERAGE" ||
+          reconciliationEligibility.code === "STANDARD_COST_JOB_MISMATCH") ? (
+        <div className="w-full flex items-center gap-2 px-4 py-2 text-sm text-amber-700 dark:text-amber-300 border-b border-border">
+          <LuTriangleAlert className="size-4 shrink-0" />
+          <span>{reconciliationEligibility.reason}</span>
+        </div>
+      ) : isDated ? (
+        <div className="w-full flex items-center gap-2 px-4 py-2 text-sm text-muted-foreground border-b border-border">
+          <LuInfo className="size-4 shrink-0" />
+          <Trans>
+            Historical values are reconstructed from dated cost movements where
+            available. Reconciliation drafts require an activated accounting
+            cutover on or before the selected date.
           </Trans>
         </div>
       ) : null}

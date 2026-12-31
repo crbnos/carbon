@@ -559,3 +559,63 @@ for (const mode of ["consumed to project", "Non-Inventory"] as const) {
     expect(await submit(company, jobId, fresh)).toBeOk();
   });
 }
+
+test("partial preview completion keeps a serial job open and allocates WIP across partial then final receipts", async ({
+  company,
+  db
+}) => {
+  await stockPart(company, 20);
+  const { jobId } = await serialJob(company, 3);
+  await holdUnits(company, true);
+
+  // Receive 1 of 3 with explicit partial completionMode through the previewed RPC.
+  const firstPreview = await dialogConfirmation(company, jobId, 1);
+  const partialResult = await completeJob(
+    operationContext(company, getTestServiceRoleClient(), USER),
+    {
+      jobId,
+      ...firstPreview,
+      completionMode: "partial"
+    }
+  );
+  expect(partialResult).toBeOk();
+  expect(await receiptStatus(company, jobId)).toEqual({
+    status: "In Progress",
+    quantityReceivedToInventory: 1
+  });
+  expect(await receipts(company, jobId)).toEqual([
+    { trackedEntityId: `${company.prefix}-unit-1`, quantity: 1 }
+  ]);
+
+  // Complete the remaining 2 units with explicit final completionMode.
+  const finalPreview = await dialogConfirmation(company, jobId, 3);
+  const finalResult = await completeJob(
+    operationContext(company, getTestServiceRoleClient(), USER),
+    {
+      jobId,
+      ...finalPreview,
+      completionMode: "final"
+    }
+  );
+  expect(finalResult).toBeOk();
+  expect(await receiptStatus(company, jobId)).toEqual({
+    status: "Completed",
+    quantityReceivedToInventory: 3
+  });
+  const layers = await db
+    .selectFrom("costLedger")
+    .select(["quantity", "cost"])
+    .where("companyId", "=", company.companyId)
+    .where("documentType", "=", "Job Receipt")
+    .where("documentId", "=", jobId)
+    .where("itemLedgerType", "=", "Output")
+    .execute();
+  expect(layers.reduce((sum, l) => sum + Number(l.quantity), 0)).toBe(3);
+  const wip = await db
+    .selectFrom("journalLine")
+    .select((eb) => eb.fn.sum<number>("amount").as("balance"))
+    .where("companyId", "=", company.companyId)
+    .where("accountId", "=", company.account("wip"))
+    .executeTakeFirstOrThrow();
+  expect(Number(wip.balance ?? 0)).toBe(0);
+});

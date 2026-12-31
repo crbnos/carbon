@@ -28,6 +28,8 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 
 ## Where to start reading
 
+- Only Xero accepts new daily summaries. Its consolidation worker drains existing groups after a settings change. See `tests/integration/integrations/accounting-sync-retries.test.ts`.
+
 - Every settings page's save: `saveCompanySettings` (`settings.service.ts`), under one update operation per page (`updatePlanningSettings` (`settings.server.ts`), `updateSalesSettings` (`settings.server.ts`)).
 - A base-currency change: `getBaseCurrencyChange` (`settings.server.ts`), `updateCompanyWithBaseCurrencyChange` (`settings.service.ts`).
 - A planning week start change: `setPlanningWeekStartDay` (`settings.service.ts`), in `updatePlanningSettings`'s transaction. It moves the demand projections, the open and dismissed planning actions and the Firm planned orders to the new weeks and deletes MRP's actuals on the old ones; MRP then runs.

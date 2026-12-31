@@ -44,6 +44,7 @@ import {
 } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import { isBeforeCutover } from "@carbon/database/accounting-cutover-dates";
+import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import type {
   KyselyDatabase as DB,
   Kysely,
@@ -56,6 +57,7 @@ import {
   DatabaseError,
   rawDatabaseError
 } from "@carbon/database/database-error";
+import { fetchAll } from "@carbon/database/fetch-all";
 import {
   type AutomaticJournalStatus,
   assertPostingStatusUnchanged,
@@ -90,6 +92,23 @@ import {
   MATERIAL_REQUEST_NOT_FOUND,
   materialRequestDelivery
 } from "@carbon/database/material-request";
+import {
+  buildMigrationMappingMetadata,
+  computeMigrationBeforeDigest,
+  computeMigrationPlanDigest,
+  computeMigrationResultDigest,
+  computeMigrationRowDigest,
+  type ExistingMigrationMapping,
+  measureMigrationBatchBytes,
+  type MigrationBatchSummary,
+  type MigrationConfirmationDigests,
+  type MigrationConfirmationScope,
+  type MigrationPlannerRowInput,
+  type MigrationRowPlan,
+  migrationIntegrationKey,
+  planMigrationBatchRows,
+  validateMigrationBatchLimits
+} from "@carbon/database/migration-batch";
 import {
   allocateAcrossBudgets,
   type BinStock,
@@ -294,27 +313,36 @@ import {
   getTrackedEntityBins,
   getTrackedEntityOnHandInBin,
   getUntrackedBinStock,
+  inChunks,
   INVENTORY_VOID_BEFORE_CUTOVER_ERROR,
   invokePosting,
   type JournalLineDimensionValues,
   journalLineDimensionRows,
   leavingTrackedEntityIds,
+  loadMigrationMappingsByExternalIds,
   loadTaxCodesInForce,
   lockOrderLines,
   lockOrderLinesAsRead,
   lockPostable,
   lockUntrackedDraws,
+  MigrationBatchInvalid,
+  type MigrationMappingWriteEntry,
   planUntrackedDraw,
+  migrationWrittenIds,
+  prepareMigrationBatch,
+  finishMigrationBatch,
   refuseClosedPostingPeriod,
   refuseVoidBeforeCutover,
   resolveAccountingPeriod,
   resolveInventoryAccount,
+  loadOpeningStockReferences,
   STOCK_CORRECTION_BEFORE_CUTOVER_ERROR,
   serialUnitCost,
   type UnitCostChild,
   updatePickMethodDefaultStorageUnitIfNeeded,
   updatePickMethodDefaultStorageUnits,
   valueMovement,
+  withMigrationSyncSuppression,
   assertBinCovers,
   binCoverProblem,
   isStrictBackflush,
@@ -334,9 +362,11 @@ import { ruleError, sanitize } from "~/utils/supabase";
 import type {
   batchPropertyOrderValidator,
   batchPropertyValidator,
+  ImportOpeningLayersInput,
   inventoryAdjustmentValidator,
   inventoryCountLineValidator,
   kanbanValidator,
+  OpeningInventoryLayerRowInput,
   pickingListLineValidator,
   pickingListValidator,
   receiptValidator,
@@ -354,6 +384,7 @@ import {
   isSameStorageUnit,
   isStockTransferLocked,
   isWarehouseTransferLocked,
+  MIGRATION_INVENTORY_LAYER_MAX_ROWS,
   planSerialBoxWrite,
   isReceiptSerialImportPath,
   RECEIPT_SERIAL_IMPORT_MAX_BYTES,
@@ -715,16 +746,21 @@ export async function getInventoryItemsCount(
   return query;
 }
 
+type InventoryValuationRpcRow =
+  Database["public"]["Functions"]["get_inventory_valuation"]["Returns"][number];
+
 export async function getInventoryValuation(
   client: SupabaseClient<Database>,
   companyId: string,
   args: { asOfDate?: string | null; locationId?: string | null }
 ) {
-  return client.rpc("get_inventory_valuation", {
-    company_id: companyId,
-    as_of_date: args.asOfDate ?? undefined,
-    location_id: args.locationId ?? undefined
-  });
+  return fetchAll<InventoryValuationRpcRow>(() =>
+    client.rpc("get_inventory_valuation", {
+      company_id: companyId,
+      as_of_date: args.asOfDate ?? undefined,
+      location_id: args.locationId ?? undefined
+    })
+  );
 }
 
 export async function getInventoryValuationTieOut(
@@ -736,6 +772,526 @@ export async function getInventoryValuationTieOut(
     company_id: companyId,
     as_of_date: asOfDate ?? undefined
   });
+}
+
+export const INVENTORY_RECONCILIATION_VARIANCE_TOLERANCE = 0.005;
+
+export function inventoryReconciliationDescription(asOfDate: string): string {
+  return `Inventory subledger reconciliation as of ${asOfDate}`;
+}
+
+export type InventoryReconciliationBlockCode =
+  | "INVALID_AS_OF_DATE"
+  | "FUTURE_AS_OF_DATE"
+  | "HISTORICAL_VALUATION_UNVERIFIED"
+  | "MISSING_COST_COVERAGE"
+  | "STANDARD_COST_JOB_MISMATCH"
+  | "DUPLICATE_DRAFT";
+
+export type InventoryReconciliationEligibility =
+  | {
+      allowed: true;
+      companyToday: string;
+    }
+  | {
+      allowed: false;
+      code: InventoryReconciliationBlockCode;
+      reason: string;
+      companyToday: string;
+      uncoveredJobReceiptCount?: number;
+      uncoveredUnits?: number;
+      standardCostMismatchCount?: number;
+      missingHistoricalCostItemCount?: number;
+      existingDraftJournalId?: string;
+      existingDraftJournalEntryId?: string;
+    };
+
+function parseStrictCalendarDate(value: string): CalendarDate | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  try {
+    const parsed = parseDate(value);
+    return parsed.toString() === value ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function duplicateReconciliationDraftMessage(
+  asOfDate: string,
+  journalEntryId: string
+): string {
+  return `A draft inventory reconciliation journal (${journalEntryId}) already exists for ${asOfDate}. Review, post, or delete it before creating another.`;
+}
+
+/**
+ * Reporting.View receives only the mismatch count. The original inventory
+ * debit records the standard at receipt, even after a later revaluation.
+ *
+ * Blocks:
+ * - invalid or non-YYYY-MM-DD dates,
+ * - future dates beyond the company's calendar today,
+ * - unverified historical dates (before accounting activation / cutover date,
+ *   or post-cutover historical dates where stocked items lack dated cost
+ *   history),
+ * - post-cutover positive job receipts with uncovered units missing output
+ *   cost layers,
+ * - completed/closed Standard-cost jobs whose recorded output cost disagrees
+ *   with standard value.
+ */
+export async function getInventoryReconciliationEligibility(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  asOfDate: string
+): Promise<InventoryReconciliationEligibility> {
+  const timeZone = await getCompanyTimeZone(db, companyId);
+  const companyTodayDate = datetime.today(timeZone);
+  const companyToday = companyTodayDate.toString();
+
+  const parsedAsOfDate = parseStrictCalendarDate(asOfDate);
+  if (!parsedAsOfDate) {
+    return {
+      allowed: false,
+      code: "INVALID_AS_OF_DATE",
+      reason: `Invalid reconciliation date "${asOfDate}". Expected a valid YYYY-MM-DD calendar date.`,
+      companyToday
+    };
+  }
+
+  const dateComparison = parsedAsOfDate.compare(companyTodayDate);
+  if (dateComparison > 0) {
+    return {
+      allowed: false,
+      code: "FUTURE_AS_OF_DATE",
+      reason: `Inventory reconciliation cannot be dated in the future (${asOfDate} is after ${companyToday}).`,
+      companyToday
+    };
+  }
+
+  const settingsRow = await db
+    .selectFrom("companySettings")
+    .select(["accountingCutoverDate", "accountingActivatedAt"])
+    .where("id", "=", companyId)
+    .executeTakeFirst();
+  const cutoverDate = settingsRow?.accountingCutoverDate ?? null;
+  const activatedAt = settingsRow?.accountingActivatedAt ?? null;
+  const isHistorical = dateComparison < 0;
+
+  if (isHistorical) {
+    if (!cutoverDate) {
+      return {
+        allowed: false,
+        code: "HISTORICAL_VALUATION_UNVERIFIED",
+        reason: `Historical inventory reconciliation as of ${asOfDate} is blocked because accounting has not been activated with a verified cutover opening basis. Reconcile as of today (${companyToday}) instead.`,
+        companyToday
+      };
+    }
+    if (asOfDate < cutoverDate) {
+      return {
+        allowed: false,
+        code: "HISTORICAL_VALUATION_UNVERIFIED",
+        reason: `Historical inventory reconciliation as of ${asOfDate} is blocked because it precedes the accounting cutover date (${cutoverDate}), where no verified opening basis exists. Select a date on or after ${cutoverDate}.`,
+        companyToday
+      };
+    }
+  }
+
+  const [uncoveredResult, standardMismatchResult, missingHistoricalResult] =
+    await Promise.all([
+      sql<{ count: number; gap: string }>`
+        WITH movement AS (
+          SELECT
+            "documentId",
+            "itemId",
+            "projectId",
+            quantity::numeric AS units,
+            0::numeric AS covered
+          FROM "itemLedger"
+          WHERE "companyId" = ${companyId}
+            AND "documentType" = 'Job Receipt'
+            AND (${cutoverDate}::date IS NULL OR "postingDate" >= ${cutoverDate}::date)
+            AND "postingDate" <= ${asOfDate}::date
+          UNION ALL
+          SELECT
+            "documentId",
+            "itemId",
+            "projectId",
+            0::numeric AS units,
+            quantity::numeric AS covered
+          FROM "costLedger" cl
+          WHERE "companyId" = ${companyId}
+            AND "documentType" = 'Job Receipt'
+            AND (
+              "itemLedgerType" = 'Output'
+              -- A restored zero-cost layer must identify the exact receipt.
+              OR ("itemLedgerType" = 'Positive Adjmt.' AND cost = 0 AND EXISTS (
+                SELECT 1 FROM "itemLedger" il
+                WHERE il."companyId" = cl."companyId" AND il.id = cl."externalDocumentId"
+                  AND il."documentId" = cl."documentId" AND il."itemId" = cl."itemId"
+                  AND il."projectId" IS NOT DISTINCT FROM cl."projectId"
+                  AND il."documentType" = 'Job Receipt' AND il.quantity = cl.quantity
+                  AND il."postingDate" = cl."postingDate"
+              ))
+            )
+            AND "costLedgerType" = 'Direct Cost'
+            AND NOT adjustment
+            AND (${cutoverDate}::date IS NULL OR "postingDate" >= ${cutoverDate}::date)
+            AND "postingDate" <= ${asOfDate}::date
+        ),
+        gaps AS (
+          SELECT
+            "documentId",
+            "itemId",
+            "projectId",
+            SUM(units - covered) AS gap
+          FROM movement
+          GROUP BY "documentId", "itemId", "projectId"
+          HAVING SUM(units) > 0 AND SUM(units - covered) > ${EPSILON}
+        )
+        SELECT
+          COUNT(*)::int AS count,
+          COALESCE(SUM(gap), 0)::text AS gap
+        FROM gaps
+      `.execute(db),
+      // receive_job_output writes one inventory debit for all project stripes.
+      // The ledger and journal share the transaction timestamp. Keep separate
+      // receipts separate even if the standard changes twice in one day.
+      sql<{ count: number }>`
+        WITH output AS (
+          SELECT cl."documentId" AS "jobId", cl."postingDate", cl."createdAt",
+                 SUM(cl.quantity) AS quantity, SUM(cl.cost) AS cost,
+                 ic."standardCost" AS "currentStandard"
+          FROM "costLedger" cl
+          JOIN "job" j
+            ON j."companyId" = cl."companyId" AND j.id = cl."documentId"
+          JOIN "itemCost" ic
+            ON ic."companyId" = cl."companyId" AND ic."itemId" = cl."itemId"
+          WHERE cl."companyId" = ${companyId}
+            AND cl."documentType" = 'Job Receipt'
+            AND cl."itemLedgerType" = 'Output'
+            AND cl."costLedgerType" = 'Direct Cost'
+            AND NOT cl.adjustment
+            AND (${cutoverDate}::date IS NULL OR cl."postingDate" >= ${cutoverDate}::date)
+            AND cl."postingDate" <= ${asOfDate}::date
+            AND j.status IN ('Completed', 'Closed')
+            AND NOT COALESCE(j."consumeToProject", false)
+            AND j."fixedAssetId" IS NULL
+            AND j."fixedAssetClassId" IS NULL
+            AND ic."costingMethod" = 'Standard'
+          GROUP BY cl."documentId", cl."postingDate", cl."createdAt", ic."standardCost"
+          HAVING SUM(cl.quantity) > 0
+        ),
+        receipt_debits AS (
+          SELECT jl."documentId" AS "jobId", j."postingDate", j."createdAt",
+                 SUM(jl.quantity) AS quantity, SUM(jl.amount) AS amount
+          FROM "journal" j
+          JOIN "journalLine" jl
+            ON jl."companyId" = j."companyId" AND jl."journalId" = j.id
+          WHERE j."companyId" = ${companyId}
+            AND j."sourceType" = 'Job Receipt'
+            AND j.status IN (${sql.join(DOCUMENT_JOURNAL_STATUSES)})
+            AND (${cutoverDate}::date IS NULL OR j."postingDate" >= ${cutoverDate}::date)
+            AND j."postingDate" <= ${asOfDate}::date
+            AND jl."documentType" = 'Job Receipt'
+            AND jl.description IN ('Finished Goods Account', 'Raw Materials Account')
+          GROUP BY jl."documentId", j."postingDate", j."createdAt"
+        )
+        SELECT COUNT(DISTINCT o."jobId")::int AS count
+        FROM output o
+        LEFT JOIN receipt_debits d USING ("jobId", "postingDate", "createdAt")
+        WHERE CASE WHEN d."jobId" IS NULL THEN
+          -- No inventory debit exists for a zero standard. Require evidence
+          -- for any other receipt, even when the layer now shows zero.
+          o.cost <> 0 OR o."currentStandard" <> 0
+        ELSE
+          d.quantity <> o.quantity
+          OR ABS(o.cost - d.amount) > ${INVENTORY_RECONCILIATION_VARIANCE_TOLERANCE}
+        END
+      `.execute(db),
+      isHistorical
+        ? sql<{ count: number }>`
+            WITH stocked_stripes AS (
+              SELECT
+                il."itemId",
+                il."projectId",
+                ic."costingMethod"
+              FROM "itemLedger" il
+              INNER JOIN "itemCost" ic
+                ON ic."itemId" = il."itemId"
+               AND ic."companyId" = il."companyId"
+              WHERE il."companyId" = ${companyId}
+                AND il."postingDate" <= ${asOfDate}::date
+              GROUP BY il."itemId", il."projectId", ic."costingMethod"
+              HAVING SUM(il."quantity") <> 0
+            ),
+            reversed_receipts AS (
+              SELECT
+                il."documentId",
+                il."itemId"
+              FROM "itemLedger" il
+              WHERE il."companyId" = ${companyId}
+                AND il."documentId" IS NOT NULL
+                AND il."documentType" IN ('Purchase Receipt', 'Sales Return Receipt')
+                AND il."postingDate" <= ${asOfDate}::date
+              GROUP BY il."documentId", il."itemId"
+              HAVING ABS(SUM(il."quantity")) < ${EPSILON}
+            ),
+            voided_receipt_posts AS (
+              SELECT
+                posted."documentId",
+                posted."itemId",
+                MIN(posted."createdAt") AS "postedAt"
+              FROM "costLedger" posted
+              INNER JOIN reversed_receipts rr
+                ON rr."documentId" = posted."documentId"
+               AND rr."itemId" = posted."itemId"
+              LEFT JOIN "receipt" r
+                ON r."companyId" = posted."companyId"
+               AND r."id" = posted."documentId"
+               AND r."status" <> 'Voided'
+              WHERE posted."companyId" = ${companyId}
+                AND posted."documentType" IN ('Purchase Receipt', 'Sales Return Receipt')
+                AND posted."adjustment" = false
+                AND posted."appliesToCostLedgerId" IS NULL
+                AND posted."postingDate" <= ${asOfDate}::date
+                AND r."id" IS NULL
+              GROUP BY posted."documentId", posted."itemId"
+            ),
+            reset_opening_items AS (
+              SELECT DISTINCT cl."itemId"
+              FROM "costLedger" cl
+              WHERE ${activatedAt}::timestamptz IS NOT NULL
+                AND ${cutoverDate}::date IS NOT NULL
+                AND cl."companyId" = ${companyId}
+                AND cl."itemId" IS NOT NULL
+                AND cl."postingDate" = ${cutoverDate}::date
+                AND cl."documentType" = 'Purchase Receipt'
+                AND cl."documentId" IS NULL
+                AND cl."externalDocumentId" IS NULL
+                AND cl."adjustment" = false
+                AND cl."appliesToCostLedgerId" IS NULL
+                AND cl."itemLedgerType" = 'Purchase'
+                AND cl."costLedgerType" = 'Direct Cost'
+                AND cl."quantity" > 0
+            ),
+            preserved_opening_base AS (
+              SELECT pres."id"
+              FROM "costLedger" pres
+              WHERE ${activatedAt}::timestamptz IS NOT NULL
+                AND ${cutoverDate}::date IS NOT NULL
+                AND pres."companyId" = ${companyId}
+                AND pres."itemId" IS NOT NULL
+                AND pres."postingDate" < ${cutoverDate}::date
+                AND pres."adjustment" = false
+                AND pres."appliesToCostLedgerId" IS NULL
+                AND pres."quantity" > 0
+                AND pres."itemLedgerType" = 'Purchase'
+                AND pres."externalDocumentId" IS NOT NULL
+                AND pres."itemId" NOT IN (SELECT r."itemId" FROM reset_opening_items r)
+                AND EXISTS (
+                  SELECT 1
+                  FROM "costLedger" orig
+                  WHERE orig."companyId" = ${companyId}
+                    AND orig."itemId" = pres."itemId"
+                    AND orig."projectId" IS NOT DISTINCT FROM pres."projectId"
+                    AND orig."trackedEntityId" IS NOT DISTINCT FROM pres."trackedEntityId"
+                    AND orig."postingDate" = pres."postingDate"
+                    AND orig."adjustment" = false
+                    AND orig."appliesToCostLedgerId" IS NULL
+                    AND (orig."documentType" IS NULL OR orig."documentType" <> 'Purchase Order')
+                    AND orig."quantity" > 0
+                    AND orig."remainingQuantity" = 0
+                    AND orig."entryNumber" < pres."entryNumber"
+                    AND (
+                      pres."externalDocumentId" = orig."id"
+                      OR EXISTS (
+                        SELECT 1
+                        FROM "externalIntegrationMapping" eim
+                        WHERE eim."companyId" = ${companyId}
+                          AND eim."entityType" = 'openingInventoryLayer'
+                          AND eim."entityId" = orig."id"
+                          AND eim."externalId" = pres."externalDocumentId"
+                      )
+                      OR (
+                        orig."externalDocumentId" IS NOT NULL
+                        AND pres."externalDocumentId" = orig."externalDocumentId"
+                        AND pres."createdAt" >= (pres."postingDate"::timestamp AT TIME ZONE ${timeZone})
+                        AND pres."createdAt" < (pres."postingDate"::timestamp AT TIME ZONE ${timeZone}) + INTERVAL '1 minute'
+                      )
+                    )
+                )
+            ),
+            preserved_opening_ids AS (
+              SELECT b."id"
+              FROM preserved_opening_base b
+              UNION
+              SELECT child."id"
+              FROM "costLedger" child
+              INNER JOIN preserved_opening_base b
+                ON b."id" = child."appliesToCostLedgerId"
+              WHERE child."companyId" = ${companyId}
+                AND child."adjustment" = true
+                AND child."postingDate" < ${cutoverDate}::date
+            ),
+            effective_cost AS (
+              SELECT
+                cl."itemId",
+                cl."projectId",
+                cl."adjustment",
+                cl."appliesToCostLedgerId",
+                cl."documentType",
+                cl."documentId",
+                cl."receiptStandardCost",
+                cl."quantity"
+              FROM "costLedger" cl
+              LEFT JOIN voided_receipt_posts vr
+                ON vr."documentId" = cl."documentId"
+               AND vr."itemId" = cl."itemId"
+               AND cl."documentType" IN ('Purchase Receipt', 'Sales Return Receipt')
+               AND cl."adjustment" = false
+               AND cl."appliesToCostLedgerId" IS NULL
+              WHERE cl."companyId" = ${companyId}
+                AND cl."itemId" IS NOT NULL
+                AND (cl."documentType" IS NULL OR cl."documentType" <> 'Purchase Order')
+                AND (
+                  vr."postedAt" IS NULL
+                  OR (cl."quantity" < 0 AND cl."createdAt" = vr."postedAt")
+                  OR (cl."quantity" > 0 AND cl."createdAt" > vr."postedAt")
+                )
+                AND (
+                  CASE
+                    WHEN ${activatedAt}::timestamptz IS NOT NULL AND ${cutoverDate}::date IS NOT NULL THEN
+                      (cl."postingDate" >= ${cutoverDate}::date AND cl."postingDate" <= ${asOfDate}::date)
+                      OR cl."id" IN (SELECT p."id" FROM preserved_opening_ids p)
+                    ELSE
+                      cl."postingDate" <= ${asOfDate}::date
+                  END
+                )
+            )
+            SELECT COUNT(DISTINCT ss."itemId")::int AS count
+            FROM stocked_stripes ss
+            WHERE (
+              ss."costingMethod" = 'Standard'
+              AND NOT EXISTS (
+                SELECT 1
+                FROM effective_cost ec
+                WHERE ec."itemId" = ss."itemId"
+                  AND ec."adjustment" = false
+                  AND ec."appliesToCostLedgerId" IS NULL
+                  AND ec."quantity" <> 0
+                  -- As in get_inventory_valuation, an unstamped supplier
+                  -- price is not evidence of a historical standard.
+                  AND (ec."documentType" IS DISTINCT FROM 'Purchase Receipt'
+                       OR ec."documentId" IS NULL
+                       OR ec."receiptStandardCost" IS NOT NULL)
+              )
+            ) OR (
+              ss."costingMethod" = 'Average'
+              AND NOT EXISTS (
+                SELECT 1
+                FROM effective_cost ec
+                WHERE ec."itemId" = ss."itemId"
+              )
+            ) OR (
+              ss."costingMethod" IN ('FIFO', 'LIFO')
+              AND NOT EXISTS (
+                SELECT 1
+                FROM effective_cost ec
+                WHERE ec."itemId" = ss."itemId"
+                  AND ec."projectId" IS NOT DISTINCT FROM ss."projectId"
+              )
+            )
+          `.execute(db)
+        : Promise.resolve({ rows: [{ count: 0 }] })
+    ]);
+
+  const missingHistoricalCount = Number(
+    missingHistoricalResult.rows[0]?.count ?? 0
+  );
+  if (missingHistoricalCount > 0) {
+    return {
+      allowed: false,
+      code: "HISTORICAL_VALUATION_UNVERIFIED",
+      reason: `Historical inventory reconciliation as of ${asOfDate} is blocked: ${missingHistoricalCount} stocked item${missingHistoricalCount === 1 ? "" : "s"} lack${missingHistoricalCount === 1 ? "s" : ""} dated cost history through ${asOfDate}, so historical valuation cannot be independently verified.`,
+      companyToday,
+      missingHistoricalCostItemCount: missingHistoricalCount
+    };
+  }
+
+  const uncoveredCount = Number(uncoveredResult.rows[0]?.count ?? 0);
+  const uncoveredUnits = round(Number(uncoveredResult.rows[0]?.gap ?? 0));
+  if (uncoveredCount > 0) {
+    return {
+      allowed: false,
+      code: "MISSING_COST_COVERAGE",
+      reason: `Inventory reconciliation is blocked: ${uncoveredCount} job receipt${uncoveredCount === 1 ? "" : "s"} ha${uncoveredCount === 1 ? "s" : "ve"} ${uncoveredUnits} uncovered unit${uncoveredUnits === 1 ? "" : "s"} missing cost layers. Resolve production cost coverage before drafting an adjustment.`,
+      companyToday,
+      uncoveredJobReceiptCount: uncoveredCount,
+      uncoveredUnits
+    };
+  }
+
+  const standardMismatchCount = Number(
+    standardMismatchResult.rows[0]?.count ?? 0
+  );
+  if (standardMismatchCount > 0) {
+    return {
+      allowed: false,
+      code: "STANDARD_COST_JOB_MISMATCH",
+      reason: `Inventory reconciliation is blocked: ${standardMismatchCount} completed standard-cost job${standardMismatchCount === 1 ? "" : "s"} recorded output cost that differs from standard cost. Resolve production cost variances before drafting an adjustment.`,
+      companyToday,
+      standardCostMismatchCount: standardMismatchCount
+    };
+  }
+
+  return { allowed: true, companyToday };
+}
+
+/**
+ * Throws a `RuleError` when creating an inventory reconciliation draft for
+ * `(companyId, asOfDate)` is not allowed. Must be called before sequence
+ * allocation and rechecked inside the write transaction.
+ */
+export async function assertReconciliationAllowed(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  asOfDate: string
+): Promise<void> {
+  const eligibility = await getInventoryReconciliationEligibility(
+    db,
+    companyId,
+    asOfDate
+  );
+  if (!eligibility.allowed) {
+    throw new RuleError({ message: eligibility.reason });
+  }
+}
+
+/**
+ * Looks up an existing Draft inventory reconciliation journal for
+ * `(companyId, asOfDate)`. Only called from JournalEntries-gated operations.
+ */
+export async function findInventoryReconciliationDraft(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  asOfDate: string
+): Promise<{ id: string; journalEntryId: string; reason: string } | null> {
+  if (!parseStrictCalendarDate(asOfDate)) return null;
+  const row = await db
+    .selectFrom("journal")
+    .select(["id", "journalEntryId"])
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Draft")
+    .where("sourceType", "=", "Manual")
+    .where("postingDate", "=", asOfDate)
+    .where("description", "=", inventoryReconciliationDescription(asOfDate))
+    .orderBy("createdAt", "desc")
+    .executeTakeFirst();
+  if (!row) return null;
+  return {
+    id: row.id,
+    journalEntryId: row.journalEntryId,
+    reason: duplicateReconciliationDraftMessage(asOfDate, row.journalEntryId)
+  };
 }
 
 // Draft adjusting journal that brings the GL inventory accounts to the
@@ -755,49 +1311,118 @@ export async function getInventoryValuationTieOut(
  * inventory.
  */
 export async function createInventoryReconciliationJournal(
-  client: SupabaseClient<Database>,
+  _client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   companyId: string,
   args: { asOfDate: string; userId: string }
 ) {
-  const [tieOut, accountDefaults] = await Promise.all([
-    getInventoryValuationTieOut(client, companyId, args.asOfDate),
-    client
-      .from("accountDefault")
-      .select("inventoryAdjustmentVarianceAccount")
-      .eq("companyId", companyId)
-      .single()
-  ]);
-  if (tieOut.error) return tieOut;
-  if (accountDefaults.error) return accountDefaults;
-
-  const rows = (tieOut.data ?? []).filter(
-    (row) => Math.abs(Number(row.variance)) > 0.005
-  );
-  if (rows.length === 0) {
+  // Refuse invalid, future, historical, or unverified valuations before taking
+  // a lock or allocating a journal sequence.
+  try {
+    await assertReconciliationAllowed(db, companyId, args.asOfDate);
+  } catch (err) {
+    if (isServiceError(err)) {
+      return { data: null, error: err };
+    }
     return {
       data: null,
-      error: ruleError("Nothing to reconcile — variance is zero")
+      error: {
+        message:
+          err instanceof Error
+            ? err.message
+            : "Failed to validate inventory reconciliation eligibility"
+      }
     };
   }
 
-  const nextSequence = await settingsService.getNextSequence(
-    client,
-    "journalEntry",
-    companyId
-  );
-  if (nextSequence.error) return nextSequence;
-  const journalEntryId = nextSequence.data;
-
-  // Header + lines in one transaction — a partial failure must not leave an
-  // orphaned Draft header behind.
+  // Serialize reconciliation draft creation per company under an advisory
+  // transaction lock so concurrent submissions cannot create duplicate drafts
+  // or burn journal sequence numbers.
   try {
     const journalId = await db.transaction().execute(async (trx) => {
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`inventory-reconciliation:${companyId}`}, 0))`.execute(
+        trx
+      );
+
+      // Recheck eligibility inside the locked transaction so concurrent
+      // production receipts or day boundaries cannot bypass the guard.
+      await assertReconciliationAllowed(trx, companyId, args.asOfDate);
+
+      const existingDraft = await trx
+        .selectFrom("journal")
+        .select(["id", "journalEntryId"])
+        .where("companyId", "=", companyId)
+        .where("status", "=", "Draft")
+        .where("sourceType", "=", "Manual")
+        .where("postingDate", "=", args.asOfDate)
+        .where(
+          "description",
+          "=",
+          inventoryReconciliationDescription(args.asOfDate)
+        )
+        .forUpdate()
+        .executeTakeFirst();
+      if (existingDraft) {
+        throw new ConflictError({
+          message: duplicateReconciliationDraftMessage(
+            args.asOfDate,
+            existingDraft.journalEntryId
+          )
+        });
+      }
+
+      const accountDefaults = await trx
+        .selectFrom("accountDefault")
+        .select("inventoryAdjustmentVarianceAccount")
+        .where("companyId", "=", companyId)
+        .executeTakeFirst();
+      if (!accountDefaults?.inventoryAdjustmentVarianceAccount) {
+        throw new RuleError({
+          message:
+            "Inventory adjustment variance account is not configured in account defaults."
+        });
+      }
+
+      const tieOutResult = await sql<{
+        accountKind: string;
+        accountId: string;
+        accountName: string | null;
+        subledgerValue: string | number;
+        glBalance: string | number;
+        variance: string | number;
+      }>`
+        SELECT
+          "accountKind",
+          "accountId",
+          "accountName",
+          "subledgerValue",
+          "glBalance",
+          "variance"
+        FROM get_inventory_tie_out(${companyId}, ${args.asOfDate}::date)
+      `.execute(trx);
+
+      const rows = tieOutResult.rows.filter(
+        (row) =>
+          Math.abs(Number(row.variance)) >
+          INVENTORY_RECONCILIATION_VARIANCE_TOLERANCE
+      );
+      if (rows.length === 0) {
+        throw new RuleError({
+          message: "Nothing to reconcile — variance is zero"
+        });
+      }
+
+      const journalEntryId = await sequence.getNextSequence(
+        trx,
+        "journalEntry",
+        companyId
+      );
+
       const journal = await trx
         .insertInto("journal")
         .values({
           journalEntryId,
-          description: `Inventory subledger reconciliation as of ${args.asOfDate}`,
+          description: inventoryReconciliationDescription(args.asOfDate),
           postingDate: args.asOfDate,
           sourceType: "Manual" as const,
           status: "Draft" as const,
@@ -811,21 +1436,20 @@ export async function createInventoryReconciliationJournal(
         .insertInto("journalLine")
         .values(
           rows.flatMap((row) => {
-            const variance = Number(row.variance);
+            const variance = round(Number(row.variance));
             const journalLineReference = crypto.randomUUID();
             return [
               {
                 journalId: journal.id,
                 accountId: row.accountId,
-                description: `Reconcile ${row.accountName} to subledger`,
+                description: `Reconcile ${row.accountName ?? row.accountId} to subledger`,
                 amount: variance,
                 journalLineReference,
                 companyId
               },
               {
                 journalId: journal.id,
-                accountId:
-                  accountDefaults.data.inventoryAdjustmentVarianceAccount,
+                accountId: accountDefaults.inventoryAdjustmentVarianceAccount,
                 description: "Inventory Adjustment",
                 amount: -variance,
                 journalLineReference,
@@ -840,6 +1464,9 @@ export async function createInventoryReconciliationJournal(
     });
     return { data: { journalId }, error: null };
   } catch (err) {
+    if (isServiceError(err)) {
+      return { data: null, error: err };
+    }
     return {
       data: null,
       error: {
@@ -16655,13 +17282,15 @@ export async function assertNoRejectedUntrackedLot(
 export async function removeUnpickedPutAways(
   trx: VoidGuardDb,
   companyId: string,
-  receiptId: string
+  receiptId: string | readonly string[]
 ): Promise<void> {
+  const receiptIds = typeof receiptId === "string" ? [receiptId] : receiptId;
+  if (receiptIds.length === 0) return;
   const open = await trx
     .selectFrom("stockTransfer")
     .select(["id", "stockTransferId"])
     .where("companyId", "=", companyId)
-    .where("receiptId", "=", receiptId)
+    .where("receiptId", "in", receiptIds)
     .where("status", "!=", "Completed")
     .orderBy("stockTransferId")
     .forUpdate()
@@ -16825,12 +17454,23 @@ export function buildInvoicedReceiptJournalLines({
   });
 }
 
-/** The cost of a receipt line its invoice priced: `unitPrice` is the
- *  invoice's landed cost per inventory unit, unrounded. */
-const invoicedReceiptLineCost = (line: {
-  receivedQuantity: number | null;
-  unitPrice: number;
-}): number => round((line.receivedQuantity ?? 0) * line.unitPrice);
+/** Splitting a receipt must clear exactly the cost the invoice put in WIP.
+ * Round the running landed cost of each invoice line so a fraction left
+ * by one split carries into the next. */
+function priceInvoicedReceiptLines<
+  T extends Pick<
+    Tables["receiptLine"]["Row"],
+    "lineId" | "receivedQuantity" | "unitPrice"
+  >
+>(lines: T[]) {
+  const totals = new Map<string, number>();
+  return lines.map((line) => {
+    const previous = line.lineId ? (totals.get(line.lineId) ?? 0) : 0;
+    const total = previous + (line.receivedQuantity ?? 0) * line.unitPrice;
+    if (line.lineId) totals.set(line.lineId, total);
+    return { line, cost: round(round(total) - round(previous)) };
+  });
+}
 
 /**
  * Posts a receipt its purchase invoice left in Draft, for the serial and
@@ -16983,7 +17623,7 @@ async function postInvoicedReceipt(
   const itemLedgerInserts: ItemLedgerInsert[] = [];
   const stockedLines: InvoicedReceiptLine[] = [];
   const receivedUnits: { id: string; quantity: number }[] = [];
-  for (const line of args.receiptLines) {
+  for (const { line, cost } of priceInvoicedReceiptLines(args.receiptLines)) {
     const item = line.itemId ? itemById.get(line.itemId) : undefined;
     const quantity = line.receivedQuantity ?? 0;
     if (!line.itemId || !line.lineId || !item || equals(quantity, 0)) continue;
@@ -17057,7 +17697,7 @@ async function postInvoicedReceipt(
       invoiceLineId: line.lineId,
       itemId: line.itemId,
       quantity,
-      cost: invoicedReceiptLineCost(line),
+      cost,
       replenishmentSystem: item.replenishmentSystem,
       itemPostingGroupId: args.itemPostingGroupByItem.get(line.itemId) ?? null,
       locationId: line.locationId
@@ -17270,11 +17910,11 @@ export async function voidInvoicedReceipts(
     .where("documentType", "=", "Purchase Receipt")
     .where("documentId", "in", receiptIds)
     .execute();
-  const ownPostings = receipts.filter((receipt) =>
-    stock.some((entry) => entry.documentId === receipt.id)
-  );
+  const stocked = new Set(stock.map((entry) => entry.documentId));
+  const ownPostings = receipts.filter((receipt) => stocked.has(receipt.id));
 
   if (ownPostings.length > 0) {
+    const postedIds = ownPostings.map((receipt) => receipt.id);
     const reversingStock = stock.map((entry) => ({
       postingDate: today,
       itemId: entry.itemId,
@@ -17295,20 +17935,14 @@ export async function voidInvoicedReceipts(
     }));
     const received = await trx
       .selectFrom("receiptLine")
-      .select(["itemId", "receivedQuantity", "unitPrice"])
+      .select(["itemId", "lineId", "receivedQuantity", "unitPrice"])
       .where("companyId", "=", companyId)
-      .where(
-        "receiptId",
-        "in",
-        ownPostings.map((receipt) => receipt.id)
-      )
+      .where("receiptId", "in", postedIds)
       .execute();
     const stockedItems = new Set(stock.map((entry) => entry.itemId));
 
     await refusingHeldStock(async () => {
-      for (const receipt of ownPostings) {
-        await removeUnpickedPutAways(trx, companyId, receipt.id);
-      }
+      await removeUnpickedPutAways(trx, companyId, postedIds);
       await assertReceivedStockOnHand(
         trx,
         companyId,
@@ -17317,13 +17951,13 @@ export async function voidInvoicedReceipts(
       );
       await applyAverageCostChanges(trx, {
         companyId,
-        changes: received.flatMap((line) =>
+        changes: priceInvoicedReceiptLines(received).flatMap(({ line, cost }) =>
           line.itemId && stockedItems.has(line.itemId)
             ? [
                 {
                   itemId: line.itemId,
                   quantity: -(line.receivedQuantity ?? 0),
-                  value: -invoicedReceiptLineCost(line)
+                  value: -cost
                 }
               ]
             : []
@@ -17333,25 +17967,20 @@ export async function voidInvoicedReceipts(
         await trx.insertInto("itemLedger").values(rows).execute();
       }
     });
-    for (const receipt of ownPostings) {
-      await reverseInvoicedReceiptJournal(trx, { ...args, receipt });
-      await drainVoidedReceiptUnits(trx, {
-        companyId,
-        userId,
-        invoiceId,
-        today,
-        receipt,
-        trackedEntityIds: [
-          ...new Set(
-            stock.flatMap((entry) =>
-              entry.documentId === receipt.id && entry.trackedEntityId
-                ? [entry.trackedEntityId]
-                : []
-            )
-          )
-        ]
-      });
+    await reverseInvoicedReceiptJournals(trx, {
+      ...args,
+      receipts: ownPostings
+    });
+    const receiptByUnit = new Map<string, string>();
+    for (const { trackedEntityId, documentId } of stock) {
+      if (trackedEntityId && documentId)
+        receiptByUnit.set(trackedEntityId, documentId);
     }
+    await drainVoidedReceiptUnits(trx, {
+      ...args,
+      receipts: ownPostings,
+      receiptByUnit
+    });
   }
 
   await trx
@@ -17383,6 +18012,7 @@ export async function receivedValueOfInvoicedReceipts(
     )
     .select([
       "item.id as itemId",
+      "receiptLine.lineId",
       "receiptLine.receivedQuantity",
       "receiptLine.unitPrice"
     ])
@@ -17391,11 +18021,8 @@ export async function receivedValueOfInvoicedReceipts(
     .where("item.itemTrackingType", "!=", "Non-Inventory")
     .execute();
   const byItem = new Map<string, number>();
-  for (const line of lines) {
-    byItem.set(
-      line.itemId,
-      (byItem.get(line.itemId) ?? 0) + invoicedReceiptLineCost(line)
-    );
+  for (const { line, cost } of priceInvoicedReceiptLines(lines)) {
+    byItem.set(line.itemId, (byItem.get(line.itemId) ?? 0) + cost);
   }
   return [...byItem].map(([itemId, cost]) => ({ itemId, cost }));
 }
@@ -17470,7 +18097,7 @@ export async function postedReceiptsOfInvoice(
     .execute();
 }
 
-async function reverseInvoicedReceiptJournal(
+async function reverseInvoicedReceiptJournals(
   trx: Transaction<KyselyDatabase>,
   args: {
     companyId: string;
@@ -17478,57 +18105,73 @@ async function reverseInvoicedReceiptJournal(
     today: string;
     postingStatus: AutomaticJournalStatus;
     accountingPeriodId: string | null;
-    receipt: { id: string; receiptId: string };
+    receipts: { id: string; receiptId: string }[];
   }
 ): Promise<void> {
-  const { companyId, userId, receipt } = args;
+  const { companyId, userId } = args;
   const originals = await documentJournalLines(trx, companyId, {
-    documentId: receipt.id,
+    documentId: args.receipts.map((receipt) => receipt.id),
     documentType: "Receipt"
   });
   if (originals.length === 0) return;
-  const journal = await trx
-    .insertInto("journal")
-    .values({
-      journalEntryId: await sequence.getNextSequence(
-        trx,
-        "journalEntry",
-        companyId
-      ),
+  const booked = new Set(originals.map((line) => line.documentId));
+  const receipts = args.receipts.filter((receipt) => booked.has(receipt.id));
+  const numbers = await sequence.getNextSequences(
+    trx,
+    "journalEntry",
+    companyId,
+    receipts.length
+  );
+  const journals = await inChunks(
+    receipts.map((receipt, index) => ({
+      journalEntryId: numbers[index]!,
       accountingPeriodId: args.accountingPeriodId,
       description: `VOID Purchase Receipt ${receipt.receiptId}`,
       postingDate: args.today,
       companyId,
-      sourceType: "Purchase Receipt",
+      sourceType: "Purchase Receipt" as const,
       status: args.postingStatus,
       postedAt: datetime.timestamp(),
       postedBy: userId,
       createdBy: userId
-    })
-    .returning("id")
-    .executeTakeFirstOrThrow();
+    })),
+    (rows) =>
+      trx
+        .insertInto("journal")
+        .values(rows)
+        .returning(["id", "journalEntryId"])
+        .execute()
+  );
+  // Match the allocated numbers even if RETURNING reorders the headers.
+  const byNumber = new Map(
+    journals.map((journal) => [journal.journalEntryId, journal.id])
+  );
+  const journalByReceipt = new Map(
+    receipts.map((receipt, index) => [
+      receipt.id,
+      byNumber.get(numbers[index]!)!
+    ])
+  );
   const ids = await allocateJournalLineIds(trx, originals.length);
-  await trx
-    .insertInto("journalLine")
-    .values(
-      originals.map((line, index) => ({
-        id: ids[index]!,
-        journalId: journal.id,
-        accountId: line.accountId,
-        accountDefaultRole: line.accountDefaultRole,
-        accrual: line.accrual,
-        description: `VOID: ${line.description ?? ""}`,
-        amount: -line.amount,
-        quantity: -line.quantity,
-        documentType: line.documentType,
-        documentId: line.documentId,
-        externalDocumentId: line.externalDocumentId,
-        documentLineReference: line.documentLineReference,
-        journalLineReference: line.journalLineReference,
-        companyId
-      }))
-    )
-    .execute();
+  await inChunks(
+    originals.map((line, index) => ({
+      id: ids[index]!,
+      journalId: journalByReceipt.get(line.documentId!)!,
+      accountId: line.accountId,
+      accountDefaultRole: line.accountDefaultRole,
+      accrual: line.accrual,
+      description: `VOID: ${line.description ?? ""}`,
+      amount: -line.amount,
+      quantity: -line.quantity,
+      documentType: line.documentType,
+      documentId: line.documentId,
+      externalDocumentId: line.externalDocumentId,
+      documentLineReference: line.documentLineReference,
+      journalLineReference: line.journalLineReference,
+      companyId
+    })),
+    (rows) => trx.insertInto("journalLine").values(rows).execute()
+  );
   await copyJournalLineDimensions(trx, {
     companyId,
     reversals: originals.map((line, index) => ({
@@ -17547,52 +18190,59 @@ async function drainVoidedReceiptUnits(
     userId: string;
     invoiceId: string;
     today: string;
-    receipt: { id: string; receiptId: string };
-    trackedEntityIds: string[];
+    receipts: { id: string; receiptId: string }[];
+    receiptByUnit: ReadonlyMap<string, string>;
   }
 ): Promise<void> {
-  const { companyId, userId, today, receipt, trackedEntityIds } = args;
-  if (trackedEntityIds.length === 0) return;
+  const { companyId, userId, today, receiptByUnit } = args;
+  if (receiptByUnit.size === 0) return;
   const units = await trx
     .selectFrom("trackedEntity")
     .select(["id", "quantity", "status"])
     .where("companyId", "=", companyId)
-    .where("id", "in", trackedEntityIds)
+    .where("id", "in", [...receiptByUnit.keys()])
+    .orderBy("id")
     .forUpdate()
     .execute();
-  const activity = await trx
-    .insertInto("trackedActivity")
-    .values({
-      type: "Void Receipt",
-      sourceDocument: "Receipt",
-      sourceDocumentId: receipt.id,
-      sourceDocumentReadableId: receipt.receiptId,
-      attributes: {
-        "Purchase Invoice": args.invoiceId,
-        Receipt: receipt.id,
-        Employee: userId
-      },
+  const tracked = new Set(receiptByUnit.values());
+  const activities = await inChunks(
+    args.receipts
+      .filter((receipt) => tracked.has(receipt.id))
+      .map((receipt) => ({
+        type: "Void Receipt",
+        sourceDocument: "Receipt",
+        sourceDocumentId: receipt.id,
+        sourceDocumentReadableId: receipt.receiptId,
+        attributes: {
+          "Purchase Invoice": args.invoiceId,
+          Receipt: receipt.id,
+          Employee: userId
+        },
+        companyId,
+        createdBy: userId,
+        createdAt: today
+      })),
+    (rows) =>
+      trx
+        .insertInto("trackedActivity")
+        .values(rows)
+        .returning(["id", "sourceDocumentId"])
+        .execute()
+  );
+  const activityByReceipt = new Map(
+    activities.map((activity) => [activity.sourceDocumentId, activity.id])
+  );
+  await inChunks(
+    units.map((unit) => ({
+      trackedActivityId: activityByReceipt.get(receiptByUnit.get(unit.id)!)!,
+      trackedEntityId: unit.id,
+      quantity: unit.quantity,
       companyId,
       createdBy: userId,
       createdAt: today
-    })
-    .returning("id")
-    .executeTakeFirstOrThrow();
-  for (const rows of chunked(units)) {
-    await trx
-      .insertInto("trackedActivityInput")
-      .values(
-        rows.map((unit) => ({
-          trackedActivityId: activity.id,
-          trackedEntityId: unit.id,
-          quantity: unit.quantity,
-          companyId,
-          createdBy: userId,
-          createdAt: today
-        }))
-      )
-      .execute();
-  }
+    })),
+    (rows) => trx.insertInto("trackedActivityInput").values(rows).execute()
+  );
   const isQualityMarker = (status: string) =>
     status === "Scrapped" || status === "Rejected";
   await updateRowsById(
@@ -20110,6 +20760,36 @@ export async function postReceipt(
             if (unheld) throw new ValidationError({ message: unheld });
           }
           await fixedAssetWrites.apply(trx, companyId);
+          // Lock the rate used by both the inventory layer and its journal.
+          // Keep the supplier cost on nominalCost, including freight or an
+          // earlier invoice accrual. Split into project stripes afterwards.
+          const standards = new Map(
+            (
+              await inChunks(
+                pluckUnique(
+                  [...costLedgerInserts, ...negativeReceiptConsumptions],
+                  (row) => row.itemId
+                ).sort(),
+                (ids) =>
+                  trx
+                    .selectFrom("itemCost")
+                    .select(["itemId", "standardCost"])
+                    .where("companyId", "=", companyId)
+                    .where("itemId", "in", ids)
+                    .where("costingMethod", "=", "Standard")
+                    .orderBy("itemId")
+                    .forUpdate()
+                    .execute()
+              )
+            ).map((row) => [row.itemId, row.standardCost])
+          );
+          for (const row of costLedgerInserts) {
+            const standard = row.itemId ? standards.get(row.itemId) : undefined;
+            if (standard === undefined) continue;
+            row.receiptStandardCost = standard;
+            row.nominalCost = row.cost;
+            row.cost = round((row.quantity ?? 0) * standard);
+          }
           // Grouped PO lines (Projects Phase 3): harden the line's pegs and
           // split its item ledger rows and cost layers into the returned
           // member stripes. The journal is unchanged: one inventory debit.
@@ -20221,32 +20901,32 @@ export async function postReceipt(
             }
           }
 
-          // Negative receipts: consume layers at layer cost (FIFO/LIFO with
-          // adjustment children), and the journal books what was relieved so
-          // the GL credit matches what actually left the subledger. A
-          // grouped return has one consumption per stripe on the same line,
-          // so the relieved costs add up per line.
+          // Standard returns reverse the gross GRNI pair at purchase cost.
+          // The separate variance pair brings inventory back to standard.
+          // Other methods book the cost relieved across all project stripes.
           const relievedCostByLine = new Map<number, number>();
           for (const consumption of negativeReceiptConsumptions) {
-            const cogsResult = await calculateCOGS(trx, {
-              itemId: consumption.itemId,
-              quantity: consumption.quantity,
-              companyId,
-              projectId: consumption.projectId
-            });
-            // A consumed layer's total is authoritative even at zero or
-            // negative (free goods, credit-adjusted layers): the GL credit
-            // must match the value actually relieved from the subledger. The
-            // PO-cost fallback applies only when nothing was consumed and no
-            // cost basis was found.
-            const consumedCost =
-              cogsResult.layersConsumed.length > 0 || cogsResult.totalCost > 0
-                ? cogsResult.totalCost
-                : consumption.fallbackCost;
-            relievedCostByLine.set(
-              consumption.index,
-              (relievedCostByLine.get(consumption.index) ?? 0) + consumedCost
-            );
+            const standard = standards.get(consumption.itemId);
+            let consumedCost: number;
+            if (standard !== undefined) {
+              consumedCost = consumption.quantity * standard;
+            } else {
+              const cogsResult = await calculateCOGS(trx, {
+                itemId: consumption.itemId,
+                quantity: consumption.quantity,
+                companyId,
+                projectId: consumption.projectId
+              });
+              // A consumed layer is authoritative even at zero or below.
+              consumedCost =
+                cogsResult.layersConsumed.length > 0 || cogsResult.totalCost > 0
+                  ? cogsResult.totalCost
+                  : consumption.fallbackCost;
+              relievedCostByLine.set(
+                consumption.index,
+                (relievedCostByLine.get(consumption.index) ?? 0) + consumedCost
+              );
+            }
             averageCostChanges.push({
               itemId: consumption.itemId,
               quantity: -consumption.quantity,
@@ -20261,6 +20941,12 @@ export async function postReceipt(
               itemId: consumption.itemId,
               quantity: round(-consumption.quantity),
               cost: round(-consumedCost),
+              ...(standard === undefined
+                ? {}
+                : {
+                    receiptStandardCost: standard,
+                    nominalCost: round(-consumption.fallbackCost)
+                  }),
               remainingQuantity: 0,
               supplierId: purchaseOrder.data?.supplierId ?? undefined,
               projectId: consumption.projectId,
@@ -20486,6 +21172,40 @@ export async function postReceipt(
             })),
             fixedAssets: fixedAssetJournalLines
           });
+          // The invoice clears the full GR/IR pair by its PO line reference.
+          // Keep the standard variance separate, after the indexed pairs.
+          for (const [index, line] of receiptJournalLines.entries()) {
+            const standard = line.itemId
+              ? standards.get(line.itemId)
+              : undefined;
+            const debitIndex = debitLineIndexes[index];
+            if (
+              standard === undefined ||
+              debitIndex == null ||
+              !receiptLineCosts[index]!.createsLayers
+            )
+              continue;
+            const inventory = journalLines[debitIndex]!;
+            const variance = round(
+              inventory.amount - round(line.quantity * standard)
+            );
+            if (variance === 0) continue;
+            const adjustment = {
+              ...inventory,
+              documentLineReference: null,
+              journalLineReference: nanoid(),
+              quantity: 0
+            };
+            journalLines.push(
+              { ...adjustment, amount: credit("asset", variance) },
+              {
+                ...adjustment,
+                accountId: accountDefaults.data.purchaseVarianceAccount,
+                amount: debit("expense", variance),
+                description: "Purchase Price Variance"
+              }
+            );
+          }
           let receiptJournalId: string | null = null;
           let receiptJournalLineIds: string[] = [];
           if (journalLines.length > 0) {
@@ -44596,4 +45316,951 @@ export async function voidServiceJobsForReturn(
       .where("companyId", "=", companyId)
       .execute();
   }
+}
+
+// ─── Pre-cutover multi-layer opening inventory migration loader ────────────
+
+class AlreadyActivated extends defineServiceError("AlreadyActivated", "rule")<{
+  cutoverDate: string;
+}> {}
+
+const OPENING_LAYER_ENTITY_TYPE = "openingInventoryLayer";
+
+/**
+ * Pure UTC ISO-8601 timestamp formatter on a calendar date with a millisecond
+ * offset (1..86,399,999). Preserves strict chronological ordering across dates
+ * and intra-day ties without invoking JavaScript `Date`.
+ */
+function isoTimestampOnDate(postingDate: string, msOfDay: number): string {
+  const wholeMs = msOfDay - (msOfDay % 1);
+  const clamped = Math.max(1, Math.min(86_399_999, wholeMs));
+  const remAfterHours = clamped % 3_600_000;
+  const hours = (clamped - remAfterHours) / 3_600_000;
+  const remAfterMinutes = remAfterHours % 60_000;
+  const minutes = (remAfterHours - remAfterMinutes) / 60_000;
+  const millis = remAfterMinutes % 1000;
+  const seconds = (remAfterMinutes - millis) / 1000;
+  return `${postingDate}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(millis).padStart(3, "0")}Z`;
+}
+
+type OpeningLayerItemRow = {
+  id: string;
+  readableId: string;
+  itemTrackingType: string;
+  costingMethod: string | null;
+};
+
+type ExistingTrackedEntityRow = {
+  id: string;
+  itemId: string | null;
+  readableId: string | null;
+  status: string;
+};
+
+type ResolvedOpeningLayerRow = {
+  index: number;
+  raw: OpeningInventoryLayerRowInput;
+  externalId: string;
+  sourceObjectType: string;
+  sourceRevision: string;
+  allowDuplicateExternalId: boolean;
+  crosswalkKey: string | null;
+  payloadDigest: string;
+  suppliedPayloadDigest: string | null;
+  item: OpeningLayerItemRow | null;
+  locationId: string | null;
+  storageUnitId: string | null;
+  projectId: string | null;
+  postingDate: string;
+  quantity: number;
+  unitCost: number;
+  extendedCost: number;
+  domainIssue: {
+    code: "MigrationBatchInvalid" | "MigrationDependencyMissing";
+    reason: string;
+  } | null;
+  naturalKeyConflict: { existingEntityId: string; reason: string } | null;
+};
+
+export type OpeningLayersPreviewResult = {
+  status: "preview";
+  integration: string;
+  entityType: typeof OPENING_LAYER_ENTITY_TYPE;
+  snapshotId: string;
+  batchId: string;
+  canCommit: boolean;
+  summary: MigrationBatchSummary;
+  projectedTotals: {
+    totalRows: number;
+    toCreate: number;
+    toUpdate: number;
+    toSkip: number;
+    conflicts: number;
+    errors: number;
+    totalQuantity: number;
+    totalCost: number;
+  };
+  rows: MigrationRowPlan[];
+  errors: MigrationRowPlan[];
+  skippedExternalIds: string[];
+  confirmationToken: string | null;
+};
+
+export type OpeningLayersCommitResult = {
+  status: "applied" | "unchanged";
+  integration: string;
+  entityType: typeof OPENING_LAYER_ENTITY_TYPE;
+  snapshotId: string;
+  batchId: string;
+  createdIds: string[];
+  trackedEntityIds: string[];
+  skippedExternalIds: string[];
+  entityIdByExternalId: Record<string, string>;
+  summary: MigrationBatchSummary;
+  rows: MigrationRowPlan[];
+};
+
+export type OpeningLayersBatchResult =
+  | OpeningLayersPreviewResult
+  | OpeningLayersCommitResult;
+
+async function loadAndPlanOpeningLayersBatch(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    companyGroupId: string;
+    integration: string;
+    today: string;
+    cutoverDate: string | null;
+    batchRevision: string;
+    rows: readonly OpeningInventoryLayerRowInput[];
+    payloadBytes: number;
+  }
+) {
+  const {
+    companyId,
+    companyGroupId,
+    integration,
+    today,
+    cutoverDate,
+    batchRevision,
+    rows,
+    payloadBytes
+  } = args;
+
+  const [
+    {
+      itemIdByExternalId,
+      locationIdByExternalId,
+      storageUnitIdByExternalId,
+      itemIds,
+      validLocationIds,
+      storageUnitById,
+      validProjectIds
+    },
+    existingByExternalId
+  ] = await Promise.all([
+    loadOpeningStockReferences(
+      db,
+      { companyId, companyGroupId, integration },
+      rows
+    ),
+    loadMigrationMappingsByExternalIds(db, {
+      companyId,
+      integration,
+      entityType: OPENING_LAYER_ENTITY_TYPE,
+      externalIds: rows.map((r) => r.externalId),
+      checkLiveEntityIds: async (entityIds) => {
+        if (entityIds.length === 0) return new Set();
+        const live = await inChunks(entityIds, (chunk) =>
+          db
+            .selectFrom("costLedger")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        );
+        return new Set(live.map((r) => r.id));
+      }
+    })
+  ]);
+
+  const trackedReadableIds = [
+    ...new Set(
+      rows.flatMap((r) =>
+        r.trackedEntity?.readableId ? [r.trackedEntity.readableId] : []
+      )
+    )
+  ];
+
+  const [itemRows, trackedRows] = await Promise.all([
+    itemIds.length > 0
+      ? inChunks(itemIds, (chunk) =>
+          db
+            .selectFrom("item")
+            .leftJoin("itemCost", (join) =>
+              join
+                .onRef("itemCost.itemId", "=", "item.id")
+                .onRef("itemCost.companyId", "=", "item.companyId")
+            )
+            .select([
+              "item.id",
+              "item.readableId",
+              "item.itemTrackingType",
+              "itemCost.costingMethod"
+            ])
+            .where("item.companyId", "=", companyId)
+            .where("item.id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    trackedReadableIds.length > 0 && itemIds.length > 0
+      ? inChunks(trackedReadableIds, (chunk) =>
+          db
+            .selectFrom("trackedEntity")
+            .select(["id", "itemId", "readableId", "status"])
+            .where("companyId", "=", companyId)
+            .where("itemId", "in", itemIds)
+            .where("readableId", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([])
+  ]);
+
+  const itemById = new Map<string, OpeningLayerItemRow>(
+    itemRows.map((i) => [i.id, i])
+  );
+  const existingTrackedByKey = new Map<string, ExistingTrackedEntityRow[]>();
+  for (const te of trackedRows) {
+    if (!te.itemId || !te.readableId) continue;
+    const key = serialIdentityKey(te.itemId, te.readableId);
+    const list = existingTrackedByKey.get(key);
+    if (list) list.push(te);
+    else existingTrackedByKey.set(key, [te]);
+  }
+
+  const seenSerialInBatch = new Set<string>();
+  const resolvedRows: ResolvedOpeningLayerRow[] = [];
+
+  for (let index = 0; index < rows.length; index++) {
+    const raw = rows[index]!;
+    const sourceRevision = raw.sourceRevision ?? batchRevision;
+    const quantity = round(raw.quantity);
+    const unitCost = round(raw.unitCost);
+    const extendedCost = round(quantity * unitCost);
+
+    const payloadDigest = computeMigrationRowDigest({
+      entityType: OPENING_LAYER_ENTITY_TYPE,
+      parentExternalId: raw.parentExternalId ?? null,
+      crosswalkKey: raw.crosswalkKey ?? null,
+      originalDate: raw.originalDate ?? raw.postingDate,
+      postingDate: raw.postingDate,
+      period: raw.period ?? null,
+      quantity,
+      amount: extendedCost,
+      dimensions: raw.dimensions ?? null,
+      supportingReferences: raw.supportingReferences ?? null,
+      data: {
+        itemId: raw.itemId ?? null,
+        itemExternalId: raw.itemExternalId ?? null,
+        locationId: raw.locationId ?? null,
+        locationExternalId: raw.locationExternalId ?? null,
+        storageUnitId: raw.storageUnitId ?? null,
+        storageUnitExternalId: raw.storageUnitExternalId ?? null,
+        projectId: raw.projectId ?? null,
+        trackedEntity: raw.trackedEntity ?? null,
+        quantity,
+        unitCost,
+        comment: raw.comment ?? null
+      }
+    });
+
+    let domainIssue: ResolvedOpeningLayerRow["domainIssue"] = null;
+    let naturalKeyConflict: ResolvedOpeningLayerRow["naturalKeyConflict"] =
+      null;
+
+    const resolvedItemId =
+      raw.itemId ??
+      (raw.itemExternalId
+        ? itemIdByExternalId.get(raw.itemExternalId)
+        : undefined);
+    const item = resolvedItemId ? (itemById.get(resolvedItemId) ?? null) : null;
+    if (!item) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Item "${raw.itemId ?? raw.itemExternalId ?? "(missing)"}" was not found in this company.`
+      };
+    } else if (item.itemTrackingType === "Non-Inventory") {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Non-Inventory item "${item.readableId}" cannot hold opening stock layers.`
+      };
+    }
+
+    const resolvedLocationId =
+      raw.locationId ??
+      (raw.locationExternalId
+        ? locationIdByExternalId.get(raw.locationExternalId)
+        : undefined) ??
+      null;
+    if (
+      !domainIssue &&
+      (!resolvedLocationId || !validLocationIds.has(resolvedLocationId))
+    ) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Location "${raw.locationId ?? raw.locationExternalId ?? "(missing)"}" was not found in this company.`
+      };
+    }
+
+    let resolvedStorageUnitId: string | null = null;
+    if (raw.storageUnitId || raw.storageUnitExternalId) {
+      const candidate =
+        raw.storageUnitId ??
+        (raw.storageUnitExternalId
+          ? storageUnitIdByExternalId.get(raw.storageUnitExternalId)
+          : undefined);
+      const su = candidate ? storageUnitById.get(candidate) : null;
+      if (!domainIssue && !su) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: `Storage unit "${raw.storageUnitId ?? raw.storageUnitExternalId}" was not found in this company.`
+        };
+      } else if (
+        !domainIssue &&
+        su &&
+        resolvedLocationId &&
+        su.locationId !== resolvedLocationId
+      ) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Storage unit "${su.id}" does not belong to location "${resolvedLocationId}".`
+        };
+      }
+      resolvedStorageUnitId = su?.id ?? null;
+    }
+
+    let resolvedProjectId: string | null = null;
+    if (raw.projectId) {
+      if (!domainIssue && !validProjectIds.has(raw.projectId)) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: `Project "${raw.projectId}" was not found in this company.`
+        };
+      }
+      resolvedProjectId = raw.projectId;
+    }
+
+    if (!domainIssue && raw.postingDate > today) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Posting date ${raw.postingDate} cannot be after today (${today}).`
+      };
+    }
+    if (!domainIssue && cutoverDate && raw.postingDate >= cutoverDate) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Posting date ${raw.postingDate} must be strictly before cutover date ${cutoverDate}.`
+      };
+    }
+
+    if (!domainIssue && item) {
+      if (item.itemTrackingType === "Serial") {
+        if (!raw.trackedEntity?.readableId) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Serial-tracked item "${item.readableId}" requires trackedEntity.readableId.`
+          };
+        } else if (!equals(quantity, 1)) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Serial-tracked layer "${raw.externalId}" must have quantity === 1 (received ${quantity}).`
+          };
+        } else {
+          const serialKey = serialIdentityKey(
+            item.id,
+            raw.trackedEntity.readableId
+          );
+          if (seenSerialInBatch.has(serialKey)) {
+            domainIssue = {
+              code: "MigrationBatchInvalid",
+              reason: `Duplicate serial number "${raw.trackedEntity.readableId}" for item "${item.readableId}" within batch.`
+            };
+          } else {
+            seenSerialInBatch.add(serialKey);
+            const isAlreadyMapped = (
+              existingByExternalId.get(raw.externalId) ?? []
+            ).some((m) => m.entityExists);
+            const existingSerials = existingTrackedByKey.get(serialKey) ?? [];
+            const activeSerial = existingSerials.find(
+              (te) => te.status !== "Consumed" && te.status !== "Scrapped"
+            );
+            if (!isAlreadyMapped && activeSerial) {
+              naturalKeyConflict = {
+                existingEntityId: activeSerial.id,
+                reason: `Serial "${raw.trackedEntity.readableId}" for item "${item.readableId}" is already on hand.`
+              };
+            }
+          }
+        }
+      } else if (item.itemTrackingType === "Batch") {
+        if (!raw.trackedEntity?.readableId) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Batch-tracked item "${item.readableId}" requires trackedEntity.readableId.`
+          };
+        }
+      } else if (raw.trackedEntity) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Item "${item.readableId}" (${item.itemTrackingType}) does not use serial or batch tracking.`
+        };
+      }
+    }
+
+    resolvedRows.push({
+      index,
+      raw,
+      externalId: raw.externalId,
+      sourceObjectType: raw.sourceObjectType ?? OPENING_LAYER_ENTITY_TYPE,
+      sourceRevision,
+      allowDuplicateExternalId: raw.allowDuplicateExternalId ?? false,
+      crosswalkKey: raw.crosswalkKey ?? null,
+      payloadDigest,
+      suppliedPayloadDigest: raw.payloadDigest ?? null,
+      item,
+      locationId: resolvedLocationId,
+      storageUnitId: resolvedStorageUnitId,
+      projectId: resolvedProjectId,
+      postingDate: raw.postingDate,
+      quantity,
+      unitCost,
+      extendedCost,
+      domainIssue,
+      naturalKeyConflict
+    });
+  }
+
+  const plannerInputs: MigrationPlannerRowInput[] = resolvedRows.map((r) => ({
+    index: r.index,
+    externalId: r.externalId,
+    sourceRevision: r.sourceRevision,
+    payloadDigest: r.payloadDigest,
+    suppliedPayloadDigest: r.suppliedPayloadDigest,
+    allowDuplicateExternalId: r.allowDuplicateExternalId,
+    crosswalkKey: r.crosswalkKey,
+    domainIssue: r.domainIssue,
+    naturalKeyConflict: r.naturalKeyConflict
+  }));
+
+  const plan = planMigrationBatchRows({
+    rows: plannerInputs,
+    existingByExternalId,
+    payloadBytes,
+    updateOnNewRevision: false
+  });
+
+  const existingMappingsFlat: ExistingMigrationMapping[] = [
+    ...existingByExternalId.values()
+  ].flat();
+  const digests: MigrationConfirmationDigests = {
+    before: computeMigrationBeforeDigest({
+      existingMappings: existingMappingsFlat,
+      dependencies: {
+        // Swapping the plants of unequal layers leaves the set of IDs unchanged.
+        rows: resolvedRows.map(
+          ({ item, locationId, storageUnitId, projectId }) => ({
+            item,
+            locationId,
+            storageUnitId,
+            projectId
+          })
+        )
+      },
+      naturalKeys: [...existingTrackedByKey.entries()]
+        .map(([k, list]) => [k, list.map((te) => te.id).sort()])
+        .sort(([a], [b]) => String(a).localeCompare(String(b)))
+    }),
+    result: computeMigrationResultDigest(plan.rows),
+    plan: computeMigrationPlanDigest(plan.rows)
+  };
+
+  return {
+    plan,
+    digests,
+    resolvedRows,
+    existingByExternalId,
+    existingTrackedByKey
+  };
+}
+
+/**
+ * Preview (`dryRun: true`) or atomically commit (`dryRun: false`) pre-cutover
+ * opening inventory layers preserving exact FIFO/LIFO chronology, same-day tie
+ * ordering, serial/batch tracked entities, and project stock stripes.
+ */
+export async function stageOpeningInventoryLayersBatch(
+  ctx: ServiceContext,
+  input: ImportOpeningLayersInput
+): Promise<OpeningLayersBatchResult | ServiceError> {
+  const payloadBytes = measureMigrationBatchBytes(input);
+  const limits = validateMigrationBatchLimits(input.rows.length, payloadBytes, {
+    minRows: 1,
+    maxRows: MIGRATION_INVENTORY_LAYER_MAX_ROWS
+  });
+  if (!limits.ok) {
+    return new MigrationBatchInvalid({
+      entityType: OPENING_LAYER_ENTITY_TYPE,
+      message: limits.message
+    });
+  }
+
+  const integration = migrationIntegrationKey(
+    input.sourceSystem,
+    input.sourceCompanyId
+  );
+  const batchRevision = input.sourceRevision ?? "1";
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const companyGroupId = ctx.company.groupId;
+  const today = datetime
+    .today(await getCompanyTimeZone(db, companyId))
+    .toString();
+
+  const scope: MigrationConfirmationScope = {
+    operation: "inventory_importOpeningLayers",
+    companyId,
+    companyGroupId,
+    actorType: ctx.actor.type,
+    auditUserId: ctx.auditUserId,
+    integration,
+    entityType: OPENING_LAYER_ENTITY_TYPE,
+    snapshotId: input.snapshotId
+  };
+
+  const prepare = (pg: Kysely<KyselyDatabase>) =>
+    prepareMigrationBatch(
+      pg,
+      scope,
+      input,
+      () =>
+        loadAndPlanOpeningLayersBatch(pg, {
+          companyId,
+          companyGroupId,
+          integration,
+          today,
+          cutoverDate: input.cutoverDate ?? null,
+          batchRevision,
+          rows: input.rows,
+          payloadBytes
+        }),
+      (cutover) =>
+        new AlreadyActivated({
+          cutoverDate: cutover,
+          message: `Accounting cutover is already active (${cutover}); pre-cutover opening inventory layers import is refused.`
+        })
+    );
+
+  if (input.dryRun) {
+    const { planned, batchId, confirmationToken } = await prepare(db);
+
+    const totalQuantity = round(
+      planned.resolvedRows.reduce((sum, r) => sum + r.quantity, 0)
+    );
+    const totalCost = round(
+      planned.resolvedRows.reduce((sum, r) => sum + r.extendedCost, 0)
+    );
+
+    return {
+      status: "preview",
+      integration,
+      entityType: OPENING_LAYER_ENTITY_TYPE,
+      snapshotId: input.snapshotId,
+      batchId,
+      canCommit: planned.plan.canCommit,
+      summary: planned.plan.summary,
+      projectedTotals: {
+        totalRows: planned.plan.summary.totalRows,
+        toCreate: planned.plan.summary.createCount,
+        toUpdate: planned.plan.summary.updateCount,
+        toSkip: planned.plan.summary.skipCount,
+        conflicts: planned.plan.summary.conflictCount,
+        errors: planned.plan.summary.errorCount,
+        totalQuantity,
+        totalCost
+      },
+      rows: planned.plan.rows,
+      errors: [...planned.plan.conflicts, ...planned.plan.errors],
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      confirmationToken
+    };
+  }
+
+  const settled = await ctx.transaction(async (tx) => {
+    const trx = tx.asSystem.pg;
+    const { planned, batchId } = await prepare(trx);
+
+    if (planned.plan.allSkipped) {
+      const { entityIdByExternalId } = migrationWrittenIds(planned.plan.rows);
+      return {
+        status: "unchanged" as const,
+        integration,
+        entityType: OPENING_LAYER_ENTITY_TYPE as "openingInventoryLayer",
+        snapshotId: input.snapshotId,
+        batchId,
+        createdIds: [] as string[],
+        trackedEntityIds: [] as string[],
+        skippedExternalIds: planned.plan.skippedExternalIds,
+        entityIdByExternalId,
+        summary: planned.plan.summary,
+        rows: planned.plan.rows
+      };
+    }
+
+    const now = datetime.timestamp();
+    const userId = tx.auditUserId;
+    const rowByIndex = new Map(planned.resolvedRows.map((r) => [r.index, r]));
+    // Sort chronologically by (postingDate ASC, input index ASC) so both
+    // (postingDate, createdAt) and (createdAt, entryNumber) preserve exact
+    // FIFO/LIFO tier sequence including same-day ties.
+    const creates = planned.plan.rows
+      .filter((r) => r.disposition === "create")
+      .map((r) => rowByIndex.get(r.index)!)
+      .sort(
+        (a, b) =>
+          a.postingDate.localeCompare(b.postingDate) || a.index - b.index
+      );
+
+    const distinctDates = [...new Set(creates.map((r) => r.postingDate))];
+    // A receipt can be entered months after its posting date. Limit the
+    // offset before converting to milliseconds in a 32-bit integer.
+    const existingOffsets = await sql<{
+      postingDate: string;
+      maxOffsetMs: number;
+    }>`
+      SELECT
+        "postingDate"::text AS "postingDate",
+        LEAST(86300000, GREATEST(0, CEIL(
+          EXTRACT(EPOCH FROM (
+            MAX("createdAt") - ("postingDate"::timestamp AT TIME ZONE 'UTC')
+          )) * 1000
+        )))::int AS "maxOffsetMs"
+      FROM "costLedger"
+      WHERE "companyId" = ${tx.company.id}
+        AND "postingDate"::text = ANY(${distinctDates})
+      GROUP BY "postingDate"
+    `.execute(trx);
+
+    const nextOffsetByDate = new Map<string, number>();
+    for (const row of existingOffsets.rows) {
+      nextOffsetByDate.set(row.postingDate, row.maxOffsetMs);
+    }
+
+    const layerTimestampByIndex = new Map<number, string>();
+    for (const r of creates) {
+      const nextMs = (nextOffsetByDate.get(r.postingDate) ?? 0) + 1;
+      nextOffsetByDate.set(r.postingDate, nextMs);
+      layerTimestampByIndex.set(
+        r.index,
+        isoTimestampOnDate(r.postingDate, nextMs)
+      );
+    }
+
+    const { finalRows, trackedEntityIds } = await withMigrationSyncSuppression(
+      trx,
+      async () => {
+        const trackedIdByRowIndex = new Map<number, string>();
+        const createdTrackedIds: string[] = [];
+
+        // 1. Tracked entities (new serials + new/existing batches)
+        const newTrackedRows: {
+          rowIndexes: number[];
+          insert: Insertable<KyselyDatabase["trackedEntity"]>;
+        }[] = [];
+        const batchAggregates = new Map<
+          string,
+          {
+            existingId: string | null;
+            quantity: number;
+            rowIndexes: number[];
+            firstRow: ResolvedOpeningLayerRow;
+          }
+        >();
+
+        for (const r of creates) {
+          if (!r.raw.trackedEntity || !r.item) continue;
+          const te = r.raw.trackedEntity;
+          const status = te.status ?? "Available";
+          const attributes: Record<string, unknown> = {
+            ...(te.attributes ?? {}),
+            Location: r.locationId,
+            ...(r.storageUnitId ? { "Storage Unit": r.storageUnitId } : {}),
+            "Opening Migration": { batchId, externalId: r.externalId }
+          };
+
+          if (r.item.itemTrackingType === "Serial") {
+            newTrackedRows.push({
+              rowIndexes: [r.index],
+              insert: {
+                companyId: tx.company.id,
+                itemId: r.item.id,
+                readableId: te.readableId,
+                quantity: 1,
+                status,
+                expirationDate: te.expirationDate ?? null,
+                attributes: toJson(attributes) as NonNullable<Json>,
+                sourceDocument: "Item",
+                sourceDocumentId: r.item.id,
+                sourceDocumentReadableId: r.item.readableId,
+                createdBy: userId,
+                createdAt: layerTimestampByIndex.get(r.index)!
+              }
+            });
+          } else if (r.item.itemTrackingType === "Batch") {
+            const key = serialIdentityKey(r.item.id, te.readableId);
+            const existing = batchAggregates.get(key);
+            if (existing) {
+              existing.quantity = round(existing.quantity + r.quantity);
+              existing.rowIndexes.push(r.index);
+            } else {
+              const dbBatch = (
+                planned.existingTrackedByKey.get(key) ?? []
+              ).find(
+                (row) => row.status !== "Consumed" && row.status !== "Scrapped"
+              );
+              batchAggregates.set(key, {
+                existingId: dbBatch?.id ?? null,
+                quantity: r.quantity,
+                rowIndexes: [r.index],
+                firstRow: r
+              });
+            }
+          }
+        }
+
+        const existingBatchUpdates: { id: string; delta: number }[] = [];
+        for (const agg of batchAggregates.values()) {
+          if (agg.existingId) {
+            existingBatchUpdates.push({
+              id: agg.existingId,
+              delta: agg.quantity
+            });
+            for (const idx of agg.rowIndexes) {
+              trackedIdByRowIndex.set(idx, agg.existingId);
+            }
+          } else {
+            const r = agg.firstRow;
+            const te = r.raw.trackedEntity!;
+            const attributes: Record<string, unknown> = {
+              ...(te.attributes ?? {}),
+              Location: r.locationId,
+              ...(r.storageUnitId ? { "Storage Unit": r.storageUnitId } : {}),
+              "Opening Migration": { batchId, externalId: r.externalId }
+            };
+            newTrackedRows.push({
+              rowIndexes: agg.rowIndexes,
+              insert: {
+                companyId: tx.company.id,
+                itemId: r.item!.id,
+                readableId: te.readableId,
+                quantity: agg.quantity,
+                status: te.status ?? "Available",
+                expirationDate: te.expirationDate ?? null,
+                attributes: toJson(attributes) as NonNullable<Json>,
+                sourceDocument: "Item",
+                sourceDocumentId: r.item!.id,
+                sourceDocumentReadableId: r.item!.readableId,
+                createdBy: userId,
+                createdAt: layerTimestampByIndex.get(r.index)!
+              }
+            });
+          }
+        }
+
+        if (newTrackedRows.length > 0) {
+          const insertedTe = await trx
+            .insertInto("trackedEntity")
+            .values(newTrackedRows.map((entry) => entry.insert))
+            .returning("id")
+            .execute();
+          for (let i = 0; i < newTrackedRows.length; i++) {
+            const id = insertedTe[i]!.id;
+            createdTrackedIds.push(id);
+            for (const rowIdx of newTrackedRows[i]!.rowIndexes) {
+              trackedIdByRowIndex.set(rowIdx, id);
+            }
+          }
+        }
+
+        // Relative quantity bump for reused existing batch entities
+        if (existingBatchUpdates.length > 0) {
+          const values = sql.join(
+            existingBatchUpdates.map(
+              (u) => sql`(${u.id}::text, ${u.delta}::numeric)`
+            )
+          );
+          await sql`
+            UPDATE "trackedEntity" AS te
+            SET "quantity" = te."quantity" + v."delta",
+                "updatedBy" = ${userId}
+            FROM (VALUES ${values}) AS v("id", "delta")
+            WHERE te."id" = v."id"
+              AND te."companyId" = ${tx.company.id}
+          `.execute(trx);
+        }
+
+        // 2. Update moving-average cost BEFORE writing itemLedger rows
+        const averageChanges: AverageCostChange[] = creates
+          .filter((r) => r.item?.costingMethod === "Average")
+          .map((r) => ({
+            itemId: r.item!.id,
+            quantity: r.quantity,
+            value: r.extendedCost
+          }));
+        if (averageChanges.length > 0) {
+          await applyAverageCostChanges(trx, {
+            companyId: tx.company.id,
+            changes: averageChanges
+          });
+        }
+
+        // Keep the database insertion time on the movement. Current stock
+        // reads only rows created since the last snapshot. The posting date
+        // and cost layer timestamp carry the historical order.
+        const itemLedgerRows: Insertable<KyselyDatabase["itemLedger"]>[] =
+          creates.map((r) => ({
+            companyId: tx.company.id,
+            itemId: r.item!.id,
+            locationId: r.locationId,
+            storageUnitId: r.storageUnitId,
+            projectId: r.projectId,
+            trackedEntityId: trackedIdByRowIndex.get(r.index) ?? null,
+            trackedEntityStatus: r.raw.trackedEntity
+              ? (r.raw.trackedEntity.status ?? "Available")
+              : null,
+            entryType: "Positive Adjmt." as const,
+            documentType: null,
+            documentId: null,
+            externalDocumentId: r.externalId,
+            quantity: r.quantity,
+            postingDate: r.postingDate,
+            comment:
+              r.raw.comment ?? `Opening inventory layer (${r.externalId})`,
+            createdBy: userId
+          }));
+
+        for (const chunk of chunked(itemLedgerRows)) {
+          await trx.insertInto("itemLedger").values(chunk).execute();
+        }
+
+        // 4. Cost ledger rows in strict chronological order (postingDate, inputIndex)
+        const costLedgerRows: Insertable<KyselyDatabase["costLedger"]>[] =
+          creates.map((r) => ({
+            companyId: tx.company.id,
+            itemId: r.item!.id,
+            projectId: r.projectId,
+            trackedEntityId: trackedIdByRowIndex.get(r.index) ?? null,
+            itemLedgerType: "Positive Adjmt." as const,
+            costLedgerType: "Direct Cost" as const,
+            adjustment: false,
+            appliesToCostLedgerId: null,
+            documentType: null,
+            documentId: null,
+            externalDocumentId: r.externalId,
+            quantity: r.quantity,
+            remainingQuantity: r.quantity,
+            cost: r.extendedCost,
+            nominalCost: r.extendedCost,
+            postingDate: r.postingDate,
+            createdAt: layerTimestampByIndex.get(r.index)!
+          }));
+
+        const insertedCostIds: string[] = [];
+        for (const chunk of chunked(costLedgerRows)) {
+          const inserted = await trx
+            .insertInto("costLedger")
+            .values(chunk)
+            .returning("id")
+            .execute();
+          for (const row of inserted) insertedCostIds.push(row.id);
+        }
+
+        const writtenIds = new Map<number, string>();
+        for (let i = 0; i < creates.length; i++) {
+          writtenIds.set(creates[i]!.index, insertedCostIds[i]!);
+        }
+
+        const mappingEntries: MigrationMappingWriteEntry[] = [];
+        for (const p of planned.plan.rows) {
+          if (p.disposition !== "create") continue;
+          const entityId = writtenIds.get(p.index)!;
+          const norm = rowByIndex.get(p.index)!;
+          mappingEntries.push({
+            mode: "create",
+            entityId,
+            externalId: norm.externalId,
+            allowDuplicateExternalId: norm.allowDuplicateExternalId,
+            metadata: buildMigrationMappingMetadata({
+              sourceSystem: input.sourceSystem.trim().toLowerCase(),
+              sourceCompanyId: input.sourceCompanyId.trim(),
+              snapshotId: input.snapshotId,
+              batchId,
+              sourceObjectType: norm.sourceObjectType,
+              sourceRevision: norm.sourceRevision,
+              parentExternalId: norm.raw.parentExternalId ?? null,
+              crosswalkKey: norm.crosswalkKey,
+              payloadDigest: norm.payloadDigest,
+              importedAt: now,
+              importedBy: userId,
+              provenance: {
+                itemId: norm.item!.id,
+                locationId: norm.locationId,
+                storageUnitId: norm.storageUnitId,
+                projectId: norm.projectId,
+                trackedEntityId: trackedIdByRowIndex.get(norm.index) ?? null,
+                postingDate: norm.postingDate,
+                quantity: norm.quantity,
+                unitCost: norm.unitCost,
+                cost: norm.extendedCost,
+                sourceOrder: norm.index,
+                createdAt: layerTimestampByIndex.get(norm.index)!
+              }
+            })
+          });
+        }
+
+        const finalRows = await finishMigrationBatch(
+          trx,
+          scope,
+          input,
+          planned,
+          { batchId, now, mappingEntries, writtenIds }
+        );
+
+        return {
+          finalRows,
+          trackedEntityIds: createdTrackedIds
+        };
+      }
+    );
+
+    const { createdIds, entityIdByExternalId } = migrationWrittenIds(finalRows);
+
+    return {
+      status: "applied" as const,
+      integration,
+      entityType: OPENING_LAYER_ENTITY_TYPE as "openingInventoryLayer",
+      snapshotId: input.snapshotId,
+      batchId,
+      createdIds,
+      trackedEntityIds,
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      entityIdByExternalId,
+      summary: planned.plan.summary,
+      rows: finalRows
+    };
+  });
+
+  if (settled.isErr()) return settled.error;
+  return settled.value;
 }

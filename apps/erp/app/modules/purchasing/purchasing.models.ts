@@ -61,6 +61,10 @@ import {
   incoterms,
   isForceDeleteConfirmed,
   itemType,
+  migrationDimensionTagValidator,
+  migrationIsoDateField,
+  openingMigrationFields,
+  migrationSupportingRefValidator,
   taxExemptionReasons
 } from "~/modules/shared/shared.models";
 import {
@@ -3269,3 +3273,147 @@ export function supplierPartPriceInOrder(
     args.order
   );
 }
+
+// ─── Pre-cutover opening PO receipts (GR/IR) migration loader ──────────────
+
+export const MIGRATION_OPENING_PO_RECEIPTS_MAX_ROWS = 200;
+
+export const openingPurchaseReceiptLineTypes = [
+  "Part",
+  "Material",
+  "Consumable",
+  "Fixture",
+  "Tool",
+  "Service"
+] as const;
+
+export const openingPurchaseReceiptLineValidator = z.object({
+  itemId: z.string().trim().min(1).optional(),
+  itemExternalId: z.string().trim().min(1).optional(),
+  storageUnitId: z.string().trim().min(1).nullish(),
+  storageUnitExternalId: z.string().trim().min(1).nullish(),
+  projectId: z.string().trim().min(1).nullish(),
+  description: z.string().trim().max(500).nullish(),
+  purchaseOrderLineType: z.enum(openingPurchaseReceiptLineTypes).optional(),
+  orderQuantity: z
+    .number()
+    .positive()
+    .finite()
+    .describe("Total ordered quantity on the PO line in purchase units."),
+  receivedQuantity: z
+    .number()
+    .positive()
+    .finite()
+    .describe(
+      "Quantity received before cutover and not yet invoiced, in purchase units."
+    ),
+  unitCost: z
+    .number()
+    .min(0)
+    .finite()
+    .describe("Supplier unit price in PO currency per purchase unit."),
+  conversionFactor: z
+    .number()
+    .positive()
+    .finite()
+    .default(1)
+    .describe("Inventory units per purchase unit (defaults to 1)."),
+  unitOfMeasureCode: z.string().trim().min(1).max(32).optional()
+});
+
+export type OpeningPurchaseReceiptLineInput = z.infer<
+  typeof openingPurchaseReceiptLineValidator
+>;
+
+export const openingPurchaseReceiptRowValidator = z.object({
+  externalId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(256)
+    .describe("Immutable source purchase receipt / PO identifier."),
+  sourceObjectType: z.string().trim().min(1).max(128).optional(),
+  parentExternalId: z.string().trim().min(1).max(256).optional(),
+  sourceRevision: z.string().trim().min(1).max(128).optional(),
+  payloadDigest: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-f0-9]{64}$/, "payloadDigest must be a 64-character SHA-256 hex")
+    .optional(),
+  allowDuplicateExternalId: z.boolean().optional(),
+  crosswalkKey: z.string().trim().min(1).max(128).optional(),
+  purchaseOrderNumber: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      "Optional readable purchaseOrderId; auto-sequenced when omitted."
+    ),
+  receiptNumber: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe("Optional readable receiptId; auto-sequenced when omitted."),
+  supplierId: z.string().trim().min(1).optional(),
+  supplierExternalId: z.string().trim().min(1).optional(),
+  locationId: z.string().trim().min(1).optional(),
+  locationExternalId: z.string().trim().min(1).optional(),
+  supplierReference: z.string().trim().max(256).nullish(),
+  originalDate: migrationIsoDateField.optional(),
+  orderDate: migrationIsoDateField.optional(),
+  receiptDate: migrationIsoDateField.describe(
+    "Historical pre-cutover PO receipt postingDate (YYYY-MM-DD)."
+  ),
+  period: z.string().trim().min(1).max(32).optional(),
+  currencyCode: z
+    .string()
+    .trim()
+    .length(3)
+    .toUpperCase()
+    .optional()
+    .describe("3-letter ISO currency code; defaults to company base currency."),
+  exchangeRate: z
+    .number()
+    .positive()
+    .finite()
+    .optional()
+    .describe("Foreign-per-base exchange rate; must be 1 for base currency."),
+  createInventoryLayers: z
+    .boolean()
+    .optional()
+    .describe(
+      "False by default so opening inventory stays owned by inventory_importOpeningLayers without double counting. Set true only for standalone PO receipt imports."
+    ),
+  lines: z
+    .array(openingPurchaseReceiptLineValidator)
+    .min(1)
+    .max(100)
+    .describe("Received-not-invoiced purchase order lines."),
+  dimensions: z.array(migrationDimensionTagValidator).max(32).optional(),
+  supportingReferences: z
+    .array(migrationSupportingRefValidator)
+    .max(32)
+    .optional()
+});
+
+export type OpeningPurchaseReceiptRowInput = z.infer<
+  typeof openingPurchaseReceiptRowValidator
+>;
+
+export const importOpeningPurchaseReceiptsValidator = z.object({
+  ...openingMigrationFields(
+    "Optional planned cutover date (YYYY-MM-DD); every receiptDate must precede it."
+  ),
+  rows: z
+    .array(openingPurchaseReceiptRowValidator)
+    .describe("1 to 200 open PO receipts per batch (max 1 MiB payload).")
+});
+
+export type ImportOpeningPurchaseReceiptsInput = z.infer<
+  typeof importOpeningPurchaseReceiptsValidator
+>;

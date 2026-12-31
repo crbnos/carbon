@@ -856,12 +856,16 @@ describe("managing the companies of a group", () => {
 
 describe("an accounting integration", () => {
   const INTEGRATIONS = { "settings.integrations": "all" } as const;
-  const connect = (company: Company, stored: Record<string, unknown>) =>
+  const connect = (
+    company: Company,
+    stored: Record<string, unknown>,
+    integrationId = "xero"
+  ) =>
     seedBatch(company, (trx) =>
       trx
         .insertInto("companyIntegration")
         .values({
-          id: "xero",
+          id: integrationId,
           active: true,
           metadata: JSON.stringify({ tenantId: "t-1", settings: stored }),
           companyId: company.companyId
@@ -914,7 +918,13 @@ describe("an accounting integration", () => {
 
     const result = await settings.updatePostingSync(as.employee(INTEGRATIONS), {
       integrationId: "xero",
-      sourceTypeConfigs: ["Sales Shipment|daily-summary"],
+      sourceTypeConfigs: [
+        "Sales Shipment|daily-summary",
+        "Sales Return Receipt|daily-summary|on",
+        "Manual|daily-summary",
+        "Historical|daily-summary",
+        "Sales Invoice|daily-summary"
+      ],
       familyAr: "documents",
       familyAp: "none",
       familyCreditMemo: "none",
@@ -936,11 +946,106 @@ describe("an accounting integration", () => {
       },
       sourceTypes: expect.objectContaining({
         "Sales Shipment": { enabled: true, granularity: "daily-summary" },
+        "Sales Return Receipt": { enabled: true, granularity: "daily-summary" },
         "Transfer Receipt": { enabled: true, granularity: "individual" }
       }),
       periodLockPolicy: "park"
     });
+    const { sourceTypes } = saved.settings.postingSync;
+    expect(sourceTypes).not.toHaveProperty("Historical");
+    expect(sourceTypes).not.toHaveProperty("Opening Balance");
+    expect(sourceTypes).not.toHaveProperty("Manual");
+    expect(sourceTypes).not.toHaveProperty("Sales Invoice");
     expect((await metadataOf(otherCompany)).settings).toEqual(stored);
+  });
+
+  const POSTING = {
+    integrationId: "xero",
+    sourceTypeConfigs: [] as string[],
+    familyAr: "documents",
+    familyAp: "documents",
+    familyCreditMemo: "none",
+    familySupplierCredit: "none",
+    periodLockPolicy: "park"
+  } as const;
+
+  test.for(["quickbooks", "rillet"])(
+    "refuses daily summaries for %s and accepts individual journals",
+    async (integrationId, { as, company }) => {
+      await connect(company, { syncEnabled: true }, integrationId);
+      const save = (granularity: string) =>
+        settings.updatePostingSync(as.employee(INTEGRATIONS), {
+          ...POSTING,
+          integrationId,
+          sourceTypeConfigs: [`Sales Shipment|${granularity}`]
+        });
+      expect(await save("daily-summary")).toBeRefused({ category: "rule" });
+      expect(await save("individual")).toBeOk();
+    }
+  );
+
+  test("turns a journal type on or off only when the save says so", async ({
+    as,
+    company
+  }) => {
+    await connect(company, { syncEnabled: true });
+    const ctx = as.employee(INTEGRATIONS);
+    const enabledAfter = async (sourceTypeConfigs: string[]) => {
+      expect(
+        await settings.updatePostingSync(ctx, { ...POSTING, sourceTypeConfigs })
+      ).toBeOk();
+      const { sourceTypes } = (await metadataOf(company)).settings.postingSync;
+      return {
+        revenue: sourceTypes["Revenue Recognition"].enabled,
+        lease: sourceTypes.Lease.enabled,
+        receipt: sourceTypes["Purchase Receipt"].enabled
+      };
+    };
+
+    expect(
+      await enabledAfter([
+        "Revenue Recognition|individual",
+        "Lease|individual|off"
+      ])
+    ).toEqual({ revenue: false, lease: false, receipt: true });
+    expect(
+      await enabledAfter(["Revenue Recognition|daily-summary|on"])
+    ).toEqual({ revenue: true, lease: false, receipt: true });
+    expect(await enabledAfter(["Revenue Recognition|individual"])).toEqual({
+      revenue: true,
+      lease: false,
+      receipt: true
+    });
+
+    expect(
+      await settings.updatePostingSync(ctx, {
+        ...POSTING,
+        sourceTypeConfigs: ["Purchase Receipt|individual|off"]
+      })
+    ).toBeRefused({ message: "Purchase Receipt cannot be turned on or off" });
+  });
+
+  test("clears the books lock date sent empty, and keeps the one left out", async ({
+    as,
+    company
+  }) => {
+    await connect(company, {
+      syncEnabled: true,
+      postingSync: { lockDate: "2026-09-30", syncFromDate: "2026-07-01" }
+    });
+    const ctx = as.employee(INTEGRATIONS);
+    const stored = async () =>
+      (await metadataOf(company)).settings.postingSync as Record<
+        string,
+        unknown
+      >;
+
+    await settings.updatePostingSync(ctx, POSTING);
+    expect((await stored()).lockDate).toBe("2026-09-30");
+
+    await settings.updatePostingSync(ctx, { ...POSTING, lockDate: null });
+    expect(await stored()).not.toHaveProperty("lockDate");
+    expect((await stored()).syncFromDate).toBe("2026-07-01");
   });
 
   test("moves the sync operations that may move, and says why of the rest", async ({

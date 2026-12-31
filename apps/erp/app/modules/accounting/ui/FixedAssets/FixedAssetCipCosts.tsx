@@ -2,13 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { sumDecimals } from "@carbon/database/precision";
 import { Card, CardContent, CardHeader, CardTitle } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Link } from "react-router";
 import { DateTime } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
-import { useUser } from "~/hooks";
+import { useBaseCurrency } from "~/hooks";
 import type { getFixedAssetCipCosts } from "~/modules/accounting/accounting.service";
 import { path } from "~/utils/path";
 
@@ -29,8 +30,8 @@ const FixedAssetCipCosts = ({
   jobReadableIds
 }: FixedAssetCipCostsProps) => {
   const { t } = useLingui();
-  const { company } = useUser();
-  const total = costs.reduce((sum, cost) => sum + Number(cost.amount), 0);
+  const baseCurrency = useBaseCurrency();
+  const total = sumDecimals(costs.map((cost) => cost.amount));
 
   const documentLink = (cost: FixedAssetCipCost) => {
     if (cost.jobId) {
@@ -124,10 +125,7 @@ const FixedAssetCipCosts = ({
                       )}
                     </td>
                     <td className="py-3 sm:py-2.5 text-right tabular-nums">
-                      <Money
-                        value={Number(cost.amount)}
-                        currency={company.baseCurrencyCode}
-                      />
+                      <Money value={cost.amount} currency={baseCurrency} />
                     </td>
                   </tr>
                 ))}
@@ -141,7 +139,7 @@ const FixedAssetCipCosts = ({
                     <Trans>Total</Trans>
                   </td>
                   <td className="py-3 sm:py-2.5 text-right font-medium tabular-nums">
-                    <Money value={total} currency={company.baseCurrencyCode} />
+                    <Money value={total} currency={baseCurrency} />
                   </td>
                 </tr>
               </tfoot>

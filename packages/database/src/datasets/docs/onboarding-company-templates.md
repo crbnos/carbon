@@ -28,6 +28,7 @@ Applies when you write demo data, change a tier, add an industry, or change how 
 - Put every job and work center at the plant. The applying user is the only person: create no other `user` row.
 - Seed a posted document together with every row its posting writes: ledger rows with the posting's own `entryType` and `documentType`, settlements, tracked entities, and its journal built with the posting's builders (`helpers/post-documents.ts`).
 - Seed payments in USD at rate 1. Put exchange rates in `exchangeRateOverride`, as foreign units per 1 base unit.
+- Give `accounting.bankAccount` a name and four synthetic digits. Tier 09 builds the statement from posted cash payments when the company uses USD and its cash default is a Bank or Cash account. Reconciliation stays optional so the demo adds no period-close blocker.
 - Insert a Reversed journal as Posted, then set `reversedById`.
 - Leave every make method Draft. Only a Version change notice promotes its base to Active before it cuts the Draft v2.
 - Make an open change notice's affected item a leaf make part, so it locks no sub-assembly.

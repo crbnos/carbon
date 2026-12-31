@@ -372,6 +372,7 @@ export const PAYMENTS: PaymentSpec[] = [
     customer: "Army Small UAS Program Office",
     dateOffset: -47,
     amount: 2000,
+    paymentMethod: "ACH",
     reference: "ACH 0417-2286",
     applies: [{ invoiceKey: "paid", amount: 2000 }]
   },
@@ -381,6 +382,7 @@ export const PAYMENTS: PaymentSpec[] = [
     customer: "Special Operations Aviation Command",
     dateOffset: -12,
     amount: 21000,
+    paymentMethod: "Wire",
     reference: "WIRE 88213 — milestone 1 of 2",
     applies: [{ invoiceKey: "partial", amount: 21000 }]
   },
@@ -400,6 +402,7 @@ export const PAYMENTS: PaymentSpec[] = [
     supplier: "Vanguard Electronics Supply",
     dateOffset: -33,
     amount: 4520,
+    paymentMethod: "ACH",
     reference: "ACH 1120-5561",
     applies: [{ invoiceKey: "paid", amount: 4520 }]
   },
@@ -409,6 +412,8 @@ export const PAYMENTS: PaymentSpec[] = [
     supplier: "Vanguard Electronics Supply",
     dateOffset: -14,
     amount: 1640,
+    paymentMethod: "Check",
+    checkNumber: "10442",
     reference: "CHK 10442",
     applies: [{ invoiceKey: "partial", amount: 1640 }]
   },
@@ -431,6 +436,7 @@ export const PAYMENTS: PaymentSpec[] = [
     customer: "Northgate Defense Systems",
     dateOffset: -1,
     amount: 4800,
+    paymentMethod: "Wire",
     reference: "WIRE advice 4471 — carbon arm",
     applies: []
   },
@@ -441,6 +447,7 @@ export const PAYMENTS: PaymentSpec[] = [
     supplier: "Ridgeline Composites",
     dateOffset: 0,
     amount: 640,
+    paymentMethod: "ACH",
     reference: "ACH batch 0930 — prepreg",
     applies: []
   }
@@ -1086,6 +1093,7 @@ export const CLOSE_TASKS: PeriodCloseTaskSpec[] = [
 export const defenseAccounting: AccountingData = {
   fixedAssets: FIXED_ASSETS,
   journalEntries: JOURNAL_ENTRIES,
+  bankAccount: { name: "Operating checking", accountNumberLast4: "5250" },
   payments: PAYMENTS,
   memos: MEMOS,
   projects: PROJECTS,

@@ -81,6 +81,16 @@ describe("Console Operator defaults", () => {
     ).toBe(false);
   });
 
+  it("do not grant access to company banking or reconciliation", () => {
+    const claims = roleClaims();
+    for (const gate of [
+      Permissions.Accounting.CompanyBankAccounts.View,
+      Permissions.Accounting.BankReconciliation.View
+    ]) {
+      expect(holdsGate(claims, gate, COMPANY)).toBe(false);
+    }
+  });
+
   it("grant no delete and no administration", () => {
     const claims = roleClaims();
     expect(holdsGate(claims, Permissions.Production.Jobs.Full, COMPANY)).toBe(

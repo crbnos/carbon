@@ -12,15 +12,21 @@ import {
   newJournals,
   stampCutover,
   unwrap,
+  USER,
   seedBatch
 } from "@tests/helpers/company";
 import { stockPart } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
 import { createProjectCompany } from "@tests/helpers/project";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
+import {
+  getTestServiceRoleClient,
+  operationContext
+} from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { issueMaterial as issue } from "~/modules/inventory/inventory.service";
+import { closeJob as closeJobOperation } from "~/modules/production/production.server";
 import {
   closeJob,
   postProductionEvent
@@ -464,4 +470,174 @@ test("marking the last operation of a Closed job Done keeps the job Closed and r
     quantityReceivedToInventory: 0,
     receipts: 0
   });
+});
+
+test("closeJob rolls back job status and writes no journal when variance posting fails", async ({
+  company,
+  db
+}) => {
+  await stampCutover(company);
+  await stockPart(company, 10);
+  const job = await createJob(company, "atomic-rollback");
+  await issueTwoParts(company, job);
+  await db
+    .updateTable("job")
+    .set({ status: "Completed" })
+    .where("id", "=", job.jobId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+
+  // Remove the journalEntry sequence so variance journal creation fails inside
+  // the close transaction.
+  await db
+    .deleteFrom("sequence")
+    .where("table", "=", "journalEntry")
+    .where("companyId", "=", company.companyId)
+    .execute();
+
+  const ctx = operationContext(company, getTestServiceRoleClient(), USER);
+  const result = await closeJobOperation(ctx, { jobId: job.jobId });
+  expect(result.isErr()).toBe(true);
+
+  const row = await db
+    .selectFrom("job")
+    .select("status")
+    .where("id", "=", job.jobId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  expect(row.status).toBe("Completed");
+
+  const closeJournals = await db
+    .selectFrom("journal")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("sourceType", "=", "Job Close")
+    .execute();
+  expect(closeJournals).toEqual([]);
+});
+
+test("closeJob refuses a failed WIP balance read instead of treating it as zero", async ({
+  company,
+  connect,
+  db
+}) => {
+  await stampCutover(company);
+  await stockPart(company, 10);
+  const job = await createJob(company, "wip-read-failure");
+  await issueTwoParts(company, job);
+  await db
+    .updateTable("job")
+    .set({ status: "Completed" })
+    .where("id", "=", job.jobId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+
+  // Wrap a Kysely connection so `job_wip_balance` throws inside the transaction.
+  const basePg = await connect();
+  const failingPg = new Proxy(basePg, {
+    get(target, prop, receiver) {
+      if (prop === "transaction") {
+        return () => {
+          const builder = target.transaction();
+          return {
+            ...builder,
+            execute: (fn: (trx: typeof basePg) => Promise<unknown>) =>
+              builder.execute((trx) => {
+                const wrappedTrx = new Proxy(trx, {
+                  get(t, p, r) {
+                    if (p === "executeQuery") {
+                      return (compiled: { sql: string }) => {
+                        if (compiled.sql.includes("job_wip_balance")) {
+                          return Promise.reject(
+                            new Error("Simulated job_wip_balance failure")
+                          );
+                        }
+                        return t.executeQuery(compiled as never);
+                      };
+                    }
+                    return Reflect.get(t, p, r);
+                  }
+                });
+                return fn(wrappedTrx as never);
+              })
+          };
+        };
+      }
+      return Reflect.get(target, prop, receiver);
+    }
+  });
+
+  const ctx = operationContext(
+    company,
+    getTestServiceRoleClient(),
+    USER,
+    failingPg as never
+  );
+  const result = await closeJobOperation(ctx, { jobId: job.jobId });
+  expect(result.isErr()).toBe(true);
+
+  // Job remains Completed and WIP remains untouched (never treated as 0).
+  const row = await db
+    .selectFrom("job")
+    .select("status")
+    .where("id", "=", job.jobId)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow();
+  expect(row.status).toBe("Completed");
+  const closeJournals = await db
+    .selectFrom("journal")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("sourceType", "=", "Job Close")
+    .execute();
+  expect(closeJournals).toEqual([]);
+});
+
+test("concurrent closeJob calls serialize under the job lock and post variance exactly once", async ({
+  company,
+  connect,
+  db
+}) => {
+  await stampCutover(company);
+  await stockPart(company, 10);
+  const job = await createJob(company, "concurrent-close");
+  await issueTwoParts(company, job);
+  await db
+    .updateTable("job")
+    .set({ status: "Completed" })
+    .where("id", "=", job.jobId)
+    .where("companyId", "=", company.companyId)
+    .execute();
+
+  const pgA = await connect();
+  const pgB = await connect();
+  const client = getTestServiceRoleClient();
+  const [first, second] = await Promise.all([
+    closeJobOperation(operationContext(company, client, USER, pgA), {
+      jobId: job.jobId
+    }),
+    closeJobOperation(operationContext(company, client, USER, pgB), {
+      jobId: job.jobId
+    })
+  ]);
+
+  const outcomes = [first, second];
+  expect(outcomes.filter((r) => r.isOk())).toHaveLength(1);
+  expect(outcomes.filter((r) => r.isErr())).toHaveLength(1);
+
+  const closeJournals = await db
+    .selectFrom("journal")
+    .select("id")
+    .where("companyId", "=", company.companyId)
+    .where("sourceType", "=", "Job Close")
+    .execute();
+  expect(closeJournals).toHaveLength(1);
+
+  const wip = await db
+    .selectFrom("journalLine")
+    .select((eb) => eb.fn.sum<number>("amount").as("balance"))
+    .where("companyId", "=", company.companyId)
+    .where("accountId", "=", company.account("wip"))
+    .executeTakeFirstOrThrow();
+  expect(Number(wip.balance ?? 0)).toBe(0);
 });

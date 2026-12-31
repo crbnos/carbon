@@ -13,6 +13,7 @@ import { OnshapeV2, OnshapeV2Government } from "./onshape/config-v2";
 import { PaperlessParts } from "./paperless-parts/config";
 import { QuickBooks } from "./quickbooks/config";
 // import { Radan } from "./radan/config";
+import { Plaid } from "./plaid/config";
 import { Ramp } from "./ramp/config";
 import { Rillet } from "./rillet/config";
 import { Sage } from "./sage/config";
@@ -71,7 +72,8 @@ export {
 import {
   buildIntegrationTopology,
   type CompanyIntegrationRow,
-  type ProviderDescriptor
+  type ProviderDescriptor,
+  type ProviderRole
 } from "./sync/topology";
 
 export const integrations = [
@@ -87,6 +89,7 @@ export const integrations = [
   OnshapeV2,
   OnshapeV2Government,
   PaperlessParts,
+  Plaid,
   QuickBooks,
   Ramp,
   Rillet,
@@ -359,6 +362,7 @@ export { PaperlessPartsClient } from "./paperless-parts/lib/client";
 export { QuickBooks } from "./quickbooks/config";
 export { Ramp } from "./ramp/config";
 export { Rillet } from "./rillet/config";
+export { Plaid } from "./plaid/config";
 export { Sense } from "./sense/config";
 export { Slack } from "./slack/config";
 export * from "./slack/lib/messages";
@@ -383,10 +387,10 @@ export const getIntegrationConfigById = (id: IntegrationID) => {
  * in the accounting layout, and `.eq("id","ramp")` in the Ramp sweep. A new
  * provider joins by declaring its role, not by being added to a list.
  */
-export type ProviderRole = "accounting" | "spend" | "oee";
+export { type ProviderRole, takesRoleSlot } from "./sync/topology";
 
 /**
- * `integrations` is a union of concrete descriptor types, and only the four
+ * `integrations` is a union of concrete descriptor types, and only the
  * providers that declare a role carry the property at all — so reading it off
  * the union needs this widening rather than an `any`.
  */

@@ -3,6 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { periodCloseTaskDefinitions } from "@carbon/database/seed-data";
+import { systemServiceOf } from "@tests/helpers/handles";
 import { createInvoicedCompany } from "@tests/helpers/payment";
 import {
   deadlocked,
@@ -12,43 +14,35 @@ import {
   succeeded,
   unexpectedRefusals
 } from "@tests/helpers/race";
+import {
+  backendPid,
+  pausingAfterSelect,
+  waitUntilAnyBlockedBy,
+  waitUntilBlocked
+} from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { vi } from "vitest";
+import { reopenBankReconciliation } from "~/modules/accounting/accounting.server";
 import {
   closeAccountingPeriod,
+  computePeriodReadiness,
   lockAccountingPeriod,
-  postJournalEntry,
   reopenAccountingPeriod,
+  reverseJournalEntry,
   unlockAccountingPeriod
 } from "~/modules/accounting/accounting.service";
 
-function signal() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
-async function waitForBlockedConnection(
-  db: Kysely<KyselyDatabase>,
-  blockerPid: number,
-  waitingPid?: number
-) {
-  await vi.waitUntil(
-    async () => {
-      const { rows } = await sql<{ blocked: boolean }>`
-      SELECT EXISTS (
-        SELECT 1 FROM pg_stat_activity
-        WHERE ${blockerPid} = ANY(pg_blocking_pids(pid))
-          AND (${waitingPid ?? null}::int IS NULL OR pid = ${waitingPid ?? null}::int)
-      ) AS blocked
-    `.execute(db);
-      return rows[0]?.blocked;
-    },
-    { timeout: 15_000, interval: 20 }
-  );
+function expectBlocked(operation: Promise<unknown>, blocked: Promise<void>) {
+  // An early refusal would leave the race untested.
+  return Promise.race([
+    blocked,
+    operation.then((result) => {
+      throw new Error(
+        `Operation finished before the lock was released: ${JSON.stringify(result)}`
+      );
+    })
+  ]);
 }
 
 async function prepareClose(
@@ -77,6 +71,213 @@ async function prepareClose(
   };
 }
 
+test("close requires each company bank's completed statement through period end and prevents concurrent reopening", async ({
+  client,
+  connect,
+  db,
+  otherCompany
+}) => {
+  const company = await createInvoicedCompany(db);
+  const { companyId, account } = company;
+  const args = await prepareClose(company);
+  const definition = periodCloseTaskDefinitions.find(
+    (d) => d.autoCheckKey === "bank-reconciliation-complete"
+  );
+  expect(definition).toMatchObject({ required: true, severity: "Blocker" });
+  await db
+    .insertInto("periodCloseTaskDefinition")
+    .values({ ...definition!, companyId, createdBy: "system" })
+    .execute();
+
+  // The bank ID is company-scoped. A completed statement for the same ID
+  // elsewhere, or for another bank here, cannot clear this bank.
+  const bank = {
+    id: `${companyId}-checking`,
+    name: "Checking",
+    companyId,
+    glAccountId: account("bank"),
+    currencyCode: "USD",
+    createdBy: "system"
+  };
+  const savings = {
+    ...bank,
+    id: `${companyId}-savings`,
+    name: "Savings",
+    glAccountId: account("control")
+  };
+  await db
+    .updateTable("account")
+    .set({ accountType: "Bank" })
+    .where("companyGroupId", "=", company.groupId)
+    .where("id", "in", [bank.glAccountId, savings.glAccountId])
+    .execute();
+  await db
+    .updateTable("account")
+    .set({ accountType: "Bank" })
+    .where("companyGroupId", "=", otherCompany.groupId)
+    .where("id", "=", otherCompany.account("bank"))
+    .execute();
+  await db
+    .insertInto("bankAccount")
+    .values([
+      { ...bank, openingStatementDate: "2026-08-31" },
+      savings,
+      {
+        ...bank,
+        companyId: otherCompany.companyId,
+        glAccountId: otherCompany.account("bank")
+      }
+    ])
+    .execute();
+  const statement = {
+    companyId,
+    bankAccountId: bank.id,
+    statementDate: "2026-09-30",
+    reconciliationId: "BR-2",
+    status: "Completed" as const,
+    createdBy: "system"
+  };
+  await db
+    .insertInto("bankReconciliation")
+    .values([
+      { ...statement, reconciliationId: "BR-1", statementDate: "2026-09-29" },
+      { ...statement, status: "In Progress" },
+      { ...statement, companyId: otherCompany.companyId },
+      {
+        ...statement,
+        bankAccountId: savings.id,
+        reconciliationId: "BR-3",
+        statementDate: "2026-10-01"
+      }
+    ])
+    .execute();
+
+  const refused = await closeAccountingPeriod(client, db, args);
+  expect(refused.error?.message).toBe(
+    '"Reconcile bank accounts" has unresolved blocking issues'
+  );
+  const { id } = await db
+    .updateTable("bankReconciliation")
+    .set({ status: "Completed" })
+    .where("companyId", "=", companyId)
+    .where("reconciliationId", "=", statement.reconciliationId)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+
+  // Try to reopen after the close has read its bank check, before it commits.
+  const other = await connect();
+  const ctx = systemServiceOf({ ...args, db: other }, company.groupId);
+  const [closer, waiter] = await Promise.all([
+    backendPid(db),
+    backendPid(other)
+  ]);
+  let reopening: ReturnType<typeof reopenBankReconciliation> | undefined;
+  const closing = pausingAfterSelect(db, "bankAccount", async () => {
+    reopening = reopenBankReconciliation(ctx, { id, bankAccountId: bank.id });
+    await waitUntilBlocked(await connect(), closer, waiter);
+  });
+  expect(await closeAccountingPeriod(client, closing, args)).toEqual({
+    data: { id: args.periodId },
+    error: null
+  });
+  expect(await reopening).toBeRefused({
+    category: "rule",
+    message: expect.stringContaining("closed accounting period")
+  });
+  expect(
+    await db
+      .selectFrom("bankReconciliation")
+      .select("status")
+      .where("companyId", "=", companyId)
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ status: "Completed" });
+});
+
+test("bank readiness counts only required active banks after their opening statement and skips external posting sync", async ({
+  client,
+  db,
+  company
+}) => {
+  const { companyId, account } = company;
+  const check = async () => {
+    const empty = { count: 0, amount: 0, error: null };
+    const { checks } = await computePeriodReadiness(
+      client,
+      db,
+      companyId,
+      "2026-09-01",
+      "2026-09-30",
+      { revenue: empty, lease: empty, depreciation: empty }
+    );
+    return checks.find(
+      (c) => c.autoCheckKey === "bank-reconciliation-complete"
+    );
+  };
+  const passed = { failing: false, count: 0 };
+  expect(await check()).toMatchObject(passed);
+  const bank = { companyId, currencyCode: "USD", createdBy: "system" };
+  await db
+    .updateTable("account")
+    .set({ accountType: "Bank" })
+    .where("companyGroupId", "=", company.groupId)
+    .where("id", "in", [account("bank"), account("receivables")])
+    .execute();
+  await db
+    .insertInto("bankAccount")
+    .values([
+      {
+        ...bank,
+        name: "Closed",
+        glAccountId: account("filler"),
+        active: false
+      },
+      {
+        ...bank,
+        name: "Petty cash",
+        glAccountId: account("receivables"),
+        reconciliationRequired: false
+      },
+      {
+        ...bank,
+        name: "New",
+        glAccountId: account("bank"),
+        openingStatementDate: "2026-09-30"
+      }
+    ])
+    .execute();
+  expect(await check()).toMatchObject(passed);
+
+  await db
+    .updateTable("bankAccount")
+    .set({ openingStatementDate: "2026-09-29" })
+    .where("companyId", "=", companyId)
+    .where("glAccountId", "=", account("bank"))
+    .execute();
+  await db
+    .insertInto("companyIntegration")
+    .values({
+      id: "xero",
+      companyId,
+      active: true,
+      metadata: { settings: { syncEnabled: false } },
+      updatedBy: "system"
+    })
+    .execute();
+  expect(await check()).toMatchObject({
+    failing: true,
+    count: 1,
+    severity: "Blocker"
+  });
+  await db
+    .updateTable("companyIntegration")
+    .set({ metadata: { settings: { syncEnabled: true } } })
+    .where("companyId", "=", companyId)
+    .where("id", "=", "xero")
+    .execute();
+  expect(await check()).toMatchObject(passed);
+});
+
 test("close waits for an in-flight period writer and evaluates its committed checklist blockers", async ({
   client,
   connect,
@@ -85,8 +286,8 @@ test("close waits for an in-flight period writer and evaluates its committed che
   const company = await createInvoicedCompany(db);
   const writer = await connect();
   const monitor = await connect();
-  const held = signal();
-  const release = signal();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
   let writing: Promise<void> | undefined;
   let closing: ReturnType<typeof closeAccountingPeriod> | undefined;
   try {
@@ -103,14 +304,10 @@ test("close waits for an in-flight period writer and evaluates its committed che
         createdBy: "system"
       })
       .execute();
-    const {
-      rows: [writerPid]
-    } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(
-      writer
-    );
-    const {
-      rows: [closePid]
-    } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(db);
+    const [writerPid, closePid] = await Promise.all([
+      backendPid(writer),
+      backendPid(db)
+    ]);
     writing = writer.transaction().execute(async (trx) => {
       await trx
         .selectFrom("accountingPeriod")
@@ -134,10 +331,9 @@ test("close waits for an in-flight period writer and evaluates its committed che
       held.resolve();
       await release.promise;
     });
-    void writing.catch(() => {});
     await Promise.race([held.promise, writing]);
     closing = closeAccountingPeriod(client, db, args);
-    await waitForBlockedConnection(monitor, writerPid!.pid, closePid!.pid);
+    await waitUntilBlocked(monitor, writerPid, closePid);
     release.resolve();
     await writing;
     const result = await closing;
@@ -164,8 +360,7 @@ test("close waits for an in-flight period writer and evaluates its committed che
     ).toEqual([]);
   } finally {
     release.resolve();
-    await writing?.catch(() => {});
-    await closing?.catch(() => {});
+    await Promise.allSettled([writing, closing]);
   }
 });
 
@@ -176,41 +371,21 @@ test("close can instantiate checklist tasks while holding its period lock and re
 }) => {
   const company = await createInvoicedCompany(db);
   const instantiator = await connect();
+  const adjuster = await connect();
   const monitor = await connect();
-  const held = signal();
-  const release = signal();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
   let instantiating: Promise<void> | undefined;
   let closing: ReturnType<typeof closeAccountingPeriod> | undefined;
-  let postingResult: ReturnType<typeof postJournalEntry> | undefined;
+  let reversalResult: ReturnType<typeof reverseJournalEntry> | undefined;
   try {
     const args = await prepareClose(company);
-    const journal = await db
-      .insertInto("journal")
-      .values({
-        companyId: company.companyId,
-        journalEntryId: "CLOSE-LATE-ADJUSTMENT",
-        sourceType: "Manual",
-        status: "Draft",
-        postingDate: "2026-09-15",
-        createdBy: "system"
-      })
-      .returning("id")
+    const original = await db
+      .selectFrom("journal")
+      .select("id")
+      .where("companyId", "=", company.companyId)
+      .where("status", "=", "Posted")
       .executeTakeFirstOrThrow();
-    await db
-      .insertInto("journalLine")
-      .values(
-        [
-          { accountId: company.account("bank"), amount: 10 },
-          { accountId: company.account("sales"), amount: 10 }
-        ].map((line) => ({
-          ...line,
-          companyId: company.companyId,
-          journalId: journal.id,
-          quantity: 1,
-          journalLineReference: journal.id
-        }))
-      )
-      .execute();
     const definition = await db
       .insertInto("periodCloseTaskDefinition")
       .values({
@@ -224,14 +399,11 @@ test("close can instantiate checklist tasks while holding its period lock and re
       })
       .returning("id")
       .executeTakeFirstOrThrow();
-    const {
-      rows: [instantiatorPid]
-    } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(
-      instantiator
-    );
-    const {
-      rows: [closePid]
-    } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(db);
+    const [instantiatorPid, closePid, adjusterPid] = await Promise.all([
+      backendPid(instantiator),
+      backendPid(db),
+      backendPid(adjuster)
+    ]);
     instantiating = instantiator.transaction().execute(async (trx) => {
       // A competing checklist insertion pauses the close at its FK-compatible upsert.
       await trx
@@ -252,42 +424,44 @@ test("close can instantiate checklist tasks while holding its period lock and re
       held.resolve();
       await release.promise;
     });
-    void instantiating.catch(() => {});
     await Promise.race([held.promise, instantiating]);
     closing = closeAccountingPeriod(client, db, args);
-    await waitForBlockedConnection(monitor, instantiatorPid!.pid);
-    postingResult = postJournalEntry(client, journal.id, "system");
-    void postingResult.catch(() => {});
-    await Promise.race([
-      waitForBlockedConnection(monitor, closePid!.pid),
-      postingResult.then((result) => {
-        throw new Error(
-          `Posting completed before the close released its lock: ${JSON.stringify(result)}`
-        );
-      })
-    ]);
+    await expectBlocked(
+      closing,
+      waitUntilAnyBlockedBy(monitor, instantiatorPid, () => false)
+    );
+    // An accounting adjustment (reversal) dated in the Locked period resolves
+    // September, then blocks behind the close's FOR NO KEY UPDATE lock.
+    reversalResult = reverseJournalEntry(client, adjuster, original.id, {
+      companyId: company.companyId,
+      userId: "system",
+      postingDate: "2026-09-15"
+    });
+    await expectBlocked(
+      reversalResult,
+      waitUntilBlocked(monitor, closePid, adjusterPid)
+    );
     release.resolve();
     await instantiating;
     expect(await closing).toEqual({
       data: { id: args.periodId },
       error: null
     });
-    const rejectedPosting = await postingResult;
-    expect(rejectedPosting).toMatchObject({
+    const rejectedReversal = await reversalResult;
+    expect(rejectedReversal).toMatchObject({
       data: null,
       error: {
-        code: "P0001",
-        message: "Accounting period is closed for posting date 2026-09-15"
+        message: "Accounting period is closed. Reopen it before posting."
       }
     });
     expect(
       await db
         .selectFrom("journal")
-        .select("status")
+        .select(["status", "reversedById"])
         .where("companyId", "=", company.companyId)
-        .where("id", "=", journal.id)
+        .where("id", "=", original.id)
         .executeTakeFirstOrThrow()
-    ).toEqual({ status: "Draft" });
+    ).toEqual({ status: "Posted", reversedById: null });
     expect(
       await db
         .selectFrom("periodCloseTask")
@@ -307,10 +481,168 @@ test("close can instantiate checklist tasks while holding its period lock and re
     ).toEqual({ endingBalance: 0 });
   } finally {
     release.resolve();
-    await instantiating?.catch(() => {});
-    await closing?.catch(() => {});
-    await postingResult?.catch(() => {});
+    await Promise.allSettled([instantiating, closing, reversalResult]);
   }
+});
+
+test("close waits for an in-flight posting that commits an unbalanced journal and refuses without snapshots", async ({
+  client,
+  connect,
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const writer = await connect();
+  const monitor = await connect();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let writing: Promise<void> | undefined;
+  let closing: ReturnType<typeof closeAccountingPeriod> | undefined;
+  try {
+    const args = await prepareClose(company);
+    await db
+      .insertInto("periodCloseTaskDefinition")
+      .values({
+        companyId: company.companyId,
+        name: "Trial balance in balance for the period",
+        taskType: "Auto",
+        autoCheckKey: "tb-balanced",
+        required: true,
+        severity: "Blocker",
+        createdBy: "system"
+      })
+      .execute();
+    const [writerPid, closePid] = await Promise.all([
+      backendPid(writer),
+      backendPid(db)
+    ]);
+    writing = writer.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom("accountingPeriod")
+        .select("id")
+        .where("id", "=", args.periodId)
+        .where("companyId", "=", company.companyId)
+        .forShare()
+        .executeTakeFirstOrThrow();
+      const inserted = await trx
+        .insertInto("journal")
+        .values({
+          companyId: company.companyId,
+          accountingPeriodId: args.periodId,
+          journalEntryId: "CLOSE-CONCURRENT-UNBALANCED",
+          sourceType: "Manual",
+          status: "Posted",
+          postingDate: "2026-09-15",
+          createdBy: "system"
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("journalLine")
+        .values({
+          companyId: company.companyId,
+          journalId: inserted.id,
+          journalLineReference: inserted.id,
+          quantity: 1,
+          amount: 1,
+          accountId: company.account("bank")
+        })
+        .execute();
+      held.resolve();
+      await release.promise;
+    });
+    await Promise.race([held.promise, writing]);
+    closing = closeAccountingPeriod(client, db, args);
+    await waitUntilBlocked(monitor, writerPid, closePid);
+    release.resolve();
+    await writing;
+    expect(await closing).toEqual({
+      data: null,
+      error: expect.objectContaining({
+        message:
+          '"Trial balance in balance for the period" has unresolved blocking issues'
+      })
+    });
+    expect(
+      await db
+        .selectFrom("accountingPeriod")
+        .select(["closeStatus", "closedAt", "closedBy"])
+        .where("companyId", "=", company.companyId)
+        .where("id", "=", args.periodId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ closeStatus: "Locked", closedAt: null, closedBy: null });
+    expect(
+      await db
+        .selectFrom("accountingPeriodBalance")
+        .select("id")
+        .where("companyId", "=", company.companyId)
+        .execute()
+    ).toEqual([]);
+    expect(
+      await db
+        .selectFrom("periodCloseTask")
+        .select("id")
+        .where("companyId", "=", company.companyId)
+        .where("accountingPeriodId", "=", args.periodId)
+        .where("status", "=", "Done")
+        .execute()
+    ).toEqual([]);
+  } finally {
+    release.resolve();
+    await Promise.allSettled([writing, closing]);
+  }
+});
+
+test("a manual journal inserted into the period while close holds its lock is rejected by the DB close trigger", async ({
+  client,
+  connect,
+  db
+}) => {
+  const company = await createInvoicedCompany(db);
+  const args = await prepareClose(company);
+  const other = await connect();
+  const monitor = await connect();
+  const [closePid, otherPid] = await Promise.all([
+    backendPid(db),
+    backendPid(other)
+  ]);
+  let lateInsert: Promise<unknown> | undefined;
+
+  const closing = pausingAfterSelect(db, "bankAccount", async () => {
+    // check_accounting_period_open takes FOR SHARE on accountingPeriod, so an
+    // insert dated in the closing period blocks behind closePid until commit.
+    lateInsert = other
+      .insertInto("journal")
+      .values({
+        companyId: company.companyId,
+        journalEntryId: "CLOSE-LATE-ADJUSTMENT",
+        sourceType: "Manual",
+        status: "Draft",
+        postingDate: "2026-09-15",
+        createdBy: "system"
+      })
+      .execute();
+    await expectBlocked(
+      lateInsert,
+      waitUntilBlocked(monitor, closePid, otherPid)
+    );
+  });
+
+  expect(await closeAccountingPeriod(client, closing, args)).toEqual({
+    data: { id: args.periodId },
+    error: null
+  });
+  await expect(lateInsert).rejects.toMatchObject({
+    code: "P0001",
+    message: "Accounting period is closed for posting date 2026-09-15"
+  });
+  expect(
+    await db
+      .selectFrom("journal")
+      .select("id")
+      .where("companyId", "=", company.companyId)
+      .where("journalEntryId", "=", "CLOSE-LATE-ADJUSTMENT")
+      .execute()
+  ).toEqual([]);
 });
 
 test("a reopen of the period before a close in flight waits for the close, then refuses", async ({
@@ -322,8 +654,8 @@ test("a reopen of the period before a close in flight waits for the close, then 
   const writer = await connect();
   const reopener = await connect();
   const monitor = await connect();
-  const held = signal();
-  const release = signal();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
   let writing: Promise<void> | undefined;
   let closing: ReturnType<typeof closeAccountingPeriod> | undefined;
   let reopening: ReturnType<typeof reopenAccountingPeriod> | undefined;
@@ -344,12 +676,11 @@ test("a reopen of the period before a close in flight waits for the close, then 
       })
       .returning("id")
       .executeTakeFirstOrThrow();
-    const pid = async (db: Kysely<KyselyDatabase>) =>
-      (await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(db))
-        .rows[0]!.pid;
-    const writerPid = await pid(writer);
-    const closePid = await pid(company.db);
-    const reopenPid = await pid(reopener);
+    const [writerPid, closePid, reopenPid] = await Promise.all([
+      backendPid(writer),
+      backendPid(company.db),
+      backendPid(reopener)
+    ]);
 
     // A posting's share lock on September holds the close inside its
     // transaction.
@@ -364,18 +695,19 @@ test("a reopen of the period before a close in flight waits for the close, then 
       held.resolve();
       await release.promise;
     });
-    void writing.catch(() => {});
     await Promise.race([held.promise, writing]);
     closing = closeAccountingPeriod(client, company.db, args);
-    await waitForBlockedConnection(monitor, writerPid, closePid);
+    await waitUntilBlocked(monitor, writerPid, closePid);
 
     reopening = reopenAccountingPeriod(reopener, {
       periodId: august.id,
       companyId: company.companyId,
       userId: "system"
     });
-    void reopening.catch(() => {});
-    await waitForBlockedConnection(monitor, closePid, reopenPid);
+    await expectBlocked(
+      reopening,
+      waitUntilBlocked(monitor, closePid, reopenPid)
+    );
 
     release.resolve();
     await writing;
@@ -403,9 +735,7 @@ test("a reopen of the period before a close in flight waits for the close, then 
     ]);
   } finally {
     release.resolve();
-    await writing?.catch(() => {});
-    await closing?.catch(() => {});
-    await reopening?.catch(() => {});
+    await Promise.allSettled([writing, closing, reopening]);
   }
 });
 
@@ -417,18 +747,17 @@ test("an unlock that read the period Locked refuses when a close commits before 
   const company = await createInvoicedCompany(db);
   const writer = await connect();
   const monitor = await connect();
-  const held = signal();
-  const release = signal();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
   let writing: Promise<void> | undefined;
   let closing: ReturnType<typeof closeAccountingPeriod> | undefined;
   let unlocking: ReturnType<typeof unlockAccountingPeriod> | undefined;
   try {
     const args = await prepareClose(company);
-    const pid = async (db: Kysely<KyselyDatabase>) =>
-      (await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(db))
-        .rows[0]!.pid;
-    const writerPid = await pid(writer);
-    const closePid = await pid(company.db);
+    const [writerPid, closePid] = await Promise.all([
+      backendPid(writer),
+      backendPid(company.db)
+    ]);
 
     writing = writer.transaction().execute(async (trx) => {
       await trx
@@ -441,14 +770,12 @@ test("an unlock that read the period Locked refuses when a close commits before 
       held.resolve();
       await release.promise;
     });
-    void writing.catch(() => {});
     await Promise.race([held.promise, writing]);
     closing = closeAccountingPeriod(client, company.db, args);
-    await waitForBlockedConnection(monitor, writerPid, closePid);
+    await waitUntilBlocked(monitor, writerPid, closePid);
 
     unlocking = unlockAccountingPeriod(client, args);
-    void unlocking.catch(() => {});
-    await waitForUnlockQueued(monitor, args.periodId, closePid);
+    await expectBlocked(unlocking, waitForUnlockQueued(monitor, closePid));
 
     release.resolve();
     await writing;
@@ -471,16 +798,13 @@ test("an unlock that read the period Locked refuses when a close commits before 
     ).toEqual({ closeStatus: "Closed", lockedBy: "system" });
   } finally {
     release.resolve();
-    await writing?.catch(() => {});
-    await closing?.catch(() => {});
-    await unlocking?.catch(() => {});
+    await Promise.allSettled([writing, closing, unlocking]);
   }
 });
 
 /** The unlock's update runs on a PostgREST backend: wait until one is queued on the period row behind the close. */
 async function waitForUnlockQueued(
   db: Kysely<KyselyDatabase>,
-  periodId: string,
   closePid: number
 ) {
   await vi.waitUntil(

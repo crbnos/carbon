@@ -65,9 +65,98 @@ Carbon resolves posting accounts from one set of company defaults. It does not u
 | Tax Paid | The recoverable share of tax paid on purchases. An asset. |
 | Variance | Differences swept at job close or from purchase price. |
 
+In **Accounting → Default Accounts**, choose active posting accounts for these defaults.
+
+| Default | Account to choose |
+|---|---|
+| Cash & Banking | Bank or Cash |
+| Retained Earnings and Migration Clearing | Equity |
+| Sales and Shipping Revenue | A different Revenue account for each |
+
+If a saved choice has the wrong type, the picker marks it **Needs review**. If an existing bank or Equity default has the wrong type, you can still save changes to other defaults. Correct it before you enable accounting. For **Sales** and **Shipping Revenue**, you must select two different Revenue posting accounts before you save.
+
+**Project WIP**, **Project Expense**, **Contract Loss Provision** and **Warranty Expense** are **Optional until used**. You can enable accounting with these fields empty. If a project or field service transaction needs an account and cannot find one, Carbon stops the posting. Set the account and post again.
+
 A sales invoice line separates shipping, tax, and merchandise.
 
-Line shipping and its share of header-level shipping credit **shipping revenue**; tax credits **Tax Received**; merchandise and add-ons credit **sales**. The sales and shipping-revenue defaults must reference different accounts. Posting fails if both resolve to the sales account. New companies receive account **4040 "Shipping Revenue"** under Revenue; companies joining an existing group inherit the group's shipping default.
+Line shipping and its share of header-level shipping credit **Shipping Revenue**. Tax credits **Tax Received**. Merchandise and add-ons credit **Sales**. Posting fails if Sales and Shipping Revenue use the same account. Carbon's standard chart uses **4050 "Shipping Revenue"** under Revenue. Companies joining an existing group inherit the group's shipping default.
+
+## Bank accounts and reconciliation
+
+In **Accounting → Banking → Bank Accounts**, create a register for each company bank or credit card account. Choose an active **Bank**, **Cash** or **Credit Card** posting account. Each register uses the company's base currency. Set the currency decimal places before you start. A nonzero opening balance, an opening item, a statement or a reconciliation locks that setting across the company group.
+
+1. Enter the **Opening Statement Date** and **Opening Statement Balance** from the last statement you have already reconciled. For a credit card, enter an amount you owe as a negative balance. Check the account and opening figures before you import. Activity locks these fields.
+2. Select **Import Statement** and choose the register. Upload a CSV, OFX, QFX, QBO, camt.053, BAI2 or MT940 file for one account. A file can contain up to 5,000 transactions and be up to 2 MB.
+3. For CSV, map the columns and check **Date Format** and **Positive Amounts**. Choose **Withdrawals or charges** if a positive amount on the file means money out. With **YYYY-MM-DD**, enter March 4 as `2026-03-04`.
+4. Select **Preview**. Check the account, the first new dates and amounts, and the counts of new and skipped transactions. A last-four match alone cannot identify an account with certainty.
+5. Check **I reviewed the account and transactions**, then select **Import Statement**. **Back** clears your confirmation.
+6. In **Bank Reconciliations**, start a reconciliation with the statement date and ending balance. For the first reconciliation on existing books, use **Select Outstanding Opening Items** to carry forward all checks and deposits still outstanding on the opening date. The selection must explain the entire opening difference. Carbon uses the original postings.
+7. Select matching bank and ledger lines, then **Match Selected**. One deposit can match several receipts. To correct a match, open **Matched Groups** and select **Unmatch**.
+8. When every bank line is matched and both differences are zero, select **Complete Reconciliation**. Carbon opens **Matched Groups** for review and locks the matches.
+
+Export only posted transactions. Carbon rejects the entire CSV if its `Status` column contains `Pending`, regardless of capitalization. If your bank uses other labels, filter the export before uploading it.
+
+If the connection drops during preview, select **Try again** and preview the file again. Closing the drawer clears the file.
+
+### Connect a bank with Plaid
+
+<PlanBadge plan="Business" className="my-[8px]" />
+
+If your last file covers September 30, start the feed on October 1. A file and a feed can use different IDs for the same purchase. Overlapping dates can import it twice.
+
+Live feeds require Carbon Cloud Business or Enterprise Edition. An administrator installs **Plaid** under **Settings → Integrations**. For a self-hosted installation, set `PLAID_CLIENT_ID`, `PLAID_SECRET` and `PLAID_ENV` on the server. The default environment is `sandbox`. Use `production` with production credentials.
+
+You need View access to Company Bank Accounts and Create access to Bank Reconciliation.
+
+1. Open **Accounting → Banking → Bank Accounts → Bank Feeds**. Select **Connect bank** and share your accounts through Plaid. For a bank you already connected, select **Link account**.
+2. Choose **Account at the bank** and **Carbon register**. Both must use the company's base currency. Each register can have one active feed.
+3. Enter **First day to import** and select **Preview**. Check the register, date and counts. Select **Confirm and sync**. Before activation, use the [same opening date](#opening-items-before-activation) on every register, even while the bank prepares its history.
+
+Plaid supports US and Canadian deposit and credit accounts. Carbon requests up to 730 days of history. Your bank may provide less. **Waiting for history** and **Partial history** mean more transactions can arrive.
+
+Carbon imports posted transactions for reconciliation. It leaves [ledger sync](/docs/integrations/accounting) unchanged. Bank notifications and an hourly check request updates. Choose **Sync now** to request one yourself. **Refresh status** shows the latest result.
+
+If verification stops after Plaid accepts your login, select **Refresh status** and **Reconnect**. Carbon pauses the connection until it can verify the bank and company. **Disconnect bank** also checks that the connection belongs to this company before it revokes a pending login.
+
+When the bank changes or removes an imported transaction, open **Transactions to review**. With Full access to Bank Reconciliation, select **Review** and check the bank statement. Explain how you resolved the difference and select **Record review**.
+
+If the bank withdrew a charge without an offset, recording the removal excludes that unmatched line from reconciliation. Carbon keeps the original amount and your explanation. It records who made the correction and when. It creates no journal. After activation, the period must be open. Reopen any completed reconciliation and undo the match before you record a removal.
+
+If a replacement opening statement already covers that charge, a review leaves the opening balance and its history intact. A review also leaves the original line in place when the bank changes an amount or description.
+
+**Unlink register** stops one feed. **Disconnect bank** revokes the login and stops all its feeds. Both require Full access. After you restore a company backup, link each account again and confirm the first uncovered day.
+
+### Correct an opening selection
+
+Before you complete the first reconciliation, users with Full access can change the outstanding checks and deposits on existing books. Open **Select Outstanding Opening Items**. Under **Previously Selected**, clear the wrong line. Check the reference in **Opening Ledger**, select the correct line and choose **Save Selection**. The full selection must balance. Carbon keeps matched items, items posted at activation and the original journal entries.
+
+### Correct an import
+
+With Full access to Bank Reconciliations, open **Import Statement** and select the bank before choosing a file. Expand **Undo a statement import**, verify the dates and total, then select **Undo Import** and **Remove Import**. Upload the corrected file. Carbon removes only the rows that file added. Skipped duplicates and feed transactions stay in place.
+
+All imported lines must be unmatched and outside completed reconciliations and closed periods. If a bank feed confirms any transaction from the file, Carbon prevents undo for the whole file. Deleting a draft reconciliation leaves imported transactions in the register.
+
+### Correct an ending balance
+
+With Full access, select **More options → Reopen Reconciliation**. You can reopen only the latest reconciliation on the register, and only if it covers no closed period.
+
+When you import historical journals, Carbon closes the opening reconciliation on the day before cutover. You cannot reopen it or change its ending balance.
+
+If the bank issued a revised statement, select **More options → Correct Ending Balance**. Enter the new balance, the statement reference and the reason. Select **Save Correction**. Carbon records the old and new balances, who made the change and when. Review the matches and complete the reconciliation again.
+
+### Opening items before activation
+
+For an October 1 start, set **Opening Statement Date** to September 30 on every register. Before activation, the first bank feed sets the common opening date for the company. Carbon refuses `importBankStatementLines` on a register with a different date. This includes a feed that only confirms transactions from a file.
+
+If older feeds locked different month ends, correct them before activation. Choose one of those month ends that precedes every imported transaction and allows an eligible cutover. If a feed locked an ineligible date, you can also correct it. Clear any staged opening items first. Keep the ledger account and currency unchanged. Enter the statement balance for the corrected date. A reconciliation locks the opening.
+
+If the original start date is more than three periods old, a later statement can cover feed transactions before activation. You need Full access to Company Bank Accounts and Bank Reconciliation.
+
+1. Resolve all feed reviews, unlink the register and clear any staged opening items. Only feed transactions and file transactions that the feed confirmed can enter the replacement balance.
+2. In **Bank Accounts**, edit the register. Enter the new month end and balance from the statement. Use the same date on every register. The balance must equal the previous opening balance plus deposits less withdrawals through that date. For example, a $0 opening and a $15 withdrawal require a −$15 balance.
+3. Save the register. Carbon keeps the transactions and records both openings, your name and the time of the change. The first reconciliation excludes the covered transactions. Check the new opening against the trial balance before activation. When you link the register again, start after the last day already imported.
+
+If you use the API to stage outstanding checks or deposits, set the opening statement date to the day before an eligible [accounting start date](#setting-up-accounting). In `importOpeningUnclearedBankItems`, preview with `dryRun` set to true. To correct the register before activation, use Full access and set `replaceStagedItems` to true. Send the complete replacement list in `items`, or an empty list to clear it. Submit with `dryRun` set to false to apply the change.
 
 ## Tax codes
 
@@ -146,7 +235,13 @@ Setting up accounting opens your books in Carbon at a **cutover date**.
 
 Carbon takes the open items it already knows (for example invoices, unapplied payments, goods received but not invoiced, open jobs, stock and fixed assets) and your prior system's trial balance, and posts one opening journal from them. Open it from **Settings → Accounting** with **Set up accounting**.
 
-Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Accounting Periods**, **Depreciation** and **Assets** pages are blurred behind an overlay that reads "Accounting is not set up for this company." and has a **Set up accounting** button. You need permission to view accounting to open the wizard, and to update accounting to save a step or enable. Editing an Average item's unit cost on the Inventory step needs permission to update parts, because it changes the item. Editing a FIFO or LIFO item's cost there needs permission to update accounting setup.
+Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Accounting Periods**, **Depreciation** and **Assets** pages are blurred behind an overlay that reads "Accounting is not set up for this company." and has a **Set up accounting** button.
+
+You need permission to view accounting to open the wizard, and to update accounting to save a step or enable. Editing an Average item's unit cost on the Inventory step needs permission to update parts, because it changes the item. Editing a FIFO or LIFO item's cost there needs permission to update accounting setup.
+
+Cutover previews show whether bank balances reconcile. To see register details, you need View on both **Company Bank Accounts** and **Bank Reconciliation**. Without these grants, the API returns empty detail lists and zero visible items. Use `bankOpening.passed` to check the result.
+
+If you import historical journals, finish the chart first. A chart import cannot remove, merge or reclassify an account that carries historical entries. If an account or dimension mapping changes after preview, preview the journal batch again. Carbon checks that each journal and each month balance before it closes the historical periods.
 
 <Screenshot label="Set Up Accounting wizard: the Readiness step with the cutover date picker and the readiness checklist" caption="Every check must pass before you can continue." />
 
@@ -156,7 +251,7 @@ Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Ac
 </Step>
 <Step>
 **Readiness.** Choose the cutover date: the first day of the current month, or of one of the 3 months before it. The opening balances are as of the end of the day before. All 6 checks must pass:
-- **Every account default is set**: each default account is set to an active account. A default that falls back to another one, such as Employee Reimbursements Payable, can stay empty. **Migration Clearing** must be an active Equity account that is not a group. Each failing default links to **Accounting → Default Accounts**.
+- **Required account defaults are set.** Each assigned account must be active. Defaults marked **Optional until used** can stay empty. So can defaults with a fallback, such as Employee Reimbursements Payable. Each failing default links to **Accounting → Default Accounts**.
 - **Fiscal year and base currency are set.**
 - **The cutover date is valid**: the first day of a period, not after today, and at most 3 periods before the current one.
 - **No unposted documents dated before the cutover**: no receipt, shipment or invoice that is Draft or Pending, and no Draft payment or memo. Post or delete them.
@@ -164,7 +259,9 @@ Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Ac
 - **No posted opening balance**: the company has no Posted Opening Balance journal.
 </Step>
 <Step>
-**Inventory.** Each item's on-hand quantity at the cutover date across all locations, and its unit cost. An Average item opens at its unit cost, and editing it changes the item's unit cost. A FIFO or LIFO item opens at the value of its cost layers dated before the cutover, unless you enter another cost. The page then marks the row **Edited** and shows the layer value in its tooltip; the reset button goes back to the layer value. An entered cost changes only the opening stock value, never the item's own unit cost. A Standard item opens at its standard cost and cannot be edited. The page totals the opening value per inventory account.
+**Inventory.** Each item's on-hand quantity at the cutover date across all locations, and its unit cost. An Average item opens at its unit cost, and editing it changes the item's unit cost.
+
+A FIFO or LIFO item opens at the value of its cost layers dated before the cutover, unless you enter another cost. The page then marks the row **Edited** and shows the layer value in its tooltip; the reset button goes back to the layer value. An entered cost changes only the opening stock value, never the item's own unit cost. A Standard item opens at its standard cost and cannot be edited. The page totals the opening value per inventory account.
 </Step>
 <Step>
 **Fixed assets.** Each asset on the books the day before the cutover, with its cost, accumulated depreciation and net book value as of that day. No depreciation run happens before the cutover, so enter each asset's accumulated depreciation here.
@@ -172,9 +269,17 @@ Until it is done, the **Reporting**, **Journal Entries**, **Intercompany**, **Ac
 <Step>
 **Trial balance.** Enter your prior system's trial balance as of the day before the cutover, for every account, or **Import CSV** with the columns `accountNumber`, `debit` and `credit`.
 
+Include any payable that was valid at the end of the prior day, even if you voided the bill later. Carbon posts the reversal on the void date. If the bill was already incorrect at cutoff, reconcile the correction with your accountant before activation.
+
+If the void affects units still in stock at cutover, preserve the opening cost layers so Carbon can reverse the price adjustment on the correct units.
+
+Keep account numbers as text. Carbon treats `01-AP.TX` and `01-ap.tx` as the same code, while `0010` and `10` identify different accounts. Each code must match exactly one active posting account. Resolve duplicate or ambiguous codes before importing.
+
 An import replaces the whole trial balance and saves nothing when a row has an error. **Save Trial Balance** keeps it as a Draft Opening Balance journal, which the opening journal replaces when you enable.
 
-Accounts marked **Control** (receivables, payables, inventory, work in process and the others Carbon opens from its own records) are only compared: the **Migration Clearing** table shows, per control account, the trial balance amount, Carbon's opening total and the difference. Each supplier-prepayment control account must reconcile with the trial balance before you can enable accounting, even when Migration Clearing totals zero. If a difference remains, the **Enable** page links back to **Trial Balance**.
+Accounts marked **Control** (receivables, payables, inventory, work in process and the others Carbon opens from its own records) are only compared: the **Migration Clearing** table shows, per control account, the trial balance amount, Carbon's opening total and the difference.
+
+Each supplier-prepayment control account must reconcile with the trial balance before you can enable accounting, even when Migration Clearing totals zero. If a difference remains, the **Enable** page links back to **Trial Balance**.
 </Step>
 <Step>
 **Enable.** The summary lists the documents posted before Carbon kept journals, per type, when there are any (see below). Migration Clearing must total zero and every readiness check must pass. Type the company name and press **Enable accounting**.
@@ -205,7 +310,11 @@ The cutover date never changes after you enable. The fiscal year start month loc
 
 ## Importing your chart of accounts
 
-Every company starts on Carbon's default chart of accounts. To use your own, open **Accounting → Chart of Accounts** and press **Import**. The button shows until accounting is set up in every company of the group, and needs permission to update accounting.
+Every company starts on Carbon's default chart of accounts. To use your own, open **Accounting → Chart of Accounts** and press **Import**. You need Edit access to Chart of Accounts, Default Accounts and Asset Classes.
+
+The import replaces the shared chart for the whole company group. Complete it before any company in the group activates accounting.
+
+If your group already uses accounting, keep its existing chart and add accounts under **Chart of Accounts → Add Account**. Choose a parent group. When an imported group has no account type, choose the **Account Type** that fits the new account. Carbon lists the types for that group's class.
 
 The import needs two CSV files:
 
@@ -220,13 +329,25 @@ The import needs two CSV files:
 
 Carbon reads the column names most systems use: `Account Number`, `Code` or `GL Account` for the number; `Account Name` or `Name` for the name; `Class`, `Account Type` or `Category` for the class; `Subtype` or `Detail Type` for the type; and `Group` or `Parent Grouping` for the group. A class column that holds a type, such as `Bank`, is read as that type and its class. A row whose `Status` is `Inactive` is left out.
 
-To start from Carbon's chart instead, press **Download template**: it lists the current accounts in the columns the import reads.
+If an export has both a record ID and a GL code, use `GL Code` or `Account Code` for the code. Carbon uses either column ahead of `Account ID`.
+
+For a Sage 50 US chart export, include `Account ID`, `Account Description` and the numeric `Account Type`. Carbon keeps the account code and uses the type to choose a group when you omit one. For example, type `10` maps to Accounts Payable under Payables. If you include `Inactive`, use `True` to skip an account or `False` to keep it. The chart import leaves balances for the trial balance step.
+
+To start from Carbon's chart, press **Download template**. It lists the current accounts in the columns the import reads.
 </Step>
 <Step>
-**Download the default accounts template and fill it in.** It has one row per default account, with the account it uses now in `Current Account`. In `Account Number`, enter the number of the account in your chart that takes it. A row marked `Required` needs a number.
+**Download the default accounts template and fill it in.** Each row shows the current choice in `Current Account`. Where `Required` is `Yes`, enter the matching number from your chart in `Account Number`. Choose Bank or Cash accounts for the bank defaults, Equity posting accounts for Retained Earnings and Migration Clearing, and separate Revenue posting accounts for Sales and Shipping Revenue.
+
+Where `Required` is `No`, choose what to do with the default.
+
+| In the file | When you apply the import |
+|---|---|
+| Omit the row | Each company keeps its current choice. If the import would remove or merge that account, Carbon asks you to add the row and assign or clear the default. |
+| Include the row with a blank `Account Number` | Carbon clears the default for every company in the group. |
+| Enter an `Account Number` | Every company in the group uses the account you select. |
 </Step>
 <Step>
-**Upload the default accounts.** The review lists what the import does, and every error with its file and line number. Fix errors in the files and upload them again.
+**Upload the default accounts.** Fix any errors in the files and upload them again. Check **Optional defaults** for the choices Carbon will keep or clear.
 </Step>
 <Step>
 **Apply.** Carbon applies both files in one step, or nothing. Afterwards the chart's accounts are exactly the rows of your chart.
@@ -250,7 +371,8 @@ Until accounting is set up, Carbon refuses manual journal entries, depreciation 
 After the cutover, a document dated before it keeps its status, with some limits:
 
 - Pay an invoice from before the cutover as usual. The payment settles its opening line.
-- Void a payment or a memo from before the cutover as usual, except the credit memo below. Carbon posts the reversal today.
+- A purchase invoice from before the cutover that you priced after it has no payable in the ledger, so Carbon refuses its payment. Choose **Post to GL** in the invoice's menu first. Carbon posts what the invoice bills on the date you choose, and leaves out a line with no quantity and no amount. It takes goods with no receipt as stock the opening balance counted, when the item had stock at the cutover.
+- Void a payment or a memo from before the cutover as usual, except the credit memo below. Carbon posts the reversal today. Voiding a payment opens the invoices it settled again, those it settled with a memo too, and you can pay them again.
 - An unpaid sales invoice from before the cutover that posted only revenue, shipping and tax can be voided. Carbon posts the reversal today. An invoice that also posted stock, a rental or service-job line, a schedule, a contract, a fixed asset, project billing or an intercompany receivable cannot: issue a credit memo instead.
 - A purchase invoice from before the cutover cannot be voided: record a debit memo instead.
 - A receipt or a shipment from before the cutover cannot be voided: record a return or an inventory adjustment instead.
@@ -329,7 +451,16 @@ After the cutover, a posting needed a default account that is empty. Set it unde
 A production event or a maintenance time entry whose journal became Before cutover cannot be posted again. For a production event, setting up accounting opened the job's work in process with its cost, so a re-post would add the cost twice. `TIME_ENTRY_BEFORE_CUTOVER_ERROR`, from `post-production-event` and `post-maintenance-event`.
 
 ### "Target is missing its original control account"
-A payment applied to a document posted before Carbon kept journals, dated on or after the cutover. Press **Write missing journals** on Settings → Accounting (the `journal-legacy-documents` posting), then apply the payment again.
+The payment settles a document with no receivable or payable in the ledger.
+
+- A document posted before Carbon kept journals, dated on or after the cutover: press **Write missing journals** on Settings → Accounting (the `journal-legacy-documents` posting), then apply the payment again.
+- A purchase invoice from before the cutover that you priced after it: choose **Post to GL** in the invoice's menu, then apply the payment again.
+
+### "The goods of a line with no purchase order never came into stock. …" / "Two lines bill the same purchase order line. …" / "A Part line bills a Service purchase order line. …"
+**Post to GL** cannot post the invoice as it was entered, and the lines of a posted invoice cannot change. Ask an Admin to choose **Force Delete (Admin)** on the invoice, then enter it again. If you adjusted its goods into stock after the cutover, reverse that adjustment first, or they come in twice. If you enter it on a purchase order line received before the cutover, the opening balance already holds its goods. Correct that with a journal entry for the value the opening balance gave them. Debit the account **Post to GL** offsets that value against (Migration Clearing by default). Credit Purchase Price Variance, or GR/IR Clearing when the line still had received units to invoice at the cutover.
+
+### "The invoice's payable is already in the GL."
+**Post to GL** is only for an invoice with no payable in the ledger. This one has it, from the opening journal, an earlier **Post to GL**, or a payment or memo that settled it before the cutover and was reversed since. Pay the invoice.
 
 ### "Set the Migration Clearing account to an active Equity account that is not a group." / "Migration Clearing must be an Equity account, not …"
 The Migration Clearing default names an account of another class, or a group account. The opening journal signs its lines as equity.

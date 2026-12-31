@@ -9,7 +9,11 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { formatDate } from "@carbon/utils/date";
-import { formatMoney, formatPercent } from "@carbon/utils/format";
+import {
+  cldrCurrencyDecimals,
+  formatMoney,
+  formatPercent
+} from "@carbon/utils/format";
 import {
   estimateAtCompletion,
   fundingNotice,
@@ -293,12 +297,13 @@ export async function checkContractFunding(
     )
     .select(["co.baseCurrencyCode", "cu.decimalPlaces"])
     .where("co.id", "=", companyId)
-    .executeTakeFirst();
+    .executeTakeFirstOrThrow();
 
   // 4. The notices.
   const notices = buildFundingNotices(lines, funding, costs, asOf, {
-    code: currency?.baseCurrencyCode ?? "USD",
-    decimalPlaces: Number(currency?.decimalPlaces ?? 2)
+    code: currency.baseCurrencyCode,
+    decimalPlaces:
+      currency.decimalPlaces ?? cldrCurrencyDecimals(currency.baseCurrencyCode)
   });
 
   // 5. Stamp the funded cost each notice went out for, one update per kind.

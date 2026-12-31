@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createHash, createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 import { isDataLayerError } from "@carbon/api/errors";
 import {
   type PermissionRule,
@@ -23,39 +24,66 @@ import {
 } from "@carbon/database";
 import { Permissions } from "@carbon/database/access";
 import {
-  ACCOUNT_TYPES,
+  type AccountImportContext,
   type AccountImportPlan,
-  type AccountType,
+  BANK_AND_EQUITY_DEFAULTS,
+  consolidatedRateForClass,
+  defaultAccountError,
   FIXED_ASSET_CLASS_COLUMNS,
   incomeBalanceOf,
   isApplicable,
+  isBankRegisterAccount,
   planAccountImport,
   REFERENCE_POLICY,
+  ROLE_NAMES,
   requiredRoles
 } from "@carbon/database/account-import";
-import { loadAccountImportContext } from "@carbon/database/account-import-reads";
+import {
+  bankRegisterActivity,
+  loadAccountImportContext
+} from "@carbon/database/account-import-reads";
 import {
   assertExchangeRate,
   toBaseAmount
 } from "@carbon/database/accounting-currency";
 import {
   ACTIVATION_CUTOVER_PARAM,
+  buildBankOpeningOpenItems,
+  buildHistoricalHandoverLines,
   buildOpeningJournalLines,
+  detectFiscalYearEndCloseWarnings,
+  type FiscalYearEndCloseWarning,
+  formatPreservedInventoryIssues,
+  type HistoricalTrialBalanceMismatch as HistoricalTrialBalanceMismatchItem,
   isMigrationClearingZero,
   MIGRATION_CLEARING_ACCOUNT_CLASS,
+  MIGRATION_CLEARING_TOLERANCE,
   type OpenItem,
   planInventoryReset,
+  type PreservedInventoryCutoverPlan,
   type RecostEvent,
   recostOutbound,
-  splitOpeningLayersByStripe
+  reversedInvoiceAdjustmentId,
+  splitOpeningLayersByStripe,
+  type TrialBalanceLine,
+  validateBankOpeningTieOut,
+  validateExpectedInventoryConfirmation,
+  validateHistoricalTrialBalanceAssertion
 } from "@carbon/database/accounting-cutover";
 import {
   ACCOUNTING_ALREADY_SET_UP,
+  bankFeedOpenings,
+  bankOpeningError,
   CUTOVER_MAX_PERIODS_BACK,
+  cutoverDateReason,
   dayBeforeCutover,
+  eligibleBankOpening,
   getActivationReadiness,
-  getCutoverInventory,
-  getMigrationClearing
+  type getCutoverInventory,
+  getCutoverInventoryPlan,
+  getMigrationClearing,
+  lockBankCutover,
+  lockPeriodLifecycle
 } from "@carbon/database/accounting-cutover-reads";
 import {
   OPEN_ITEM_JOURNAL_STATUSES,
@@ -65,6 +93,23 @@ import {
   REIMBURSEMENT_PAYABLE_POSTING_DESCRIPTION,
   TAX_RECEIVED_POSTING_DESCRIPTION
 } from "@carbon/database/accounting-posting";
+import {
+  computeReconciliationSummary,
+  suggestExactMatches,
+  validateMatchGroup
+} from "@carbon/database/banking/match-planner";
+import {
+  bankStatementRow,
+  parseBankStatement
+} from "@carbon/database/banking/parse-statement";
+import {
+  buildIndirectCashFlowSeries,
+  type CashFlowAccountInput,
+  type CashFlowPeriodCell,
+  type CashFlowStatementResult,
+  directFinancingAccounts,
+  resolveCashFlowCategory
+} from "@carbon/database/cash-flow";
 import type {
   KyselyDatabase as DB,
   Kysely,
@@ -127,6 +172,8 @@ import {
 } from "@carbon/database/legacy-documents";
 import {
   accountingPeriodCloseStatus,
+  bankReconciliationStatus,
+  bankStatementLineMatchStatus,
   chargeStatus,
   customerContractRevenueStatus,
   fixedAssetStatus,
@@ -138,14 +185,38 @@ import {
   salesInvoiceStatus,
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
+import {
+  buildMigrationMappingMetadata,
+  computeMigrationBeforeDigest,
+  computeMigrationPayloadDigest,
+  computeMigrationPlanDigest,
+  computeMigrationResultDigest,
+  computeMigrationRowDigest,
+  CUTOVER_ACTIVATION_ENTITY_TYPE,
+  CUTOVER_ACTIVATION_INTEGRATION,
+  isValidIsoCalendarDate,
+  type MigrationConfirmationDigests,
+  type MigrationConfirmationScope,
+  type MigrationPlannerRowInput,
+  measureMigrationBatchBytes,
+  migrationIntegrationKey,
+  planMigrationBatchRows,
+  signMigrationConfirmationToken,
+  validateMigrationBatchLimits,
+  verifyMigrationConfirmationToken
+} from "@carbon/database/migration-batch";
 import { readPaymentProcessorFees } from "@carbon/database/payment-processor-fee";
 import {
   assertBalanced,
   EPSILON,
   equals,
   isBalanced,
-  round
+  round,
+  SCALE,
+  sumAtScale,
+  sumDecimals
 } from "@carbon/database/precision";
+import { canonicalJson } from "@carbon/database/production-record";
 import { inOrder, rpcValue, updateRowsById } from "@carbon/database/rows";
 import {
   buildDeferredTaxJournals,
@@ -170,6 +241,7 @@ import {
 } from "@carbon/database/run-type";
 import {
   allocateSalesHeaderShipping,
+  roundSalesPostingAmounts,
   type SalesPostingAccount
 } from "@carbon/database/sales-posting-amounts";
 import {
@@ -185,8 +257,10 @@ import {
 import { getTimesheetCloseReadiness } from "@carbon/database/timesheet-readiness";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import { projectRevenueSynthesizers } from "@carbon/ee/project-revenue.server";
+import { SESSION_SECRET } from "@carbon/env";
 import {
   ConflictError,
+  defineServiceError,
   InternalError,
   isServiceError,
   NotFoundError,
@@ -203,10 +277,11 @@ import type {
 } from "@carbon/utils/accounting";
 import {
   accountTypeFromClass,
+  computeReportPeriodBuckets,
   credit,
   debit,
+  defaultReportRange,
   fiscalYearAndPeriodFor,
-  fiscalYearStartFor,
   formatPeriodLabel,
   isAccountClass,
   MONTH_NUMBER,
@@ -215,7 +290,12 @@ import {
   toDisplayDebit,
   toStoredAmount
 } from "@carbon/utils/accounting";
-import { chunkArray } from "@carbon/utils/arrays";
+import {
+  chunkArray,
+  indexBy,
+  indexByMapped,
+  pluckUnique
+} from "@carbon/utils/arrays";
 import { formatDate, getDateNYearsAgo } from "@carbon/utils/date";
 import { datetime } from "@carbon/utils/datetime";
 import { earnsInterest } from "@carbon/utils/lessor-lease";
@@ -231,6 +311,7 @@ import { quoteFilterValue, searchFilter } from "@carbon/utils/supabase";
 import { endOfMonth, parseDate, startOfMonth } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type {
+  ExpressionBuilder,
   Transaction as KyselyTransaction,
   Selectable,
   RawBuilder
@@ -253,6 +334,7 @@ import {
   calculatePurchasePostingAmounts,
   isItemLineType,
   loadLeasePostingFacts,
+  loadServiceJobSettledContractAssets,
   type PurchaseInvoiceItem,
   type PurchaseInvoicePostingLine,
   planSalesInvoiceAccounts,
@@ -262,7 +344,8 @@ import {
   resolveSalesInvoiceAccounts,
   type SalesInvoiceLine,
   type SalesLineRevenue,
-  salesLineDimensions
+  salesLineDimensions,
+  serviceJobReclassRef
 } from "~/modules/invoicing/invoicing.service";
 import {
   buildProjectCipRow,
@@ -293,18 +376,25 @@ import {
   getOffsetAccount,
   invokePosting,
   loadContractPositions,
+  loadMigrationMappingsByExternalIds,
   loadTaxAccountClasses,
   loadTaxCodes,
   lockContractPositions,
+  MigrationBatchInvalid,
+  type MigrationMappingWriteEntry,
   type PostingLine,
   purchaseTaxLedgerLines,
   REIMBURSEMENT_VOID_BEFORE_CUTOVER_ERROR,
+  migrationWrittenIds,
+  prepareMigrationBatch,
+  finishMigrationBatch,
   refuseVoidBeforeCutover,
   resolveAccountingPeriod,
   resolveInventoryAccount,
   salesTaxLedgerLines,
   syncDraftRecognitionRuns,
   taxCodesInForceOn,
+  withMigrationSyncSuppression,
   withPurchaseTax
 } from "~/modules/shared/shared.service";
 import type { Cursor } from "~/utils/cursor";
@@ -323,6 +413,16 @@ import type {
   AnalyticsAccountScope,
   AnalyticsReportDefinition,
   accountValidator,
+  bankAccountInput,
+  bankBalanceCorrectionInput,
+  bankMatchInput,
+  bankReconciliationDetailInput,
+  openingBankItemsInput,
+  bankReconciliationInput,
+  newBankReconciliationInput,
+  bankStatementLinesInput,
+  bankStatementFileInput,
+  bankStatementImportKey,
   costCenterValidator,
   currencyValidator,
   defaultAccountValidator,
@@ -349,8 +449,14 @@ import type {
   taxRegistrationValidator
 } from "./accounting.models";
 import {
+  accountClassTypes,
+  accountTypes,
+  cashFlowCategoryInput,
   CONSTRUCTION_IN_PROGRESS_ENABLED,
   isRunJournalSource,
+  type ImportHistoricalJournalsInput,
+  type ImportOpeningFixedAssetsInput,
+  expectedTrialBalanceLineInput,
   JOURNAL_BALANCE_TOLERANCE,
   RUN_JOURNAL_SOURCES,
   type RunJournalSource
@@ -389,8 +495,14 @@ import {
   leaseLiabilityAssets,
   summarizeLeaseCosts,
   summarizeLeaseLiabilities,
+  closeBalanceSheetPriorFiscalYears,
+  closeBalanceSheetSeriesPriorFiscalYears,
   closeIncomeStatement,
   getTrialBalanceRows,
+  MAX_CHART_CSV_LENGTH,
+  parseChartCsv,
+  parseDefaultsCsv,
+  priorFiscalYearEndDate,
   type ProductionExceptionType,
   type ProductionReportException,
   type ProductionReportItem,
@@ -406,6 +518,7 @@ import {
   type SalesDetailShipment,
   type SalesDetailTieOut,
   salesDetailAmounts,
+  selectReportCompanyIds,
   salesDetailDocumentDifferences,
   salesDetailInvoiceRows,
   salesDetailMemoRows,
@@ -426,15 +539,13 @@ import type {
   ChartPeriodSeries,
   GeneralLedgerLine,
   PeriodCell,
-  Transaction,
   TranslatedBalance
 } from "./types";
 import { NET_INCOME_ACCOUNT_ID } from "./types";
 
 /**
  * Sign multiplier for root account aggregation.
- * Asset and Revenue have normal debit balances and add to parent.
- * Liability, Equity, and Expense have normal credit balances and subtract.
+ * Present assets less liabilities and equity, and revenue less expenses.
  */
 function rootSignMultiplier(accountClass: string | null): number {
   switch (accountClass) {
@@ -448,6 +559,23 @@ function rootSignMultiplier(accountClass: string | null): number {
     default:
       return 1;
   }
+}
+
+function signedBalances(
+  rows: readonly {
+    class: string | null;
+    balance: number;
+    balanceAtDate: number;
+    netChange: number;
+  }[]
+) {
+  const total = (field: "balance" | "balanceAtDate" | "netChange") =>
+    sumDecimals(rows.map((row) => rootSignMultiplier(row.class) * row[field]));
+  return {
+    balance: total("balance"),
+    balanceAtDate: total("balanceAtDate"),
+    netChange: total("netChange")
+  };
 }
 
 /**
@@ -488,28 +616,14 @@ function applyRootSignCorrection<
     if (!rootIds.has(account.id)) return account;
 
     const children = childrenByRoot.get(account.id) ?? [];
-    let balance = 0;
-    let balanceAtDate = 0;
-    let netChange = 0;
-    let translatedBalance = 0;
-
-    for (const child of children) {
-      const sign = rootSignMultiplier(child.class);
-      balance += sign * child.balance;
-      balanceAtDate += sign * child.balanceAtDate;
-      netChange += sign * child.netChange;
-      if (
-        "translatedBalance" in child &&
-        typeof child.translatedBalance === "number"
-      ) {
-        translatedBalance += sign * child.translatedBalance;
-      }
-    }
-
-    const result = { ...account, balance, balanceAtDate, netChange };
+    const result = { ...account, ...signedBalances(children) };
     if ("translatedBalance" in account) {
-      (result as T & { translatedBalance: number }).translatedBalance =
-        translatedBalance;
+      result.translatedBalance = sumDecimals(
+        children.map(
+          (child) =>
+            rootSignMultiplier(child.class) * (child.translatedBalance ?? 0)
+        )
+      );
     }
     return result;
   });
@@ -532,12 +646,14 @@ export async function getTrialBalance(
     fiscalStartMonth: number;
   }
 ) {
-  const dayBeforeFiscalYear = (date: string) =>
-    fiscalYearStartFor(parseDate(date), args.fiscalStartMonth)
-      .subtract({ days: 1 })
-      .toString();
-  const closedAtStartDate = dayBeforeFiscalYear(args.startDate);
-  const closedAtEndDate = dayBeforeFiscalYear(args.endDate);
+  const closedAtStartDate = priorFiscalYearEndDate(
+    args.startDate,
+    args.fiscalStartMonth
+  );
+  const closedAtEndDate = priorFiscalYearEndDate(
+    args.endDate,
+    args.fiscalStartMonth
+  );
 
   const [balances, activity, closedAtStart, closedAtEnd, defaults] =
     await Promise.all([
@@ -617,15 +733,33 @@ export async function getReportFiscalStartMonth(
   companyGroupId: string,
   companyId: string
 ) {
-  const { data, error } = await getCarbonServiceRole()
-    .from("fiscalYearSettings")
-    .select("startMonth, company!inner(companyGroupId)")
-    .eq("companyId", companyId)
-    .eq("company.companyGroupId", companyGroupId)
-    .maybeSingle();
+  const { data, error } = await getReportFiscalStartMonths(companyGroupId, [
+    companyId
+  ]);
+  if (error) return { data: null, error };
+  return { data: data.get(companyId) ?? 1, error: null };
+}
+
+async function getReportFiscalStartMonths(
+  companyGroupId: string,
+  companyIds: string[]
+) {
+  const system = getCarbonServiceRole();
+  const { data, error } = await fetchAllByIds(companyIds, (batch) =>
+    system
+      .from("fiscalYearSettings")
+      .select("companyId, startMonth, company!inner(companyGroupId)")
+      .in("companyId", batch)
+      .eq("company.companyGroupId", companyGroupId)
+      .order("companyId")
+  );
   if (error) return { data: null, error };
   return {
-    data: months.indexOf(data?.startMonth ?? "January") + 1,
+    data: indexByMapped(
+      data,
+      (row) => row.companyId,
+      (row) => MONTH_NUMBER[row.startMonth] ?? 1
+    ),
     error: null
   };
 }
@@ -1143,13 +1277,21 @@ export async function getAccountLedgerSummary(
   }
 ) {
   // Same RPC the report pages use, so the drawer ties out by construction
-  const balances = await client.rpc("accountTreeBalancesByCompany", {
-    p_company_group_id: companyGroupId,
-    p_company_id: companyId ?? undefined,
-    from_date:
-      args.startDate ?? getDateNYearsAgo(50).toISOString().split("T")[0],
-    to_date: args.endDate ?? new Date().toISOString().split("T")[0]
-  });
+  const balances = await client
+    .rpc("accountTreeBalancesByCompany", {
+      p_company_group_id: companyGroupId,
+      p_company_id: companyId ?? undefined,
+      from_date:
+        args.startDate ?? getDateNYearsAgo(50).toISOString().split("T")[0],
+      to_date:
+        args.endDate ??
+        datetime
+          .today(
+            companyId ? await getCompanyTimeZone(client, companyId) : "UTC"
+          )
+          .toString()
+    })
+    .eq("accountId", args.accountId);
 
   if (balances.error) {
     return { data: null, error: balances.error };
@@ -1169,6 +1311,56 @@ export async function getAccountLedgerSummary(
   };
 }
 
+const INVALID_RETAINED_EARNINGS = {
+  message:
+    "Set Retained Earnings to an active Equity posting account to report prior fiscal years."
+};
+
+function reportAccounts(
+  client: SupabaseClient<Database>,
+  companyGroupId: string
+) {
+  return fetchAll<Database["public"]["Views"]["accounts"]["Row"]>(() =>
+    client
+      .from("accounts")
+      .select("*")
+      .eq("companyGroupId", companyGroupId)
+      .order("number")
+      .order("id")
+  );
+}
+
+function retainedEarningsDefault(
+  client: SupabaseClient<Database>,
+  companyId: string
+) {
+  return client
+    .from("accountDefault")
+    .select("retainedEarningsAccount")
+    .eq("companyId", companyId)
+    .maybeSingle();
+}
+
+function withAccountBalances(
+  accounts: Database["public"]["Views"]["accounts"]["Row"][] | null,
+  balances:
+    | Database["public"]["Functions"]["accountTreeBalances"]["Returns"]
+    | null
+) {
+  const byId = indexBy(balances, (row) => row.accountId);
+  return (accounts ?? [])
+    .filter((a): a is typeof a & { id: string } => a.id !== null)
+    .map((account) => {
+      const row = byId.get(account.id);
+      return {
+        ...account,
+        netChange: row?.netChange ?? 0,
+        balance: row?.balance ?? 0,
+        balanceAtDate: row?.balanceAtDate ?? 0
+      };
+    });
+}
+
 export async function getFinancialStatementBalances(
   client: SupabaseClient<Database>,
   companyGroupId: string,
@@ -1180,55 +1372,70 @@ export async function getFinancialStatementBalances(
     includeCurrentYearEarnings?: boolean;
   }
 ) {
-  let accountsQuery = client
-    .from("accounts")
-    .select("*")
-    .eq("companyGroupId", companyGroupId)
-    .order("number", { ascending: true })
-    .order("id", { ascending: true });
+  const toDate =
+    args.endDate ??
+    datetime
+      .today(companyId ? await getCompanyTimeZone(client, companyId) : "UTC")
+      .toString();
 
-  const balancesQuery = client.rpc("accountTreeBalancesByCompany", {
+  const balanceArgs = {
     p_company_group_id: companyGroupId,
     p_company_id: companyId ?? undefined,
     from_date:
-      args.startDate ?? getDateNYearsAgo(50).toISOString().split("T")[0],
-    to_date: args.endDate ?? new Date().toISOString().split("T")[0]
-  });
+      args.startDate ??
+      datetime.today("UTC").subtract({ years: 50 }).toString(),
+    to_date: toDate
+  };
 
-  const [accountsResponse, balancesResponse] = await Promise.all([
-    fetchAll<Database["public"]["Views"]["accounts"]["Row"]>(
-      () => accountsQuery
-    ),
-    fetchAll<
-      Database["public"]["Functions"]["accountTreeBalancesByCompany"]["Returns"][number]
-    >(() => balancesQuery.order("accountId", { ascending: true }))
-  ]);
+  let priorFyEnd: string | null = null;
+  if (args.includeCurrentYearEarnings && companyId) {
+    const resolved = await getReportFiscalStartMonth(companyGroupId, companyId);
+    if (resolved.error) {
+      return { data: null, error: resolved.error };
+    }
+    priorFyEnd = priorFiscalYearEndDate(toDate, resolved.data);
+  }
+
+  const [accountsResponse, balancesResponse, priorFyClosed, defaultsResponse] =
+    await Promise.all([
+      reportAccounts(client, companyGroupId),
+      fetchAll<
+        Database["public"]["Functions"]["accountTreeBalancesByCompany"]["Returns"][number]
+      >(() =>
+        client
+          .rpc("accountTreeBalancesByCompany", balanceArgs)
+          .order("accountId")
+      ),
+      priorFyEnd && companyId
+        ? cumulativeBalancesAt(client, companyGroupId, companyId, priorFyEnd)
+        : null,
+      priorFyEnd && companyId
+        ? retainedEarningsDefault(client, companyId)
+        : null
+    ]);
 
   if (accountsResponse.error)
     return { data: null, error: accountsResponse.error };
   if (balancesResponse.error)
     return { data: null, error: balancesResponse.error };
+  if (priorFyClosed?.error) return { data: null, error: priorFyClosed.error };
+  if (defaultsResponse?.error)
+    return { data: null, error: defaultsResponse.error };
 
-  const balancesByAccountId = (
-    balancesResponse.data as unknown as (Transaction & { accountId: string })[]
-  ).reduce<Record<string, Transaction>>((acc, row) => {
-    acc[row.accountId] = {
-      number: row.number,
-      netChange: row.netChange,
-      balance: row.balance,
-      balanceAtDate: row.balanceAtDate
-    };
-    return acc;
-  }, {});
+  let mapped = withAccountBalances(
+    accountsResponse.data,
+    balancesResponse.data
+  );
 
-  const mapped = (accountsResponse.data ?? [])
-    .filter((a): a is typeof a & { id: string } => a.id !== null)
-    .map((account) => ({
-      ...account,
-      netChange: balancesByAccountId[account.id]?.netChange ?? 0,
-      balance: balancesByAccountId[account.id]?.balance ?? 0,
-      balanceAtDate: balancesByAccountId[account.id]?.balanceAtDate ?? 0
-    }));
+  if (priorFyClosed) {
+    const closed = closeBalanceSheetPriorFiscalYears(mapped, {
+      retainedEarningsAccountId:
+        defaultsResponse?.data?.retainedEarningsAccount,
+      closedAtEnd: priorFyClosed.data
+    });
+    if (!closed) return { data: null, error: INVALID_RETAINED_EARNINGS };
+    mapped = closed;
+  }
 
   // Undistributed net income lives only in income-statement accounts until it is
   // closed. A balance sheet at any date must carry it inside equity, or
@@ -1248,22 +1455,20 @@ export async function getFinancialStatementBalances(
     if (balanceSheetRoot && equityGroup) {
       // Net income = Revenue − Expenses over income-statement LEAF accounts,
       // signed exactly like the Income Statement report's bottom line.
-      let balance = 0;
-      let balanceAtDate = 0;
-      let netChange = 0;
-      for (const a of mapped) {
-        if (a.incomeBalance !== "Income Statement" || a.isGroup) continue;
-        const sign = rootSignMultiplier(a.class);
-        balance += sign * a.balance;
-        balanceAtDate += sign * a.balanceAtDate;
-        netChange += sign * a.netChange;
-      }
+      const { balance, balanceAtDate, netChange } = signedBalances(
+        mapped.filter(
+          (row) => row.incomeBalance === "Income Statement" && !row.isGroup
+        )
+      );
       // Roll into the Equity group subtotal so the section ties out;
       // applyRootSignCorrection recomputes the Balance Sheet root from its
       // direct children, so the root nets to ~0.
-      equityGroup.balance += balance;
-      equityGroup.balanceAtDate += balanceAtDate;
-      equityGroup.netChange += netChange;
+      equityGroup.balance = sumDecimals([equityGroup.balance, balance]);
+      equityGroup.balanceAtDate = sumDecimals([
+        equityGroup.balanceAtDate,
+        balanceAtDate
+      ]);
+      equityGroup.netChange = sumDecimals([equityGroup.netChange, netChange]);
       // Clone the Equity group to inherit every account column the report needs,
       // then override identity + balances. Must NOT be isSystem — a system row
       // is treated as a root by applyRootSignCorrection and recomputed to zero.
@@ -1314,6 +1519,33 @@ function accountPeriodSeriesQuery(
   });
 }
 
+function signedPeriodTotals(
+  rows: readonly {
+    class: string | null;
+    periods: Record<string, PeriodCell>;
+  }[],
+  key: string
+) {
+  const total = (field: keyof PeriodCell) =>
+    sumDecimals(
+      rows.map(
+        (row) =>
+          rootSignMultiplier(row.class) * (row.periods[key]?.[field] ?? 0)
+      )
+    );
+  return {
+    netChange: total("netChange"),
+    balanceAtDate: total("balanceAtDate"),
+    translatedBalance: total("translatedBalance"),
+    translatedNetChange: total("translatedNetChange")
+  };
+}
+
+/** Re-expressing existing balances at par must preserve all ledger digits. */
+function translatedReportAmount(amount: number, rate: number) {
+  return rate === 1 ? amount : round(amount * rate);
+}
+
 /**
  * Recalculates every period cell for system (root) accounts using the same
  * sign-aware aggregation as applyRootSignCorrection.
@@ -1351,27 +1583,17 @@ function applyRootSignCorrectionToSeries<
     const periods: Record<string, PeriodCell> = {};
 
     for (const key of bucketKeys) {
-      let netChange = 0;
-      let balanceAtDate = 0;
-      let translatedBalance = 0;
-      let translatedNetChange = 0;
-      let hasTranslated = false;
-
-      for (const child of children) {
-        const sign = rootSignMultiplier(child.class);
-        const cell = child.periods[key];
-        netChange += sign * (cell?.netChange ?? 0);
-        balanceAtDate += sign * (cell?.balanceAtDate ?? 0);
-        if (typeof cell?.translatedBalance === "number") {
-          hasTranslated = true;
-          translatedBalance += sign * cell.translatedBalance;
-        }
-        if (typeof cell?.translatedNetChange === "number") {
-          hasTranslated = true;
-          translatedNetChange += sign * cell.translatedNetChange;
-        }
-      }
-
+      const {
+        netChange,
+        balanceAtDate,
+        translatedBalance,
+        translatedNetChange
+      } = signedPeriodTotals(children, key);
+      const hasTranslated = children.some(
+        ({ periods }) =>
+          typeof periods[key]?.translatedBalance === "number" ||
+          typeof periods[key]?.translatedNetChange === "number"
+      );
       periods[key] = {
         netChange,
         balanceAtDate,
@@ -1434,17 +1656,12 @@ function rollUpTranslatedGroups<
             typeof cell?.translatedNetChange === "number"
         };
       } else {
-        let tb = 0;
-        let tnc = 0;
-        let has = false;
-        for (const child of children) {
-          const childCell = compute(child)[key]!;
-          if (childCell.has) {
-            has = true;
-            tb += childCell.tb;
-            tnc += childCell.tnc;
-          }
-        }
+        const cells = children
+          .map((child) => compute(child)[key]!)
+          .filter((cell) => cell.has);
+        const has = cells.length > 0;
+        const tb = sumDecimals(cells.map((cell) => cell.tb));
+        const tnc = sumDecimals(cells.map((cell) => cell.tnc));
         out[key] = { tb, tnc, has };
       }
     }
@@ -1578,7 +1795,7 @@ export function applyReportCta(args: {
     }
     translatedCta.periods[key] = {
       ...cell,
-      translatedBalance: round(cell.translatedBalance + cta)
+      translatedBalance: sumDecimals([cell.translatedBalance, cta])
     };
 
     // Single-company translation deliberately excludes the synthetic income
@@ -1590,21 +1807,16 @@ export function applyReportCta(args: {
       incomeCell &&
       typeof incomeCell.translatedBalance !== "number"
     ) {
-      let translatedBalance = 0;
-      let translatedNetChange = 0;
-      for (const account of accounts) {
-        if (account.incomeBalance !== "Income Statement" || account.isGroup)
-          continue;
-        const sign = rootSignMultiplier(account.class);
-        translatedBalance +=
-          sign * (account.periods[key]?.translatedBalance ?? 0);
-        translatedNetChange +=
-          sign * (account.periods[key]?.translatedNetChange ?? 0);
-      }
+      const { translatedBalance, translatedNetChange } = signedPeriodTotals(
+        accounts.filter(
+          (row) => row.incomeBalance === "Income Statement" && !row.isGroup
+        ),
+        key
+      );
       netIncome.periods[key] = {
         ...incomeCell,
-        translatedBalance: round(translatedBalance),
-        translatedNetChange: round(translatedNetChange)
+        translatedBalance,
+        translatedNetChange
       };
     }
   }
@@ -1645,7 +1857,10 @@ function overlayTranslationOnSeries<
         // Translated period delta: apply the same per-account rate to netChange
         // so flow reads (income statement / executive P&L) get a translated
         // activity figure rather than the translated cumulative balance.
-        translatedNetChange: round(existing.netChange * exchangeRate),
+        translatedNetChange: translatedReportAmount(
+          existing.netChange,
+          exchangeRate
+        ),
         exchangeRate
       };
     }
@@ -1726,6 +1941,16 @@ export async function getFinancialStatementPeriodSeries(
     buckets: Pick<ReportPeriodBucket, "key" | "start" | "end">[];
     // Balance sheet only: append a computed "Net Income" equity line per bucket.
     includeCurrentYearEarnings?: boolean;
+    // Virtually close prior fiscal years into Retained Earnings without
+    // appending the synthetic Net Income row (used by consolidation before
+    // currency translation so each subsidiary closes on its own fiscal calendar).
+    closePriorFiscalYears?: boolean;
+    includeLedgerClose?: boolean;
+    // Optional 1-12 fiscal year start month (resolved from fiscalYearSettings if omitted).
+    fiscalStartMonth?: number;
+    // Fallback Retained Earnings account when the company itself has no
+    // accountDefault row (e.g., an elimination entity during consolidation).
+    fallbackRetainedEarningsAccountId?: string | null;
     // When set, per-bucket translated balances are overlaid before the root
     // sign correction so root rows carry translated values too.
     translate?: { targetCurrency: string };
@@ -1741,38 +1966,55 @@ export async function getFinancialStatementPeriodSeries(
 
   const bucketKeys = args.buckets.map((b) => b.key);
   const keyByEnd = new Map(args.buckets.map((b) => [b.end, b.key]));
-
-  const accountsQuery = client
-    .from("accounts")
-    .select("*")
-    .eq("companyGroupId", companyGroupId)
-    .order("number", { ascending: true })
-    .order("id", { ascending: true });
-
-  // The buckets helper may truncate a very wide range, so the series start is
-  // the FIRST bucket's start — not whatever the caller had before bucketing.
-  const seriesQuery = accountPeriodSeriesQuery(
-    client,
-    companyGroupId,
-    companyId,
-    {
-      start: args.buckets[0]!.start,
-      periodEnds: args.buckets.map((b) => b.end)
-    }
+  const shouldClosePriorFy = Boolean(
+    args.includeCurrentYearEarnings || args.closePriorFiscalYears
   );
 
-  const [accountsResponse, seriesResponse] = await Promise.all([
-    fetchAll<Database["public"]["Views"]["accounts"]["Row"]>(
-      () => accountsQuery
-    ),
+  let fiscalStartMonth = args.fiscalStartMonth;
+  if (shouldClosePriorFy && fiscalStartMonth == null) {
+    const resolved = await getReportFiscalStartMonth(companyGroupId, companyId);
+    if (resolved.error) {
+      return { data: null, ctaByBucket: {}, error: resolved.error };
+    }
+    fiscalStartMonth = resolved.data;
+  }
+
+  const priorFyEndByBucketKey = new Map<string, string>();
+  const missingEnds = new Set<string>();
+  if (shouldClosePriorFy && fiscalStartMonth != null) {
+    for (const bucket of args.buckets) {
+      const priorFyEnd = priorFiscalYearEndDate(bucket.end, fiscalStartMonth);
+      priorFyEndByBucketKey.set(bucket.key, priorFyEnd);
+      if (!keyByEnd.has(priorFyEnd)) missingEnds.add(priorFyEnd);
+    }
+  }
+  // Adding these dates to the main series would change its netChange boundaries.
+  const priorEnds = [...missingEnds].sort();
+
+  // PostgREST appends each order to the builder, so start fresh on every page.
+  const readSeries = (start: string, periodEnds: string[]) =>
     fetchAll<
       Database["public"]["Functions"]["accountTreeBalancePeriodSeries"]["Returns"][number]
     >(() =>
-      seriesQuery
-        .order("accountId", { ascending: true })
-        .order("periodEnd", { ascending: true })
-    )
-  ]);
+      accountPeriodSeriesQuery(client, companyGroupId, companyId, {
+        start,
+        periodEnds
+      })
+        .order("accountId")
+        .order("periodEnd")
+    );
+
+  const [accountsResponse, seriesResponse, defaultsResponse, priorSeries] =
+    await Promise.all([
+      reportAccounts(client, companyGroupId),
+      // The bucket cap can move the start forward from the requested date.
+      readSeries(
+        args.buckets[0]!.start,
+        args.buckets.map((b) => b.end)
+      ),
+      shouldClosePriorFy ? retainedEarningsDefault(client, companyId) : null,
+      priorEnds.length ? readSeries(priorEnds[0]!, priorEnds) : null
+    ]);
 
   if (accountsResponse.error) {
     return {
@@ -1783,6 +2025,12 @@ export async function getFinancialStatementPeriodSeries(
   }
   if (seriesResponse.error) {
     return { data: null, ctaByBucket: {}, error: seriesResponse.error };
+  }
+  if (defaultsResponse?.error) {
+    return { data: null, ctaByBucket: {}, error: defaultsResponse.error };
+  }
+  if (priorSeries?.error) {
+    return { data: null, ctaByBucket: {}, error: priorSeries.error };
   }
 
   const periodsByAccountId = new Map<string, Record<string, PeriodCell>>();
@@ -1815,6 +2063,36 @@ export async function getFinancialStatementPeriodSeries(
       }
     }));
 
+  if (shouldClosePriorFy) {
+    // Buckets in the same fiscal year share one closing snapshot.
+    const closedByDate = new Map<string, Record<string, number>>();
+    for (const end of priorFyEndByBucketKey.values()) closedByDate.set(end, {});
+    for (const rows of [seriesResponse.data, priorSeries?.data]) {
+      for (const row of rows ?? []) {
+        const snapshot = closedByDate.get(row.periodEnd);
+        if (snapshot) snapshot[row.accountId] = Number(row.balanceAtDate ?? 0);
+      }
+    }
+    const closedByBucketKey = Object.fromEntries(
+      Array.from(priorFyEndByBucketKey, ([key, end]) => [
+        key,
+        closedByDate.get(end)!
+      ])
+    );
+
+    const closed = closeBalanceSheetSeriesPriorFiscalYears(mapped, {
+      includeLedgerClose: args.includeLedgerClose,
+      bucketKeys,
+      retainedEarningsAccountId:
+        defaultsResponse?.data?.retainedEarningsAccount ??
+        args.fallbackRetainedEarningsAccountId,
+      closedByBucketKey
+    });
+    if (!closed)
+      return { data: null, ctaByBucket: {}, error: INVALID_RETAINED_EARNINGS };
+    mapped = closed;
+  }
+
   // Same Net Income equity line as getFinancialStatementBalances, computed per
   // bucket: cumulative (balanceAtDate) and per-bucket (netChange) sums over
   // income-statement LEAF accounts, rolled into the Equity group subtotal.
@@ -1830,24 +2108,19 @@ export async function getFinancialStatementPeriodSeries(
     );
     if (balanceSheetRoot && equityGroup) {
       const netIncomePeriods: Record<string, PeriodCell> = {};
+      const income = mapped.filter(
+        (row) => row.incomeBalance === "Income Statement" && !row.isGroup
+      );
       for (const key of bucketKeys) {
-        let balanceAtDate = 0;
-        let netChange = 0;
-        for (const a of mapped) {
-          if (a.incomeBalance !== "Income Statement" || a.isGroup) continue;
-          const sign = rootSignMultiplier(a.class);
-          const cell = a.periods[key];
-          balanceAtDate += sign * (cell?.balanceAtDate ?? 0);
-          netChange += sign * (cell?.netChange ?? 0);
-        }
+        const { balanceAtDate, netChange } = signedPeriodTotals(income, key);
         const equityCell = equityGroup.periods[key] ?? {
           netChange: 0,
           balanceAtDate: 0
         };
         equityGroup.periods[key] = {
           ...equityCell,
-          netChange: equityCell.netChange + netChange,
-          balanceAtDate: equityCell.balanceAtDate + balanceAtDate
+          netChange: sumDecimals([equityCell.netChange, netChange]),
+          balanceAtDate: sumDecimals([equityCell.balanceAtDate, balanceAtDate])
         };
         netIncomePeriods[key] = { netChange, balanceAtDate };
       }
@@ -1943,7 +2216,7 @@ export async function getConsolidatedPeriodSeries(
   // reversing entries and reporting un-eliminated intercompany balances as real.
   const { data: elimRows, error: elimError } = await eliminationClient
     .from("company")
-    .select("id")
+    .select("id, parentCompanyId")
     .eq("companyGroupId", companyGroupId)
     .eq("isEliminationEntity", true);
   if (elimError) {
@@ -1953,14 +2226,73 @@ export async function getConsolidatedPeriodSeries(
   }
   const elimIds = new Set((elimRows ?? []).map((c) => c.id));
 
+  // An elimination entity has no books setup. Close it on its parent's
+  // calendar so intercompany profit and its elimination move together.
+  const selectedIds = new Set(allIds);
+  const selectedEliminations = (elimRows ?? []).filter((row) =>
+    selectedIds.has(row.id)
+  );
+  const parentByElimination = indexByMapped(
+    selectedEliminations,
+    (row) => row.id,
+    (row) => row.parentCompanyId
+  );
+  const parentIds = pluckUnique(
+    selectedEliminations,
+    (row) => row.parentCompanyId
+  );
+  const retainedByParent = new Map<string, string | null>();
+  let fiscalStartMonths = new Map<string, number>();
+  if (args.includeCurrentYearEarnings) {
+    const calendarIds = pluckUnique(
+      allIds,
+      (id) => parentByElimination.get(id) ?? id
+    );
+    const [parentDefaults, calendars] = await Promise.all([
+      fetchAllByIds(parentIds, (batch) =>
+        client
+          .from("accountDefault")
+          .select("companyId, retainedEarningsAccount")
+          .in("companyId", batch)
+          .order("companyId")
+      ),
+      getReportFiscalStartMonths(companyGroupId, calendarIds)
+    ]);
+    if (calendars.error)
+      return { data: null, ctaByBucket: {}, error: calendars.error.message };
+    fiscalStartMonths = calendars.data;
+    if (parentDefaults.error) {
+      return {
+        data: null,
+        ctaByBucket: {},
+        error: parentDefaults.error.message
+      };
+    }
+    for (const row of parentDefaults.data)
+      retainedByParent.set(row.companyId, row.retainedEarningsAccount);
+  }
+
   const results = await Promise.all(
     allIds.map(async (id) => {
       const readClient = elimIds.has(id) ? eliminationClient : client;
+      const parentId = parentByElimination.get(id);
       const series = await getFinancialStatementPeriodSeries(
         readClient,
         companyGroupId,
         id,
-        { buckets: args.buckets }
+        {
+          buckets: args.buckets,
+          ...(args.includeCurrentYearEarnings
+            ? {
+                closePriorFiscalYears: true,
+                includeLedgerClose: true,
+                fiscalStartMonth: fiscalStartMonths.get(parentId ?? id) ?? 1,
+                fallbackRetainedEarningsAccountId: parentId
+                  ? retainedByParent.get(parentId)
+                  : undefined
+              }
+            : {})
+        }
       );
 
       const translation =
@@ -2000,8 +2332,16 @@ export async function getConsolidatedPeriodSeries(
         if (!cell) continue;
         const agg = record[key] ?? { netChange: 0, balanceAtDate: 0 };
         record[key] = {
-          netChange: agg.netChange + cell.netChange,
-          balanceAtDate: agg.balanceAtDate + cell.balanceAtDate
+          netChange: sumDecimals([agg.netChange, cell.netChange]),
+          balanceAtDate: sumDecimals([agg.balanceAtDate, cell.balanceAtDate]),
+          ...(agg.yearEndClose || cell.yearEndClose
+            ? {
+                yearEndClose: sumDecimals([
+                  agg.yearEndClose ?? 0,
+                  cell.yearEndClose ?? 0
+                ])
+              }
+            : {})
         };
       }
     }
@@ -2054,7 +2394,7 @@ export async function getConsolidatedPeriodSeries(
       netChangeByAccount.set(row.id, rec);
     }
     for (const [key, bucket] of Object.entries(translation.byBucket)) {
-      ctaByBucket[key] = (ctaByBucket[key] ?? 0) + bucket.cta;
+      ctaByBucket[key] = sumDecimals([ctaByBucket[key] ?? 0, bucket.cta]);
       for (const row of bucket.balances) {
         let record = translatedByAccount.get(row.accountId);
         if (!record) {
@@ -2063,14 +2403,18 @@ export async function getConsolidatedPeriodSeries(
         }
         const rate = Number(row.exchangeRate);
         const netChange = netChangeByAccount.get(row.accountId)?.[key] ?? 0;
-        const translatedNetChange = round(netChange * rate);
+        const translatedNetChange = translatedReportAmount(netChange, rate);
         const existing = record[key];
         record[key] = existing
           ? {
-              translatedBalance:
-                existing.translatedBalance + Number(row.translatedBalance),
-              translatedNetChange:
-                existing.translatedNetChange + translatedNetChange,
+              translatedBalance: sumDecimals([
+                existing.translatedBalance,
+                Number(row.translatedBalance)
+              ]),
+              translatedNetChange: sumDecimals([
+                existing.translatedNetChange,
+                translatedNetChange
+              ]),
               exchangeRate: existing.exchangeRate
             }
           : {
@@ -2124,25 +2468,12 @@ export async function getConsolidatedPeriodSeries(
     );
     if (balanceSheetRoot && equityGroup) {
       const netIncomePeriods: Record<string, PeriodCell> = {};
+      const income = consolidated.filter(
+        (row) => row.incomeBalance === "Income Statement" && !row.isGroup
+      );
       for (const key of bucketKeys) {
-        let netChange = 0;
-        let balanceAtDate = 0;
-        let translatedBalance = 0;
-        let translatedNetChange = 0;
-        for (const a of consolidated) {
-          if (a.incomeBalance !== "Income Statement" || a.isGroup) continue;
-          const sign = rootSignMultiplier(a.class);
-          const cell = a.periods[key];
-          netChange += sign * (cell?.netChange ?? 0);
-          balanceAtDate += sign * (cell?.balanceAtDate ?? 0);
-          translatedBalance += sign * (cell?.translatedBalance ?? 0);
-          translatedNetChange += sign * (cell?.translatedNetChange ?? 0);
-        }
         netIncomePeriods[key] = {
-          netChange,
-          balanceAtDate,
-          translatedBalance,
-          translatedNetChange,
+          ...signedPeriodTotals(income, key),
           exchangeRate: 1
         };
       }
@@ -2165,6 +2496,666 @@ export async function getConsolidatedPeriodSeries(
     ),
     ctaByBucket,
     error: null
+  };
+}
+
+type ConsolidationRateRow = {
+  sourceCurrency: string | null;
+  closingRate: number;
+  averageRate: number;
+  historicalRate: number;
+};
+
+function consolidationRateForAccount(
+  rates: ConsolidationRateRow,
+  targetCurrency: string,
+  consolidatedRate: string | null
+): number {
+  if (rates.sourceCurrency === targetCurrency) return 1;
+  switch (consolidatedRate) {
+    case "Average":
+      return Number(rates.averageRate);
+    case "Historical":
+      return Number(rates.historicalRate);
+    default:
+      return Number(rates.closingRate);
+  }
+}
+
+async function fetchConsolidationRateRow(
+  client: SupabaseClient<Database>,
+  companyGroupId: string,
+  companyId: string,
+  targetCurrency: string,
+  periodEnd: string,
+  periodStart: string
+): Promise<{ data: ConsolidationRateRow | null; error: string | null }> {
+  const { data, error } = await client.rpc("getConsolidationRates", {
+    p_company_group_id: companyGroupId,
+    p_company_id: companyId,
+    p_target_currency: targetCurrency,
+    p_period_end: periodEnd,
+    p_period_start: periodStart
+  });
+  if (error) return { data: null, error: error.message };
+  const rates = (Array.isArray(data) ? data[0] : data) as
+    | ConsolidationRateRow
+    | null
+    | undefined;
+  if (!rates) {
+    return {
+      data: null,
+      error: `Missing consolidation rates for company ${companyId}`
+    };
+  }
+  if (
+    typeof rates.sourceCurrency !== "string" ||
+    !rates.sourceCurrency.trim()
+  ) {
+    return {
+      data: null,
+      error: `Missing source currency for company ${companyId}`
+    };
+  }
+  return { data: rates, error: null };
+}
+
+/** Only the report's authorized companies and chart participate. Return no
+ * individual journal data. A cash loan and a cash purchase can have the same
+ * account deltas as a seller note, so classify whole journals before summing. */
+async function readDirectAssetFinancing(
+  db: Db,
+  companyGroupId: string,
+  companies: { id: string; accounts: CashFlowAccountInput[] }[],
+  buckets: Pick<ReportPeriodBucket, "key" | "start" | "end">[]
+) {
+  const { investing, financing } = directFinancingAccounts(
+    companies[0]!.accounts
+  );
+  if (!investing.length || !financing.length) return;
+  const companyIds = companies.map(({ id }) => id);
+  const { rows } = await sql<{
+    companyId: string;
+    accountId: string;
+    key: string;
+    amount: number;
+  }>`
+    WITH direct AS (
+      SELECT j."companyId", j.id, j."postingDate"
+      FROM "journal" j
+      JOIN "company" c ON c.id = j."companyId" AND c."companyGroupId" = ${companyGroupId}
+      JOIN "journalLine" l ON l."companyId" = j."companyId" AND l."journalId" = j.id
+      WHERE j."companyId" = ANY(${companyIds}::text[])
+        AND j.status IN (${sql.join(GL_JOURNAL_STATUSES)})
+        AND j."postingDate" BETWEEN ${buckets[0]!.start}::date AND ${buckets.at(-1)!.end}::date
+        AND l.amount <> 0
+      GROUP BY j."companyId", j.id, j."postingDate"
+      HAVING bool_and(l."accountId" IS NOT NULL AND l."accountId" = ANY(${[...investing, ...financing]}::text[]))
+        AND bool_or(l."accountId" = ANY(${investing}::text[]))
+        AND bool_or(l."accountId" = ANY(${financing}::text[]))
+        AND SUM(CASE WHEN l."accountId" = ANY(${investing}::text[]) THEN l.amount ELSE -l.amount END) = 0
+    )
+    SELECT d."companyId", l."accountId", b.key, SUM(l.amount) AS amount
+    FROM direct d
+    JOIN "journalLine" l ON l."companyId" = d."companyId" AND l."journalId" = d.id
+    JOIN jsonb_to_recordset(${JSON.stringify(buckets)}::jsonb) b(key text, "start" date, "end" date)
+      ON d."postingDate" BETWEEN b."start" AND b."end"
+    WHERE l.amount <> 0
+    GROUP BY d."companyId", l."accountId", b.key
+  `.execute(db);
+  if (rows.length === 0) return;
+  const chart = new Map(
+    companies.map(({ id, accounts }) => [
+      id,
+      new Map(accounts.map((account) => [account.id, account]))
+    ])
+  );
+  for (const row of rows) {
+    const cell = chart.get(row.companyId)?.get(row.accountId)?.periods[row.key];
+    if (!cell)
+      throw new Error(`Missing cash flow balance for account ${row.accountId}`);
+    cell.cashFlowChange = sumDecimals([cell.netChange, -row.amount]);
+  }
+}
+
+/**
+ * Multi-period Indirect Method Statement of Cash Flows built from real posted
+ * balances (`includeCurrentYearEarnings: false`, never virtual retained
+ * earnings rollups or synthetic Net Income rows).
+ *
+ * When translating a foreign single company or consolidating multiple
+ * companies (`useTranslated: true`), each company's period flows translate at
+ * its period average rate (ASC 230 / IAS 7), while beginning and ending cash
+ * balances translate at their closing rates so `Ending Cash` ties to the
+ * Balance Sheet to $0.00 and `fxEffectOnCash` isolates currency translation on
+ * cash without leaking non-cash balance-sheet translation differences.
+ */
+export async function getCashFlowStatementPeriodSeries(
+  db: Db,
+  client: SupabaseClient<Database>,
+  companyGroupId: string,
+  companyIds: string[],
+  args: {
+    buckets: Pick<ReportPeriodBucket, "key" | "start" | "end">[];
+    targetCurrency?: string | null;
+    useTranslated?: boolean;
+    includeZeroAccounts?: boolean;
+  },
+  eliminationClient: SupabaseClient<Database> = client
+): Promise<{
+  data: CashFlowStatementResult | null;
+  error: { message: string } | null;
+}> {
+  if (companyIds.length === 0) {
+    return {
+      data: null,
+      error: { message: "At least one company is required" }
+    };
+  }
+
+  const bucketKeys = args.buckets.map((bucket) => bucket.key);
+  const useTranslated = Boolean(args.useTranslated && args.targetCurrency);
+
+  if (args.buckets.length === 0) {
+    return {
+      data: buildIndirectCashFlowSeries([], {
+        bucketKeys: [],
+        useTranslated,
+        includeZeroAccounts: args.includeZeroAccounts
+      }),
+      error: null
+    };
+  }
+
+  if (!useTranslated) {
+    const series = await getFinancialStatementPeriodSeries(
+      client,
+      companyGroupId,
+      companyIds[0]!,
+      {
+        buckets: args.buckets,
+        includeCurrentYearEarnings: false
+      }
+    );
+    if (series.error || !series.data) {
+      return {
+        data: null,
+        error: series.error ?? { message: "Failed to load account balances" }
+      };
+    }
+    try {
+      await readDirectAssetFinancing(
+        db,
+        companyGroupId,
+        [{ id: companyIds[0]!, accounts: series.data }],
+        args.buckets
+      );
+      return {
+        data: buildIndirectCashFlowSeries(series.data, {
+          bucketKeys,
+          useTranslated: false,
+          includeZeroAccounts: args.includeZeroAccounts
+        }),
+        error: null
+      };
+    } catch (err) {
+      return {
+        data: null,
+        error: {
+          message:
+            err instanceof Error
+              ? err.message
+              : "Failed to build statement of cash flows"
+        }
+      };
+    }
+  }
+
+  const targetCurrency = args.targetCurrency!;
+  const isMultiCompany = companyIds.length > 1;
+  let allIds = companyIds;
+  let elimIds = new Set<string>();
+
+  if (isMultiCompany) {
+    allIds = await resolveConsolidationCompanyIds(
+      eliminationClient,
+      companyGroupId,
+      companyIds
+    );
+    const { data: elimRows, error: elimError } = await eliminationClient
+      .from("company")
+      .select("id")
+      .eq("companyGroupId", companyGroupId)
+      .eq("isEliminationEntity", true);
+    if (elimError) {
+      return {
+        data: null,
+        error: {
+          message: `Failed to resolve elimination entities for consolidation: ${elimError.message}`
+        }
+      };
+    }
+    elimIds = new Set((elimRows ?? []).map((row) => row.id));
+  }
+
+  const firstBucket = args.buckets[0]!;
+  const dayBeforeStart = parseDate(firstBucket.start)
+    .subtract({ days: 1 })
+    .toString();
+
+  const companyResults = await Promise.all(
+    allIds.map(async (id) => {
+      const readClient = elimIds.has(id) ? eliminationClient : client;
+      const [series, openingRateResult, ...bucketRateResults] =
+        await Promise.all([
+          getFinancialStatementPeriodSeries(readClient, companyGroupId, id, {
+            buckets: args.buckets,
+            includeCurrentYearEarnings: false
+          }),
+          fetchConsolidationRateRow(
+            readClient,
+            companyGroupId,
+            id,
+            targetCurrency,
+            dayBeforeStart,
+            dayBeforeStart
+          ),
+          ...args.buckets.map((bucket) =>
+            fetchConsolidationRateRow(
+              readClient,
+              companyGroupId,
+              id,
+              targetCurrency,
+              bucket.end,
+              bucket.start
+            )
+          )
+        ]);
+      return { id, series, openingRateResult, bucketRateResults };
+    })
+  );
+
+  for (const {
+    series,
+    openingRateResult,
+    bucketRateResults
+  } of companyResults) {
+    if (series.error || !series.data) {
+      return {
+        data: null,
+        error: series.error ?? { message: "Failed to load account balances" }
+      };
+    }
+    if (openingRateResult.error || !openingRateResult.data) {
+      return {
+        data: null,
+        error: {
+          message:
+            openingRateResult.error ?? "Failed to load opening exchange rate"
+        }
+      };
+    }
+    const failedRate = bucketRateResults.find((r) => r.error || !r.data);
+    if (failedRate) {
+      return {
+        data: null,
+        error: {
+          message: failedRate.error ?? "Failed to load consolidation rates"
+        }
+      };
+    }
+  }
+
+  const baseAccounts = companyResults[0]!.series.data!;
+  await readDirectAssetFinancing(
+    db,
+    companyGroupId,
+    companyResults.map(({ id, series }) => ({ id, accounts: series.data! })),
+    args.buckets
+  );
+  const summedByAccount = new Map<
+    string,
+    Record<
+      string,
+      {
+        netChange: number;
+        balanceAtDate: number;
+        translatedNetChange: number;
+        translatedBalance: number;
+        cashFlowChange: number;
+      }
+    >
+  >();
+  let openingCashAtStart = 0;
+
+  for (const {
+    id,
+    series,
+    openingRateResult,
+    bucketRateResults
+  } of companyResults) {
+    const openingRates = openingRateResult.data!;
+    const rows = series.data!;
+
+    for (
+      let bucketIndex = 0;
+      bucketIndex < args.buckets.length;
+      bucketIndex++
+    ) {
+      const bucket = args.buckets[bucketIndex]!;
+      const bucketRates = bucketRateResults[bucketIndex]!.data!;
+      const sameCurrency = bucketRates.sourceCurrency === targetCurrency;
+      const flowRate = sameCurrency ? 1 : Number(bucketRates.averageRate);
+      if (!Number.isFinite(flowRate) || flowRate <= 0) {
+        return {
+          data: null,
+          error: {
+            message: `Invalid Average consolidation rate for company ${id}`
+          }
+        };
+      }
+
+      let sourceDebitMinusCredit = 0;
+      for (const account of rows) {
+        if (
+          account.isGroup ||
+          account.isSystem ||
+          account.id === NET_INCOME_ACCOUNT_ID
+        ) {
+          continue;
+        }
+        if (!isAccountClass(account.class)) {
+          return {
+            data: null,
+            error: {
+              message: `Invalid account class for account ${account.id}`
+            }
+          };
+        }
+        const cell: CashFlowPeriodCell = account.periods[bucket.key] ?? {
+          netChange: 0,
+          balanceAtDate: 0
+        };
+        sourceDebitMinusCredit += debitSigned(
+          account.class,
+          cell.balanceAtDate
+        );
+
+        const balanceRate = consolidationRateForAccount(
+          bucketRates,
+          targetCurrency,
+          account.consolidatedRate
+        );
+        if (!Number.isFinite(balanceRate) || balanceRate <= 0) {
+          return {
+            data: null,
+            error: {
+              message: `Invalid ${account.consolidatedRate ?? "Current"} consolidation rate for account ${account.id}`
+            }
+          };
+        }
+
+        const translatedBalance = translatedReportAmount(
+          cell.balanceAtDate,
+          balanceRate
+        );
+        const translatedNetChange = translatedReportAmount(
+          cell.netChange,
+          balanceRate
+        );
+        const cashFlowChange = translatedReportAmount(
+          cell.cashFlowChange ?? cell.netChange,
+          flowRate
+        );
+
+        let record = summedByAccount.get(account.id);
+        if (!record) {
+          record = {};
+          summedByAccount.set(account.id, record);
+        }
+        const existing = record[bucket.key];
+        record[bucket.key] = existing
+          ? {
+              netChange: sumDecimals([existing.netChange, cell.netChange]),
+              balanceAtDate: sumDecimals([
+                existing.balanceAtDate,
+                cell.balanceAtDate
+              ]),
+              translatedNetChange: sumDecimals([
+                existing.translatedNetChange,
+                translatedNetChange
+              ]),
+              translatedBalance: sumDecimals([
+                existing.translatedBalance,
+                translatedBalance
+              ]),
+              cashFlowChange: sumDecimals([
+                existing.cashFlowChange,
+                cashFlowChange
+              ])
+            }
+          : {
+              netChange: cell.netChange,
+              balanceAtDate: cell.balanceAtDate,
+              translatedNetChange,
+              translatedBalance,
+              cashFlowChange
+            };
+
+        if (bucketIndex === 0 && resolveCashFlowCategory(account) === "Cash") {
+          const openingRate = consolidationRateForAccount(
+            openingRates,
+            targetCurrency,
+            account.consolidatedRate
+          );
+          if (!Number.isFinite(openingRate) || openingRate <= 0) {
+            return {
+              data: null,
+              error: {
+                message: `Invalid opening consolidation rate for account ${account.id}`
+              }
+            };
+          }
+          const nativeOpening = sumDecimals([
+            cell.balanceAtDate,
+            -cell.netChange
+          ]);
+          openingCashAtStart = sumDecimals([
+            openingCashAtStart,
+            debitSigned(
+              account.class,
+              translatedReportAmount(nativeOpening, openingRate)
+            )
+          ]);
+        }
+      }
+
+      if (!isBalanced(sourceDebitMinusCredit, 0, JOURNAL_BALANCE_TOLERANCE)) {
+        return {
+          data: null,
+          error: {
+            message: `Source balances for company ${id} do not balance (off by ${round(sourceDebitMinusCredit)})`
+          }
+        };
+      }
+    }
+  }
+
+  const cashFlowAccounts: CashFlowAccountInput[] = baseAccounts.map(
+    (account) => ({
+      ...account,
+      periods: Object.fromEntries(
+        bucketKeys.map((key) => [
+          key,
+          summedByAccount.get(account.id)?.[key] ?? {
+            netChange: 0,
+            balanceAtDate: 0,
+            translatedNetChange: 0,
+            translatedBalance: 0,
+            cashFlowChange: 0
+          }
+        ])
+      )
+    })
+  );
+
+  try {
+    return {
+      data: buildIndirectCashFlowSeries(cashFlowAccounts, {
+        bucketKeys,
+        useTranslated: true,
+        openingCashAtStart,
+        includeZeroAccounts: args.includeZeroAccounts
+      }),
+      error: null
+    };
+  } catch (err) {
+    return {
+      data: null,
+      error: {
+        message:
+          err instanceof Error
+            ? err.message
+            : "Failed to build statement of cash flows"
+      }
+    };
+  }
+}
+
+/**
+ * Loads the complete Statement of Cash Flows payload (companies, fiscal year
+ * buckets, currency mode, and computed indirect cash flow statement) for
+ * `getCashFlowStatement`.
+ */
+export async function loadCashFlowStatement(
+  db: Db,
+  client: SupabaseClient<Database>,
+  companyGroupId: string,
+  companyId: string,
+  input: {
+    startDate?: string;
+    endDate?: string;
+    columns?: "month" | "quarter" | "year" | "total";
+    companies?: string;
+    showTranslated?: boolean;
+    includeZeroAccounts?: boolean;
+  },
+  eliminationClient: SupabaseClient<Database> = client
+) {
+  const companiesResult = await getCompaniesInGroup(client, companyGroupId);
+  if (companiesResult.error) {
+    return new InternalError({
+      message: "Failed to load report companies",
+      cause: companiesResult.error
+    });
+  }
+  const companiesList = companiesResult.data ?? [];
+  const parentCompany = companiesList.find((c) => !c.parentCompanyId);
+  const parentCurrency = parentCompany?.baseCurrencyCode ?? null;
+
+  const selectedCompanyIds = selectReportCompanyIds(
+    input.companies ?? null,
+    companiesList.map((c) => c.id),
+    companyId
+  );
+  const isMultiCompany = (selectedCompanyIds?.length ?? 0) > 1;
+  const reportingCompany = companiesList.find(
+    (c) => c.id === (isMultiCompany ? companyId : selectedCompanyIds?.[0])
+  );
+  if (!selectedCompanyIds || !reportingCompany) {
+    return new NotFoundError({ message: "Company not found" });
+  }
+
+  const fiscalYear = await getReportFiscalStartMonth(
+    companyGroupId,
+    reportingCompany.id
+  );
+  if (fiscalYear.error) {
+    return new InternalError({
+      message: "Failed to load fiscal year settings",
+      cause: fiscalYear.error
+    });
+  }
+  const fiscalStartMonth = fiscalYear.data;
+
+  const range = defaultReportRange(
+    input.endDate ?? datetime.today(reportingCompany.timezone).toString()
+  );
+  const endDate = range.endDate;
+  const startDate = input.startDate ?? range.startDate;
+  if (startDate > endDate) {
+    return new ValidationError({
+      message: "Start date must be on or before end date"
+    });
+  }
+
+  const columns = input.columns ?? "month";
+  const buckets: ReportPeriodBucket[] =
+    columns === "total"
+      ? [
+          {
+            key: "total",
+            start: startDate,
+            end: endDate,
+            fiscalYear: fiscalYearAndPeriodFor(
+              parseDate(startDate).year,
+              parseDate(startDate).month,
+              fiscalStartMonth
+            ).fiscalYear,
+            isPartial: false
+          }
+        ]
+      : computeReportPeriodBuckets(
+          startDate,
+          endDate,
+          columns,
+          fiscalStartMonth
+        );
+
+  const isForeignCurrency =
+    !isMultiCompany &&
+    !!parentCurrency &&
+    !!reportingCompany.baseCurrencyCode &&
+    reportingCompany.baseCurrencyCode !== parentCurrency;
+  const targetCurrency =
+    parentCurrency ?? reportingCompany.baseCurrencyCode ?? null;
+  const showTranslated = isMultiCompany
+    ? Boolean(targetCurrency)
+    : Boolean(input.showTranslated) && isForeignCurrency;
+
+  const cashFlow = await getCashFlowStatementPeriodSeries(
+    db,
+    client,
+    companyGroupId,
+    selectedCompanyIds,
+    {
+      buckets,
+      targetCurrency: showTranslated ? targetCurrency : null,
+      useTranslated: showTranslated,
+      includeZeroAccounts: input.includeZeroAccounts
+    },
+    eliminationClient
+  );
+  if (cashFlow.error || !cashFlow.data) {
+    return new InternalError({
+      message:
+        cashFlow.error?.message ?? "Failed to load statement of cash flows"
+    });
+  }
+
+  return {
+    statement: cashFlow.data,
+    periods: buckets,
+    columns,
+    companies: companiesList,
+    selectedCompanyIds,
+    showTranslated,
+    isMultiCompany,
+    isForeignCurrency,
+    parentCurrency,
+    fiscalStartMonth,
+    startDate,
+    endDate
   };
 }
 
@@ -2944,39 +3935,43 @@ export async function getAccountsList(
     classes?: Database["public"]["Enums"]["glAccountClass"][];
   }
 ) {
-  let query = client
-    .from("account")
-    .select("id, number, name, incomeBalance, class, accountType")
-    .eq("companyGroupId", companyGroupId)
-    .eq("active", true);
+  return fetchAllRecords(() => {
+    let query = client
+      .from("account")
+      .select("id, number, name, incomeBalance, class, accountType")
+      .eq("companyGroupId", companyGroupId)
+      .eq("active", true);
 
-  if (args?.isGroup !== undefined && args.isGroup !== null) {
-    query = query.eq("isGroup", args.isGroup);
-  }
+    if (args?.isGroup != null) {
+      query = query.eq("isGroup", args.isGroup);
+    }
 
-  if (args?.incomeBalance) {
-    query = query.eq("incomeBalance", args.incomeBalance);
-  }
+    if (args?.incomeBalance) {
+      query = query.eq("incomeBalance", args.incomeBalance);
+    }
 
-  if (args?.classes && args.classes.length > 0) {
-    query = query.in("class", args.classes);
-  }
+    if (args?.classes?.length) {
+      query = query.in("class", args.classes);
+    }
 
-  query = query.order("number", { ascending: true });
-  return query;
+    return query.order("number").order("id");
+  });
 }
 
 export async function getGroupAccounts(
   client: SupabaseClient<Database>,
   companyGroupId: string
 ) {
-  return client
-    .from("account")
-    .select("id, number, name, incomeBalance, class, accountType")
-    .eq("companyGroupId", companyGroupId)
-    .eq("isGroup", true)
-    .eq("active", true)
-    .order("name", { ascending: true });
+  return fetchAllRecords(() =>
+    client
+      .from("account")
+      .select("id, number, name, incomeBalance, class, accountType")
+      .eq("companyGroupId", companyGroupId)
+      .eq("isGroup", true)
+      .eq("active", true)
+      .order("name")
+      .order("id")
+  );
 }
 
 export async function getBaseCurrency(
@@ -3014,54 +4009,39 @@ export async function getChartOfAccounts(
     endDate: string | null;
   }
 ) {
-  let accountsQuery = client
-    .from("accounts")
-    .select("*")
-    .eq("companyGroupId", companyGroupId)
-    .eq("active", true)
-    .order("number", { ascending: true });
-
-  if (args.incomeBalance) {
-    accountsQuery = accountsQuery.eq("incomeBalance", args.incomeBalance);
-  }
-
-  const balancesQuery = client.rpc("accountTreeBalances", {
+  const balanceArgs = {
     p_company_group_id: companyGroupId,
     from_date:
-      args.startDate ?? getDateNYearsAgo(50).toISOString().split("T")[0],
-    to_date: args.endDate ?? new Date().toISOString().split("T")[0]
-  });
+      args.startDate ??
+      datetime.today("UTC").subtract({ years: 50 }).toString(),
+    to_date: args.endDate ?? datetime.today("UTC").toString()
+  };
 
   const [accountsResponse, balancesResponse] = await Promise.all([
-    accountsQuery,
-    balancesQuery
+    fetchAllRecords(() => {
+      let query = client
+        .from("accounts")
+        .select("*")
+        .eq("companyGroupId", companyGroupId)
+        .eq("active", true);
+      if (args.incomeBalance) {
+        query = query.eq("incomeBalance", args.incomeBalance);
+      }
+      return query.order("number").order("id");
+    }),
+    // Page the aggregate serially so a large chart never runs speculative scans.
+    fetchAll<
+      Database["public"]["Functions"]["accountTreeBalances"]["Returns"][number]
+    >(() => client.rpc("accountTreeBalances", balanceArgs).order("accountId"))
   ]);
 
   if (accountsResponse.error) return accountsResponse;
-  if (balancesResponse.error) return balancesResponse;
-
-  const balancesByAccountId = (
-    balancesResponse.data as unknown as (Transaction & { accountId: string })[]
-  ).reduce<Record<string, Transaction>>((acc, row) => {
-    acc[row.accountId] = {
-      number: row.number,
-      netChange: row.netChange,
-      balance: row.balance,
-      balanceAtDate: row.balanceAtDate
-    };
-    return acc;
-  }, {});
+  if (balancesResponse.error)
+    return { data: null, error: balancesResponse.error };
 
   return {
     data: applyRootSignCorrection(
-      (accountsResponse.data ?? [])
-        .filter((a): a is typeof a & { id: string } => a.id !== null)
-        .map((account) => ({
-          ...account,
-          netChange: balancesByAccountId[account.id]?.netChange ?? 0,
-          balance: balancesByAccountId[account.id]?.balance ?? 0,
-          balanceAtDate: balancesByAccountId[account.id]?.balanceAtDate ?? 0
-        }))
+      withAccountBalances(accountsResponse.data, balancesResponse.data)
     ),
     error: null
   };
@@ -3078,11 +4058,6 @@ export async function getCurrency(
     .single();
 }
 
-/**
- * Settlement decimals for the company's base currency. Fixed-asset and GL
- * amounts are booked in base currency, so this is the scale their rounding must
- * use. Falls back to 2 only when the currency row is unreachable.
- */
 export async function getBaseCurrencyDecimalPlaces(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -3094,16 +4069,21 @@ export async function getBaseCurrencyDecimalPlaces(
     .eq("id", companyId)
     .single();
 
-  if (company.error || !company.data?.baseCurrencyCode) return 2;
+  if (company.error) throw company.error;
+  if (!company.data?.baseCurrencyCode)
+    throw new Error("Company base currency is missing");
 
   const currency = await client
     .from("currencies")
     .select("decimalPlaces")
     .eq("code", company.data.baseCurrencyCode)
     .eq("companyGroupId", companyGroupId)
-    .single();
+    .maybeSingle();
 
-  return currency.data?.decimalPlaces ?? 2;
+  if (currency.error) throw currency.error;
+  if (currency.data?.decimalPlaces == null)
+    throw new Error("Base currency precision is missing");
+  return currency.data.decimalPlaces;
 }
 
 export async function getCurrencyByCode(
@@ -3654,13 +4634,200 @@ async function setPeriodCloseStatus(
   return { data: result.data, error: null };
 }
 
-/** Serializes the close and the reopen of a company's periods. Each checks
- *  its neighbours (no earlier period open, no later period Closed), so a
- *  close and a reopen of adjacent periods running at once could both pass. */
-async function lockPeriodLifecycle(trx: KyselyTx, companyId: string) {
-  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`accounting-period-lifecycle:${companyId}`}, 0))`.execute(
-    trx
-  );
+/**
+ * Fingerprints the committed inputs read by the speculative pre-lock run
+ * previews (`previewRevenueRecognitionRun` and `buildDepreciationRunLines`).
+ * Captured before running `previewRuns` and recomputed inside `closeAccountingPeriod`
+ * after acquiring the lifecycle and period locks so concurrent edits to
+ * schedules, fixed assets, depreciation runs or synthesizer sources cannot
+ * slip past stale preview evidence.
+ */
+async function snapshotClosePreviewInputs(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  endDate: string
+): Promise<string> {
+  const result = await sql<{ digest: string | null }>`
+    SELECT jsonb_build_object(
+      'settings', (
+        SELECT jsonb_build_object(
+          'cutover', cs."accountingCutoverDate",
+          'taxDep', cs."assetTaxDepreciationEnabled"
+        )
+        FROM "companySettings" cs
+        WHERE cs."id" = ${companyId}
+      ),
+      'depreciationRun', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'draftCount', COUNT(*) FILTER (WHERE r."status" = 'Draft')::int,
+          'postedCount', COUNT(*) FILTER (WHERE r."status" = 'Posted')::int,
+          'maxPeriodEnd', MAX(r."periodEnd"),
+          'maxPostedAt', MAX(r."postedAt"),
+          'maxCreatedAt', MAX(r."createdAt")
+        )
+        FROM "depreciationRun" r
+        WHERE r."companyId" = ${companyId}
+      ),
+      'depreciationRunLine', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'amount', COALESCE(SUM(l."amount"), 0)
+        )
+        FROM "depreciationRunLine" l
+        WHERE l."companyId" = ${companyId}
+      ),
+      'fixedAsset', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'activeCount', COUNT(*) FILTER (WHERE a."status" = 'Active')::int,
+          'cost', COALESCE(SUM(a."acquisitionCost"), 0),
+          'accumDep', COALESCE(SUM(a."accumulatedDepreciation"), 0),
+          'accumTaxDep', COALESCE(SUM(a."accumulatedTaxDepreciation"), 0),
+          'maxUpdatedAt', MAX(a."updatedAt"),
+          'maxCreatedAt', MAX(a."createdAt")
+        )
+        FROM "fixedAsset" a
+        WHERE a."companyId" = ${companyId}
+      ),
+      'fixedAssetTransfer', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'amount', COALESCE(SUM(t."amount"), 0),
+          'maxUpdatedAt', MAX(t."updatedAt"),
+          'maxCreatedAt', MAX(t."createdAt")
+        )
+        FROM "fixedAssetTransfer" t
+        WHERE t."companyId" = ${companyId}
+          AND t."type" = 'Cost Adjustment'
+          AND t."status" = 'Posted'
+      ),
+      'fixedAssetUsageLog', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'units', COALESCE(SUM(u."unitsProduced"), 0),
+          'maxCreatedAt', MAX(u."createdAt")
+        )
+        FROM "fixedAssetUsageLog" u
+        WHERE u."companyId" = ${companyId}
+          AND u."periodEnd" <= ${endDate}::date
+      ),
+      'fixedAssetCipCost', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'amount', COALESCE(SUM(c."amount"), 0),
+          'maxUpdatedAt', MAX(c."updatedAt"),
+          'maxCreatedAt', MAX(c."createdAt")
+        )
+        FROM "fixedAssetCipCost" c
+        WHERE c."companyId" = ${companyId}
+          AND c."postCapitalization" = true
+      ),
+      'revenueSchedule', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'plannedCount', COUNT(*) FILTER (WHERE s."status" = 'Planned')::int,
+          'unclaimedCount', COUNT(*) FILTER (WHERE s."runLineId" IS NULL)::int,
+          'amount', COALESCE(SUM(s."amount"), 0),
+          'maxUpdatedAt', MAX(s."updatedAt"),
+          'maxCreatedAt', MAX(s."createdAt")
+        )
+        FROM "revenueRecognitionSchedule" s
+        WHERE s."companyId" = ${companyId}
+          AND s."scheduledDate" <= ${endDate}::date
+      ),
+      'revenueRun', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'draftCount', COUNT(*) FILTER (WHERE r."status" = 'Draft')::int,
+          'maxUpdatedAt', MAX(r."updatedAt"),
+          'maxCreatedAt', MAX(r."createdAt")
+        )
+        FROM "revenueRecognitionRun" r
+        WHERE r."companyId" = ${companyId}
+      ),
+      'revenueRunLine', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'amount', COALESCE(SUM(l."amount"), 0),
+          'maxUpdatedAt', MAX(l."updatedAt"),
+          'maxCreatedAt', MAX(l."createdAt")
+        )
+        FROM "revenueRecognitionRunLine" l
+        WHERE l."companyId" = ${companyId}
+      ),
+      'contractRevenue', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'amount', COALESCE(SUM(cr."amount"), 0),
+          'maxUpdatedAt', MAX(cr."updatedAt"),
+          'maxCreatedAt', MAX(cr."createdAt")
+        )
+        FROM "customerContractRevenue" cr
+        WHERE cr."companyId" = ${companyId}
+          AND cr."periodEnd" <= ${endDate}::date
+      ),
+      'rentalAgreementLine', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'rateSum', COALESCE(SUM(rl."rate" * rl."quantity"), 0),
+          'maxUpdatedAt', MAX(rl."updatedAt"),
+          'maxCreatedAt', MAX(rl."createdAt")
+        )
+        FROM "rentalAgreementLine" rl
+        WHERE rl."companyId" = ${companyId}
+      ),
+      'rentalLeaseScheduleLine', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'interest', COALESCE(SUM(ls."interestAmount"), 0),
+          'payment', COALESCE(SUM(ls."paymentAmount"), 0),
+          'maxUpdatedAt', MAX(ls."updatedAt"),
+          'maxCreatedAt', MAX(ls."createdAt")
+        )
+        FROM "rentalLeaseScheduleLine" ls
+        WHERE ls."companyId" = ${companyId}
+          AND ls."periodDate" <= ${endDate}::date
+      ),
+      'serviceJob', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'completedCount', COUNT(*) FILTER (WHERE sj."status" = 'Completed')::int,
+          'invoicedCount', COUNT(*) FILTER (WHERE sj."salesInvoiceId" IS NOT NULL)::int,
+          'maxUpdatedAt', MAX(sj."updatedAt"),
+          'maxCreatedAt', MAX(sj."createdAt")
+        )
+        FROM "serviceJob" sj
+        WHERE sj."companyId" = ${companyId}
+      ),
+      'serviceJobTime', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'hours', COALESCE(SUM(st."hours"), 0),
+          'maxUpdatedAt', MAX(st."updatedAt"),
+          'maxCreatedAt', MAX(st."createdAt")
+        )
+        FROM "serviceJobTime" st
+        WHERE st."companyId" = ${companyId}
+          AND st."entryDate" <= ${endDate}::date
+      ),
+      'serviceJobItem', (
+        SELECT jsonb_build_object(
+          'count', COUNT(*)::int,
+          'amount', COALESCE(SUM(si."quantity" * si."unitPrice"), 0),
+          'maxUpdatedAt', MAX(si."updatedAt"),
+          'maxCreatedAt', MAX(si."createdAt")
+        )
+        FROM "serviceJobItem" si
+        WHERE si."companyId" = ${companyId}
+      )
+    )::text AS digest
+  `.execute(db);
+  const digest = result.rows[0]?.digest;
+  if (!digest) {
+    throw new Error("Failed to fingerprint period close preview inputs");
+  }
+  return digest;
 }
 
 export async function closeAccountingPeriod(
@@ -3709,7 +4876,16 @@ export async function closeAccountingPeriod(
     .lt("startDate", period.data.startDate)
     .neq("closeStatus", "Closed");
   if (earlierOpen.error) return { data: null, error: earlierOpen.error };
-  if ((earlierOpen.count ?? 0) > 0) {
+  if (earlierOpen.count === null || earlierOpen.count === undefined) {
+    return {
+      data: null,
+      error: {
+        message:
+          "Failed to verify whether earlier accounting periods are closed"
+      }
+    };
+  }
+  if (earlierOpen.count > 0) {
     return {
       data: null,
       error: {
@@ -3725,32 +4901,80 @@ export async function closeAccountingPeriod(
   // the DB close trigger remains the backstop for the invariant.
 
   // Run previews synthesize schedules in their own rolled-back transactions.
-  // Finish those before holding the period lock to avoid inverted lock order.
-  const runPreview = await previewRuns(period.data.endDate);
-  const { startDate } = period.data;
+  // Finish those before holding the period lock to avoid inverted lock order,
+  // and fingerprint their inputs so changed evidence is rejected under lock.
+  const previewStartDate = period.data.startDate;
+  const previewEndDate = period.data.endDate;
+  let previewEvidenceBefore: string;
+  let runPreview: PeriodRunPreview;
+  try {
+    previewEvidenceBefore = await snapshotClosePreviewInputs(
+      db,
+      args.companyId,
+      previewEndDate
+    );
+    runPreview = await previewRuns(previewEndDate);
+  } catch (err) {
+    return {
+      data: null,
+      error: {
+        message: err instanceof Error ? err.message : "Failed to close period"
+      }
+    };
+  }
+
   const now = datetime.timestamp();
   try {
     await db.transaction().execute(async (trx) => {
       // Taken before the period, as reopen takes it: the earlier-period check
       // below then sees a reopen that committed first.
       await lockPeriodLifecycle(trx, args.companyId);
+
+      // Revalidate accounting cutover inside the transaction.
+      const cutoverRow = await trx
+        .selectFrom("companySettings")
+        .select("accountingCutoverDate")
+        .where("id", "=", args.companyId)
+        .executeTakeFirst();
+      if (!hasAccountingCutover(cutoverRow)) {
+        throw new Error(ACCOUNTING_NOT_STARTED);
+      }
+
       // Match posting's FOR SHARE before reading the checklist. NO KEY UPDATE
-      // still permits its separate client's task inserts to check their FK.
+      // still permits concurrent task inserts to check their FK.
       const lockedPeriod = await trx
         .selectFrom("accountingPeriod")
-        .select("closeStatus")
+        .select(["closeStatus", "startDate", "endDate"])
         .where("id", "=", args.periodId)
         .where("companyId", "=", args.companyId)
         .forNoKeyUpdate()
         .executeTakeFirst();
-      if (lockedPeriod?.closeStatus !== "Locked") {
+      if (!lockedPeriod) {
+        throw new Error("Period not found");
+      }
+      if (lockedPeriod.closeStatus === "Closed") {
+        throw new Error("Period is already closed");
+      }
+      if (lockedPeriod.closeStatus !== "Locked") {
         throw new Error("Period must be locked before closing.");
       }
+
+      const lockedStartDate = String(lockedPeriod.startDate);
+      const lockedEndDate = String(lockedPeriod.endDate);
+      if (
+        lockedStartDate !== previewStartDate ||
+        lockedEndDate !== previewEndDate
+      ) {
+        throw new Error(
+          "Accounting period dates changed before close locks were acquired; retry closing the period."
+        );
+      }
+
       const earlierStillOpen = await trx
         .selectFrom("accountingPeriod")
         .select("id")
         .where("companyId", "=", args.companyId)
-        .where("startDate", "<", startDate)
+        .where("startDate", "<", lockedStartDate)
         .where("closeStatus", "!=", "Closed")
         .limit(1)
         .executeTakeFirst();
@@ -3759,6 +4983,21 @@ export async function closeAccountingPeriod(
           "Earlier periods must be closed first (sequential close)"
         );
       }
+
+      // Revalidate pre-lock preview inputs under the lifecycle and period locks
+      // so concurrent changes to runs, schedules, fixed assets or synthesizer
+      // sources cannot slip past a stale speculative preview.
+      const previewEvidenceAfter = await snapshotClosePreviewInputs(
+        trx,
+        args.companyId,
+        lockedEndDate
+      );
+      if (previewEvidenceAfter !== previewEvidenceBefore) {
+        throw new Error(
+          "Period close preview evidence changed while preparing close; retry closing the period."
+        );
+      }
+
       const checklist = await loadPeriodCloseChecklist(
         client,
         trx,
@@ -3778,21 +5017,40 @@ export async function closeAccountingPeriod(
         );
       }
 
+      // Bulk-update changed Auto-task states in at most two statements (Done / Open)
+      // and verify every expected row was updated under the lock.
+      const statesByStatus = new Map<
+        (typeof periodCloseTaskStatuses)[number],
+        string[]
+      >();
       for (const state of checklist.data.autoTaskStates) {
-        await trx
+        const list = statesByStatus.get(state.status) ?? [];
+        list.push(state.id);
+        statesByStatus.set(state.status, list);
+      }
+      for (const [status, ids] of statesByStatus) {
+        if (ids.length === 0) continue;
+        const updated = await trx
           .updateTable("periodCloseTask")
           .set({
-            status: state.status,
-            completedAt: state.status === "Done" ? now : null,
+            status,
+            completedAt: status === "Done" ? now : null,
             updatedBy: args.userId,
             updatedAt: now
           })
-          .where("id", "=", state.id)
+          .where("id", "in", ids)
           .where("companyId", "=", args.companyId)
+          .where("accountingPeriodId", "=", args.periodId)
+          .returning("id")
           .execute();
+        if (updated.length !== ids.length) {
+          throw new Error(
+            "Close checklist task changed during period close; retry closing the period."
+          );
+        }
       }
 
-      await trx
+      const closedPeriod = await trx
         .updateTable("accountingPeriod")
         .set({
           closeStatus: "Closed",
@@ -3808,7 +5066,11 @@ export async function closeAccountingPeriod(
           "in",
           accountingPeriodCloseStatus.from("Closed", ["Locked"])
         )
-        .execute();
+        .returning("id")
+        .executeTakeFirst();
+      if (!closedPeriod) {
+        throw new Error("Period must be locked before closing.");
+      }
 
       // Write the per-account cumulative GL balance snapshot for this period
       // *inside* the close transaction, after the flip to Closed. The snapshot
@@ -4075,6 +5337,41 @@ export type PeriodCloseUnpostedDocument = {
 
 const UNPOSTED_DOCUMENT_LIMIT = 25;
 
+function requiredBankAccountsAtClose(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  endDate: string
+) {
+  return (
+    db
+      .selectFrom("bankAccount as bank")
+      .leftJoinLateral(
+        (eb) =>
+          eb
+            .selectFrom("bankReconciliation as r")
+            .select(["r.statementDate", "r.endingStatementBalance"])
+            .whereRef("r.companyId", "=", "bank.companyId")
+            .whereRef("r.bankAccountId", "=", "bank.id")
+            .where("r.status", "=", "Completed")
+            .where("r.statementDate", ">=", endDate)
+            .orderBy("r.statementDate", "desc")
+            .limit(1)
+            .as("covered"),
+        (join) => join.onTrue()
+      )
+      .where("bank.companyId", "=", companyId)
+      .where("bank.active", "=", true)
+      .where("bank.reconciliationRequired", "=", true)
+      // The opening statement already covers its date and all earlier periods.
+      .where((eb) =>
+        eb.or([
+          eb("bank.openingStatementDate", "is", null),
+          eb("bank.openingStatementDate", "<", endDate)
+        ])
+      )
+  );
+}
+
 /**
  * companyIntegration ids that can carry accounting posting sync.
  *
@@ -4101,17 +5398,61 @@ const TERMINAL_SYNC_OPERATION_STATUSES = new Set([
   "Skipped"
 ]);
 
+const REFUSED_SYNC_STATUSES = new Set<Enums["syncOperationStatus"]>([
+  "Failed",
+  "Warning"
+]);
+
+/** A provider can refuse a change to a payment Carbon already recorded. */
+async function getRefusedPaymentLinks(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  integrations: string[],
+  payments: Set<string>
+) {
+  if (!payments.size) return { data: [], error: null };
+
+  // A pull names the provider's payment. Look up only ids with a refusal,
+  // then check their latest status alongside the period's outbound operations.
+  const refused = await fetchAllRecords(() =>
+    client
+      .from("accountingSyncOperation")
+      .select("entityId")
+      .eq("companyId", companyId)
+      .in("integration", integrations)
+      .eq("entityType", "payment")
+      .eq("direction", "pull-from-accounting")
+      .in("status", [...REFUSED_SYNC_STATUSES])
+      .order("id")
+  );
+  if (refused.error) return refused;
+  const links = await fetchAllByIds(
+    [...new Set(refused.data.map((row) => row.entityId))],
+    (batch) =>
+      client
+        .from("externalIntegrationMapping")
+        .select("integration, entityId, externalId")
+        .eq("companyId", companyId)
+        .in("integration", integrations)
+        .eq("entityType", "payment")
+        .in("externalId", batch)
+        .order("id")
+  );
+  if (links.error) return links;
+  const data = links.data.flatMap(({ integration, entityId, externalId }) => {
+    // A payment sent per settlement has a "<payment id>:<document id>" link.
+    const [paymentId] = entityId.split(":");
+    return externalId && paymentId && payments.has(paymentId)
+      ? [{ integration, paymentId, externalId }]
+      : [];
+  });
+  return { data, error: null };
+}
+
 /**
- * The "External GL sync complete" close auto-check (autoCheckKey
- * "external-gl-sync"): every journal posted into the period must carry a
- * terminal disposition (Completed / Excluded / Skipped) in the
- * accountingSyncOperation ledger for EVERY active accounting integration.
- * Posting sync is ALWAYS-ON when an integration is connected, so the check
- * gates on integration presence alone — it auto-passes (failing false,
- * count 0) only when NO active accounting integration exists. A reversal
- * journal (reversalOfId set) is delivered through the ORIGINAL journal's
- * "<id>:reversal" operation — the reversal row never gets its own ledger
- * entry.
+ * Check the period's journals and refused documents for each enabled ledger.
+ * A document-backed journal can be Excluded while its invoice, bill, credit
+ * or payment is still missing from the ledger.
  */
 export async function getPeriodExternalGlSyncReadiness(
   client: SupabaseClient<Database>,
@@ -4119,18 +5460,24 @@ export async function getPeriodExternalGlSyncReadiness(
   startDate: string,
   endDate: string
 ): Promise<{ failing: boolean; count: number; postingSyncEnabled: boolean }> {
+  const unreadable = (error: PostgrestError) => {
+    getLogger("erp", "accounting", "period-close").error(
+      "Failed to read external accounting sync evidence",
+      { companyId, startDate, endDate, error }
+    );
+    // Count one failed check when the evidence cannot give us a document count.
+    return { failing: true, count: 1, postingSyncEnabled: true };
+  };
   const integrations = await client
     .from("companyIntegration")
     .select("id, metadata")
     .eq("companyId", companyId)
     .eq("active", true)
     .in("id", ACCOUNTING_SYNC_INTEGRATION_IDS);
+  if (integrations.error) return unreadable(integrations.error);
 
-  // An integration with sync turned off (still being set up) delivers nothing,
-  // so it is treated like a disconnected one. Mirrors `isAccountingSyncEnabled`
-  // in @carbon/ee/accounting, which this module cannot import (see above):
-  // absent means on, only an explicit false is off.
-  const enabledIntegrationIds = (integrations.data ?? [])
+  // Like isAccountingSyncEnabled, treat only an explicit false as disabled.
+  const enabledIntegrationIds = integrations.data
     .filter(
       (integration) =>
         (
@@ -4145,62 +5492,129 @@ export async function getPeriodExternalGlSyncReadiness(
     return { failing: false, count: 0, postingSyncEnabled: false };
   }
 
-  const journals = await fetchAllFromTable<{
-    id: string;
-    reversalOfId: string | null;
-  }>(client, "journal", "id, reversalOfId", (query: any) =>
-    query
-      .eq("companyId", companyId)
-      .in("status", ["Posted", "Reversed"])
-      .gte("postingDate", startDate)
-      .lte("postingDate", endDate)
-      .order("id", { ascending: true })
-  );
+  const invoices = (table: "salesInvoice" | "purchaseInvoice") =>
+    fetchAllRecords(() =>
+      client
+        .from(table)
+        .select("id")
+        .eq("companyId", companyId)
+        .neq("status", "Draft")
+        .neq("status", "Pending")
+        .gte("postingDate", startDate)
+        .lte("postingDate", endDate)
+        .order("id")
+    );
+  const [journals, sales, purchases, memos, payments] = await Promise.all([
+    fetchAllRecords(() =>
+      client
+        .from("journal")
+        .select("id, reversalOfId, sourceType")
+        .eq("companyId", companyId)
+        .in("status", [...GL_JOURNAL_STATUSES])
+        .gte("postingDate", startDate)
+        .lte("postingDate", endDate)
+        .order("id")
+    ),
+    invoices("salesInvoice"),
+    invoices("purchaseInvoice"),
+    fetchAllRecords(() =>
+      client
+        .from("memo")
+        .select("id, customerId, supplierId")
+        .eq("companyId", companyId)
+        .in("status", ["Posted", "Voided"])
+        .gte("postingDate", startDate)
+        .lte("postingDate", endDate)
+        .order("id")
+    ),
+    fetchAllRecords(() =>
+      client
+        .from("payment")
+        .select("id")
+        .eq("companyId", companyId)
+        .in("status", ["Posted", "Voided"])
+        .gte("postingDate", startDate)
+        .lte("postingDate", endDate)
+        .order("id")
+    )
+  ]);
+  if (journals.error) return unreadable(journals.error);
+  if (sales.error) return unreadable(sales.error);
+  if (purchases.error) return unreadable(purchases.error);
+  if (memos.error) return unreadable(memos.error);
+  if (payments.error) return unreadable(payments.error);
 
-  const journalRows = journals.data ?? [];
-  if (journalRows.length === 0) {
-    return { failing: false, count: 0, postingSyncEnabled: true };
+  const pushes = {
+    // A reversal syncs under the original journal's id. Comparative history
+    // already exists in the provider and has no delivery obligation.
+    journalEntry: journals.data
+      .filter((row) => row.sourceType !== "Historical")
+      .map((row) =>
+        row.reversalOfId ? `${row.reversalOfId}:reversal` : row.id
+      ),
+    invoice: sales.data.map((row) => row.id),
+    bill: purchases.data.map((row) => row.id),
+    creditMemo: memos.data.filter((row) => row.customerId).map((row) => row.id),
+    supplierCredit: memos.data
+      .filter((row) => row.supplierId)
+      .map((row) => row.id),
+    payment: payments.data.map((row) => row.id)
+  };
+  const links = await getRefusedPaymentLinks(
+    client,
+    companyId,
+    enabledIntegrationIds,
+    new Set(pushes.payment)
+  );
+  if (links.error) return unreadable(links.error);
+
+  // A retry after period end can resolve an earlier refusal. Use the period's
+  // posting ids to include these later attempts.
+  const ids = new Set(Object.values(pushes).flat());
+  for (const link of links.data) ids.add(link.externalId);
+  const operations = await fetchAllByIds([...ids], (batch) =>
+    client
+      .from("accountingSyncOperation")
+      .select("integration, direction, entityType, entityId, status")
+      .eq("companyId", companyId)
+      .in("integration", enabledIntegrationIds)
+      .in("entityType", Object.keys(pushes))
+      .in("entityId", batch)
+      .order("createdAt", { ascending: false })
+      .order("id", { ascending: false })
+  );
+  if (operations.error) return unreadable(operations.error);
+
+  const latest = new Map<string, Enums["syncOperationStatus"]>();
+  for (const row of operations.data) {
+    const key = `${row.integration}:${row.direction}:${row.entityType}:${row.entityId}`;
+    if (!latest.has(key)) latest.set(key, row.status);
   }
 
-  // Distinct journals missing a terminal disposition for at least one
-  // enabled integration. Bounded loop: at most three integrations.
+  // Every journal needs a disposition. A document may have no operation
+  // because its family syncs as journals instead.
   const undelivered = new Set<string>();
-  for (const integrationId of enabledIntegrationIds) {
-    const operations = await fetchAllFromTable<{
-      entityId: string;
-      status: string;
-    }>(client, "accountingSyncOperation", "entityId, status", (query: any) =>
-      query
-        .eq("companyId", companyId)
-        .eq("integration", integrationId)
-        .eq("entityType", "journalEntry")
-        .order("createdAt", { ascending: false })
+  for (const [type, entityIds] of Object.entries(pushes)) {
+    for (const id of entityIds) {
+      const entity = `${type}:${id}`;
+      const blocked = enabledIntegrationIds.some((integration) => {
+        const status = latest.get(
+          `${integration}:push-to-accounting:${entity}`
+        );
+        if (!status) return type === "journalEntry";
+        return type === "journalEntry"
+          ? !TERMINAL_SYNC_OPERATION_STATUSES.has(status)
+          : REFUSED_SYNC_STATUSES.has(status);
+      });
+      if (blocked) undelivered.add(entity);
+    }
+  }
+  for (const { integration, externalId, paymentId } of links.data) {
+    const status = latest.get(
+      `${integration}:pull-from-accounting:payment:${externalId}`
     );
-    if (operations.error) {
-      // Can't verify — fail closed: a Blocker check must not silently pass
-      // because its evidence query failed.
-      for (const journal of journalRows) {
-        undelivered.add(journal.id);
-      }
-      continue;
-    }
-
-    // Newest-first order means first-seen wins as the latest status.
-    const latestStatusByEntityId = new Map<string, string>();
-    for (const operation of operations.data ?? []) {
-      if (!latestStatusByEntityId.has(operation.entityId)) {
-        latestStatusByEntityId.set(operation.entityId, operation.status);
-      }
-    }
-
-    for (const journal of journalRows) {
-      const entityId = journal.reversalOfId
-        ? `${journal.reversalOfId}:reversal`
-        : journal.id;
-      const status = latestStatusByEntityId.get(entityId);
-      if (!status || !TERMINAL_SYNC_OPERATION_STATUSES.has(status)) {
-        undelivered.add(journal.id);
-      }
+    if (status && REFUSED_SYNC_STATUSES.has(status)) {
+      undelivered.add(`payment:${paymentId}`);
     }
   }
 
@@ -4759,6 +6173,7 @@ export function periodRunChecks(args: {
     data:
       | {
           amount: number;
+          lineCount?: number;
           run: { id: string; runId: string; periodEnd: string; type: RunType };
         }[]
       | null;
@@ -4793,7 +6208,7 @@ export function periodRunChecks(args: {
         periodEnd: line.run.periodEnd
       });
       amount += Number(line.amount);
-      count += 1;
+      count += line.lineCount ?? 1;
     }
     return { draftRuns, amount, count: heldRunRows.error ? 1 : count };
   };
@@ -4857,10 +6272,102 @@ export function periodRunChecks(args: {
   ];
 }
 
+/** Rejects missing or malformed SQL counts rather than coercing them to 0. */
+function requireExactCount(
+  count: number | string | null | undefined,
+  label: string
+): number {
+  if (count === null || count === undefined) {
+    throw new Error(`Missing count for period close check: ${label}`);
+  }
+  const value = Number(count);
+  if (!Number.isInteger(value) || value < 0) {
+    throw new Error(`Invalid count for period close check: ${label}`);
+  }
+  return value;
+}
+
+/**
+ * Count each unbalanced journal once. If no journal exceeds the tolerance
+ * but their combined drift does, report one period-level exception.
+ * Historical promotion closes one period per calendar month in one pass.
+ */
+export async function countUnbalancedJournals(
+  db: Db,
+  companyId: string,
+  startDate: string,
+  endDate: string,
+  scope: "ledger" | "historical" = "ledger"
+): Promise<number> {
+  const filter =
+    scope === "historical"
+      ? sql`j.status = 'Provisional' AND j."sourceType" = 'Historical'`
+      : sql`j.status IN (${sql.join(GL_JOURNAL_STATUSES)})`;
+  const period =
+    scope === "historical"
+      ? sql`date_trunc('month', j."postingDate")`
+      : sql`NULL::date`;
+  const result = await sql<{ exceptions: number | null }>`
+    SELECT COALESCE(SUM(exceptions), 0)::int AS exceptions
+    FROM (
+      SELECT GREATEST(
+        COUNT(*) FILTER (WHERE ABS(delta) > ${JOURNAL_BALANCE_TOLERANCE}::numeric),
+        CASE WHEN ABS(SUM(delta)) > ${JOURNAL_BALANCE_TOLERANCE}::numeric THEN 1 ELSE 0 END
+      ) AS exceptions
+      FROM (
+        SELECT ${period} AS period, j."totalDebits" - j."totalCredits" AS delta
+        FROM "journalEntries" j
+        WHERE j."companyId" = ${companyId}
+          AND ${filter}
+          AND j."postingDate" BETWEEN ${startDate}::date AND ${endDate}::date
+      ) AS ledger
+      GROUP BY period
+    ) AS periods
+  `.execute(db);
+  return requireExactCount(result.rows[0]?.exceptions, "unbalanced journals");
+}
+
+/** Blocker auto-checks that must always pass before a period may close, even
+ *  if a company's task definitions or task rows are incomplete. */
+const MANDATORY_PERIOD_CLOSE_CHECK_KEYS = [
+  "pending-postings",
+  "draft-journals",
+  "tb-balanced",
+  "external-gl-sync",
+  "bank-reconciliation-complete"
+] as const;
+
+function matchesUnpostedDateWindow<
+  TB extends
+    | "receipt"
+    | "shipment"
+    | "salesInvoice"
+    | "purchaseInvoice"
+    | "payment"
+    | "memo"
+>(
+  eb: ExpressionBuilder<KyselyDatabase, TB>,
+  startDate: string,
+  endDate: string,
+  includeUndatedDrafts: boolean
+) {
+  const inPeriod = eb.and([
+    eb(sql.ref<string>("postingDate"), ">=", startDate),
+    eb(sql.ref<string>("postingDate"), "<=", endDate)
+  ]);
+  return includeUndatedDrafts
+    ? eb.or([eb("postingDate", "is", null), inPeriod])
+    : inPeriod;
+}
+
 /**
  * Evaluates every Auto close check for the period. `runPreview` is what new
  * revenue recognition and depreciation runs for `endDate` would hold
  * (`getPeriodRunPreview`). `entitlements` gates the commercial checks.
+ *
+ * All mandatory counts run directly on `db` (which is the active `trx` inside
+ * `closeAccountingPeriod`), separating exact counts from bounded detail lists
+ * and failing closed on read errors or missing counts.
  */
 export async function computePeriodReadiness(
   client: SupabaseClient<Database>,
@@ -4881,145 +6388,637 @@ export async function computePeriodReadiness(
   // still running (or in the future) when it posts — closing an already-ended
   // period is not blocked by new drafts, which would post into a later period.
   const todayDate = datetime
-    .today(await getCompanyTimeZone(client, companyId))
+    .today(await getCompanyTimeZone(db, companyId))
     .toString();
-  const unpostedDateFilter =
-    endDate >= todayDate
-      ? `postingDate.is.null,and(postingDate.gte.${startDate},postingDate.lte.${endDate})`
-      : `and(postingDate.gte.${startDate},postingDate.lte.${endDate})`;
+  const includeUndatedDrafts = endDate >= todayDate;
 
+  const readDraftJournals = async () => {
+    const countRow = await db
+      .selectFrom("journal")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Draft")
+      .where("postingDate", ">=", startDate)
+      .where("postingDate", "<=", endDate)
+      .executeTakeFirst();
+    const count = requireExactCount(countRow?.count, "draft journals");
+    const rows =
+      count > 0
+        ? await db
+            .selectFrom("journal")
+            .select(["id", "journalEntryId", "status"])
+            .where("companyId", "=", companyId)
+            .where("status", "=", "Draft")
+            .where("postingDate", ">=", startDate)
+            .where("postingDate", "<=", endDate)
+            .orderBy("journalEntryId", "asc")
+            .orderBy("id", "asc")
+            .limit(UNPOSTED_DOCUMENT_LIMIT)
+            .execute()
+        : [];
+    return { count, rows };
+  };
+
+  const readDraftDepreciationRuns = async () => {
+    const rows = await db
+      .selectFrom("depreciationRun as r")
+      .leftJoin("depreciationRunLine as l", (join) =>
+        join
+          .onRef("l.depreciationRunId", "=", "r.id")
+          .onRef("l.companyId", "=", "r.companyId")
+      )
+      .select([
+        "r.id",
+        "r.depreciationRunId",
+        "r.periodEnd",
+        sql<number>`COALESCE(SUM(l."amount"), 0)`.as("amount")
+      ])
+      .where("r.companyId", "=", companyId)
+      .where("r.status", "=", "Draft")
+      .where("r.periodEnd", ">=", startDate)
+      .where("r.periodEnd", "<=", endDate)
+      .groupBy(["r.id", "r.depreciationRunId", "r.periodEnd"])
+      .orderBy("r.depreciationRunId", "asc")
+      .orderBy("r.id", "asc")
+      .execute();
+    return {
+      data: rows.map((row) => ({
+        id: row.id,
+        depreciationRunId: row.depreciationRunId,
+        periodEnd: String(row.periodEnd),
+        depreciationRunLine: [{ amount: Number(row.amount) }]
+      })),
+      error: null
+    };
+  };
+
+  const readUnmatchedIcCount = async () => {
+    const row = await db
+      .selectFrom("intercompanyTransaction")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("status", "=", "Unmatched")
+      .where((eb) =>
+        eb.or([
+          eb("sourceCompanyId", "=", companyId),
+          eb("targetCompanyId", "=", companyId)
+        ])
+      )
+      .executeTakeFirst();
+    return requireExactCount(row?.count, "unmatched intercompany transactions");
+  };
+
+  const readPendingReceipts = async () => {
+    const countRow = await db
+      .selectFrom("receipt")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "in", ["Draft", "Pending"])
+      .where((eb) =>
+        matchesUnpostedDateWindow(eb, startDate, endDate, includeUndatedDrafts)
+      )
+      .executeTakeFirst();
+    const count = requireExactCount(countRow?.count, "pending receipts");
+    const rows =
+      count > 0
+        ? await db
+            .selectFrom("receipt")
+            .select(["id", "receiptId", "status"])
+            .where("companyId", "=", companyId)
+            .where("status", "in", ["Draft", "Pending"])
+            .where((eb) =>
+              matchesUnpostedDateWindow(
+                eb,
+                startDate,
+                endDate,
+                includeUndatedDrafts
+              )
+            )
+            .orderBy("receiptId", "asc")
+            .orderBy("id", "asc")
+            .limit(UNPOSTED_DOCUMENT_LIMIT)
+            .execute()
+        : [];
+    return { count, rows };
+  };
+
+  const readPendingShipments = async () => {
+    const countRow = await db
+      .selectFrom("shipment")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "in", ["Draft", "Pending"])
+      .where((eb) =>
+        matchesUnpostedDateWindow(eb, startDate, endDate, includeUndatedDrafts)
+      )
+      .executeTakeFirst();
+    const count = requireExactCount(countRow?.count, "pending shipments");
+    const rows =
+      count > 0
+        ? await db
+            .selectFrom("shipment")
+            .select(["id", "shipmentId", "status"])
+            .where("companyId", "=", companyId)
+            .where("status", "in", ["Draft", "Pending"])
+            .where((eb) =>
+              matchesUnpostedDateWindow(
+                eb,
+                startDate,
+                endDate,
+                includeUndatedDrafts
+              )
+            )
+            .orderBy("shipmentId", "asc")
+            .orderBy("id", "asc")
+            .limit(UNPOSTED_DOCUMENT_LIMIT)
+            .execute()
+        : [];
+    return { count, rows };
+  };
+
+  const readPendingSalesInvoices = async () => {
+    const countRow = await db
+      .selectFrom("salesInvoice")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "in", ["Draft", "Pending"])
+      .where((eb) =>
+        matchesUnpostedDateWindow(eb, startDate, endDate, includeUndatedDrafts)
+      )
+      .executeTakeFirst();
+    const count = requireExactCount(countRow?.count, "pending sales invoices");
+    const rows =
+      count > 0
+        ? await db
+            .selectFrom("salesInvoice")
+            .select(["id", "invoiceId", "status"])
+            .where("companyId", "=", companyId)
+            .where("status", "in", ["Draft", "Pending"])
+            .where((eb) =>
+              matchesUnpostedDateWindow(
+                eb,
+                startDate,
+                endDate,
+                includeUndatedDrafts
+              )
+            )
+            .orderBy("invoiceId", "asc")
+            .orderBy("id", "asc")
+            .limit(UNPOSTED_DOCUMENT_LIMIT)
+            .execute()
+        : [];
+    return { count, rows };
+  };
+
+  const readPendingPurchaseInvoices = async () => {
+    const countRow = await db
+      .selectFrom("purchaseInvoice")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "in", ["Draft", "Pending"])
+      .where((eb) =>
+        matchesUnpostedDateWindow(eb, startDate, endDate, includeUndatedDrafts)
+      )
+      .executeTakeFirst();
+    const count = requireExactCount(
+      countRow?.count,
+      "pending purchase invoices"
+    );
+    const rows =
+      count > 0
+        ? await db
+            .selectFrom("purchaseInvoice")
+            .select(["id", "invoiceId", "status"])
+            .where("companyId", "=", companyId)
+            .where("status", "in", ["Draft", "Pending"])
+            .where((eb) =>
+              matchesUnpostedDateWindow(
+                eb,
+                startDate,
+                endDate,
+                includeUndatedDrafts
+              )
+            )
+            .orderBy("invoiceId", "asc")
+            .orderBy("id", "asc")
+            .limit(UNPOSTED_DOCUMENT_LIMIT)
+            .execute()
+        : [];
+    return { count, rows };
+  };
+
+  const readPendingPayments = async () => {
+    const countRow = await db
+      .selectFrom("payment")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Draft")
+      .where((eb) =>
+        matchesUnpostedDateWindow(eb, startDate, endDate, includeUndatedDrafts)
+      )
+      .executeTakeFirst();
+    const count = requireExactCount(countRow?.count, "pending payments");
+    const rows =
+      count > 0
+        ? await db
+            .selectFrom("payment")
+            .select(["id", "paymentId", "status"])
+            .where("companyId", "=", companyId)
+            .where("status", "=", "Draft")
+            .where((eb) =>
+              matchesUnpostedDateWindow(
+                eb,
+                startDate,
+                endDate,
+                includeUndatedDrafts
+              )
+            )
+            .orderBy("paymentId", "asc")
+            .orderBy("id", "asc")
+            .limit(UNPOSTED_DOCUMENT_LIMIT)
+            .execute()
+        : [];
+    return { count, rows };
+  };
+
+  const readPendingMemos = async () => {
+    const countRow = await db
+      .selectFrom("memo")
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Draft")
+      .where((eb) =>
+        matchesUnpostedDateWindow(eb, startDate, endDate, includeUndatedDrafts)
+      )
+      .executeTakeFirst();
+    const count = requireExactCount(countRow?.count, "pending memos");
+    const rows =
+      count > 0
+        ? await db
+            .selectFrom("memo")
+            .select(["id", "memoId", "status", "direction"])
+            .where("companyId", "=", companyId)
+            .where("status", "=", "Draft")
+            .where((eb) =>
+              matchesUnpostedDateWindow(
+                eb,
+                startDate,
+                endDate,
+                includeUndatedDrafts
+              )
+            )
+            .orderBy("memoId", "asc")
+            .orderBy("id", "asc")
+            .limit(UNPOSTED_DOCUMENT_LIMIT)
+            .execute()
+        : [];
+    return { count, rows };
+  };
+
+  const readHeldRunRows = async () => {
+    const rows = await db
+      .selectFrom("revenueRecognitionRunLine as line")
+      .innerJoin("revenueRecognitionRun as run", (join) =>
+        join
+          .onRef("run.id", "=", "line.runId")
+          .onRef("run.companyId", "=", "line.companyId")
+      )
+      .innerJoin("revenueRecognitionSchedule as schedule", (join) =>
+        join
+          .onRef("schedule.id", "=", "line.scheduleId")
+          .onRef("schedule.companyId", "=", "line.companyId")
+      )
+      .select([
+        "run.id as runId",
+        "run.runId as runReadableId",
+        "run.periodEnd as runPeriodEnd",
+        "run.type as runType",
+        sql<number>`COUNT(*)::int`.as("lineCount"),
+        sql<number>`COALESCE(SUM(line."amount"), 0)`.as("amount")
+      ])
+      .where("line.companyId", "=", companyId)
+      .where("run.status", "=", "Draft")
+      .where("schedule.status", "=", "Planned")
+      .where("schedule.scheduledDate", "<=", endDate)
+      .groupBy(["run.id", "run.runId", "run.periodEnd", "run.type"])
+      .orderBy("run.runId", "asc")
+      .orderBy("run.id", "asc")
+      .execute();
+    return {
+      data: rows.map((row) => ({
+        amount: Number(row.amount),
+        lineCount: requireExactCount(
+          row.lineCount,
+          "held revenue/lease run rows"
+        ),
+        run: {
+          id: row.runId,
+          runId: row.runReadableId,
+          periodEnd: String(row.runPeriodEnd),
+          type: row.runType as RunType
+        }
+      })),
+      error: null
+    };
+  };
+
+  const readExternalGlSyncFromDb = async (): Promise<{
+    failing: boolean;
+    count: number;
+    postingSyncEnabled: boolean;
+  }> => {
+    try {
+      return await readPeriodCheck(db, async () => {
+        const integrations = await db
+          .selectFrom("companyIntegration")
+          .select(["id", "metadata"])
+          .where("companyId", "=", companyId)
+          .where("active", "=", true)
+          .where("id", "in", ACCOUNTING_SYNC_INTEGRATION_IDS)
+          .execute();
+        const enabledIntegrationIds = integrations
+          .filter(
+            (integration) =>
+              (
+                integration.metadata as {
+                  settings?: { syncEnabled?: unknown };
+                } | null
+              )?.settings?.syncEnabled !== false
+          )
+          .map((integration) => integration.id);
+
+        if (enabledIntegrationIds.length === 0) {
+          return { failing: false, count: 0, postingSyncEnabled: false };
+        }
+
+        const journals = await db
+          .selectFrom("journal")
+          .select(["id", "reversalOfId", "sourceType"])
+          .where("companyId", "=", companyId)
+          .where("status", "in", [...GL_JOURNAL_STATUSES])
+          .where("postingDate", ">=", startDate)
+          .where("postingDate", "<=", endDate)
+          .orderBy("id", "asc")
+          .execute();
+        const sales = await db
+          .selectFrom("salesInvoice")
+          .select("id")
+          .where("companyId", "=", companyId)
+          .where("status", "not in", ["Draft", "Pending"])
+          .where("postingDate", ">=", startDate)
+          .where("postingDate", "<=", endDate)
+          .orderBy("id", "asc")
+          .execute();
+        const purchases = await db
+          .selectFrom("purchaseInvoice")
+          .select("id")
+          .where("companyId", "=", companyId)
+          .where("status", "not in", ["Draft", "Pending"])
+          .where("postingDate", ">=", startDate)
+          .where("postingDate", "<=", endDate)
+          .orderBy("id", "asc")
+          .execute();
+        const memos = await db
+          .selectFrom("memo")
+          .select(["id", "customerId", "supplierId"])
+          .where("companyId", "=", companyId)
+          .where("status", "in", ["Posted", "Voided"])
+          .where("postingDate", ">=", startDate)
+          .where("postingDate", "<=", endDate)
+          .orderBy("id", "asc")
+          .execute();
+        const payments = await db
+          .selectFrom("payment")
+          .select("id")
+          .where("companyId", "=", companyId)
+          .where("status", "in", ["Posted", "Voided"])
+          .where("postingDate", ">=", startDate)
+          .where("postingDate", "<=", endDate)
+          .orderBy("id", "asc")
+          .execute();
+
+        const pushes = {
+          journalEntry: journals
+            .filter((row) => row.sourceType !== "Historical")
+            .map((row) =>
+              row.reversalOfId ? `${row.reversalOfId}:reversal` : row.id
+            ),
+          invoice: sales.map((row) => row.id),
+          bill: purchases.map((row) => row.id),
+          creditMemo: memos
+            .filter((row) => row.customerId)
+            .map((row) => row.id),
+          supplierCredit: memos
+            .filter((row) => row.supplierId)
+            .map((row) => row.id),
+          payment: payments.map((row) => row.id)
+        };
+
+        const paymentSet = new Set(pushes.payment);
+        const refusedLinks: {
+          integration: string;
+          paymentId: string;
+          externalId: string;
+        }[] = [];
+        if (paymentSet.size > 0) {
+          const refusedPulls = await db
+            .selectFrom("accountingSyncOperation")
+            .select("entityId")
+            .distinct()
+            .where("companyId", "=", companyId)
+            .where("integration", "in", enabledIntegrationIds)
+            .where("entityType", "=", "payment")
+            .where("direction", "=", "pull-from-accounting")
+            .where("status", "in", [...REFUSED_SYNC_STATUSES])
+            .execute();
+          const refusedExternalIds = refusedPulls.map((row) => row.entityId);
+          for (const batch of chunkArray(refusedExternalIds, 100)) {
+            const mapped = await db
+              .selectFrom("externalIntegrationMapping")
+              .select(["integration", "entityId", "externalId"])
+              .where("companyId", "=", companyId)
+              .where("integration", "in", enabledIntegrationIds)
+              .where("entityType", "=", "payment")
+              .where("externalId", "in", batch)
+              .orderBy("id", "asc")
+              .execute();
+            for (const { integration, entityId, externalId } of mapped) {
+              const [paymentId] = entityId.split(":");
+              if (externalId && paymentId && paymentSet.has(paymentId)) {
+                refusedLinks.push({ integration, paymentId, externalId });
+              }
+            }
+          }
+        }
+
+        const ids = new Set(Object.values(pushes).flat());
+        for (const link of refusedLinks) ids.add(link.externalId);
+        const latest = new Map<string, Enums["syncOperationStatus"]>();
+        const entityTypes = Object.keys(pushes);
+        for (const batch of chunkArray([...ids], 100)) {
+          const ops = await db
+            .selectFrom("accountingSyncOperation")
+            .select([
+              "integration",
+              "direction",
+              "entityType",
+              "entityId",
+              "status"
+            ])
+            .where("companyId", "=", companyId)
+            .where("integration", "in", enabledIntegrationIds)
+            .where("entityType", "in", entityTypes)
+            .where("entityId", "in", batch)
+            .orderBy("createdAt", "desc")
+            .orderBy("id", "desc")
+            .execute();
+          for (const row of ops) {
+            const key = `${row.integration}:${row.direction}:${row.entityType}:${row.entityId}`;
+            if (!latest.has(key)) latest.set(key, row.status);
+          }
+        }
+
+        const undelivered = new Set<string>();
+        for (const [type, entityIds] of Object.entries(pushes)) {
+          for (const id of entityIds) {
+            const entity = `${type}:${id}`;
+            const blocked = enabledIntegrationIds.some((integration) => {
+              const status = latest.get(
+                `${integration}:push-to-accounting:${entity}`
+              );
+              if (!status) return type === "journalEntry";
+              return type === "journalEntry"
+                ? !TERMINAL_SYNC_OPERATION_STATUSES.has(status)
+                : REFUSED_SYNC_STATUSES.has(status);
+            });
+            if (blocked) undelivered.add(entity);
+          }
+        }
+        for (const { integration, externalId, paymentId } of refusedLinks) {
+          const status = latest.get(
+            `${integration}:pull-from-accounting:payment:${externalId}`
+          );
+          if (status && REFUSED_SYNC_STATUSES.has(status)) {
+            undelivered.add(`payment:${paymentId}`);
+          }
+        }
+
+        return {
+          failing: undelivered.size > 0,
+          count: undelivered.size,
+          postingSyncEnabled: true
+        };
+      });
+    } catch (error) {
+      getLogger("erp", "accounting", "period-close").error(
+        "Failed to read external accounting sync evidence",
+        { companyId, startDate, endDate, error }
+      );
+      return { failing: true, count: 1, postingSyncEnabled: true };
+    }
+  };
+
+  const readExternalGlSync = () =>
+    db.isTransaction
+      ? readExternalGlSyncFromDb()
+      : getPeriodExternalGlSyncReadiness(client, companyId, startDate, endDate);
+
+  // Inside a transaction, keep queries sequential on the single PG connection
+  // so errors and savepoints never interleave across concurrent commands.
   const [
     draftJournals,
-    journalsInPeriod,
+    unbalancedCount,
     draftDepreciationRuns,
-    unmatchedIC,
+    unmatchedIcCount,
     pendingReceipts,
     pendingShipments,
     pendingSalesInvoices,
     pendingPurchaseInvoices,
     pendingPayments,
     pendingMemos,
-    externalGlSync
-  ] = await Promise.all([
-    client
-      .from("journal")
-      .select("id, journalEntryId, status", { count: "exact" })
-      .eq("companyId", companyId)
-      .eq("status", "Draft")
-      .gte("postingDate", startDate)
-      .lte("postingDate", endDate)
-      .order("journalEntryId", { ascending: true })
-      .limit(UNPOSTED_DOCUMENT_LIMIT),
-    client
-      .from("journalEntries")
-      .select("id, journalEntryId, totalDebits, totalCredits")
-      .eq("companyId", companyId)
-      .eq("status", "Posted")
-      .gte("postingDate", startDate)
-      .lte("postingDate", endDate),
-    // Draft depreciation runs ending in the period: they hold depreciation
-    // that is not posted yet, so the preview does not count it again.
-    client
-      .from("depreciationRun")
-      .select("id, depreciationRunId, periodEnd, depreciationRunLine(amount)")
-      .eq("companyId", companyId)
-      .eq("status", "Draft")
-      .gte("periodEnd", startDate)
-      .lte("periodEnd", endDate)
-      .order("depreciationRunId"),
-    client
-      .from("intercompanyTransaction")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "Unmatched")
-      .or(`sourceCompanyId.eq.${companyId},targetCompanyId.eq.${companyId}`),
-    // Un-posted operational documents that threaten this period. Draft/Pending
-    // are the pre-posting states for receipts, shipments and invoices; Posted
-    // (or Open/Submitted for invoices) and Voided are terminal. Rows are fetched
-    // (not just counted) so the checklist can list them; counts stay exact even
-    // when rows are capped.
-    client
-      .from("receipt")
-      .select("id, receiptId, status", { count: "exact" })
-      .eq("companyId", companyId)
-      .in("status", ["Draft", "Pending"])
-      .or(unpostedDateFilter)
-      .order("receiptId", { ascending: true })
-      .limit(UNPOSTED_DOCUMENT_LIMIT),
-    client
-      .from("shipment")
-      .select("id, shipmentId, status", { count: "exact" })
-      .eq("companyId", companyId)
-      .in("status", ["Draft", "Pending"])
-      .or(unpostedDateFilter)
-      .order("shipmentId", { ascending: true })
-      .limit(UNPOSTED_DOCUMENT_LIMIT),
-    client
-      .from("salesInvoice")
-      .select("id, invoiceId, status", { count: "exact" })
-      .eq("companyId", companyId)
-      .in("status", ["Draft", "Pending"])
-      .or(unpostedDateFilter)
-      .order("invoiceId", { ascending: true })
-      .limit(UNPOSTED_DOCUMENT_LIMIT),
-    client
-      .from("purchaseInvoice")
-      .select("id, invoiceId, status", { count: "exact" })
-      .eq("companyId", companyId)
-      .in("status", ["Draft", "Pending"])
-      .or(unpostedDateFilter)
-      .order("invoiceId", { ascending: true })
-      .limit(UNPOSTED_DOCUMENT_LIMIT),
-    // Payments and credit/debit memos are payment-shaped operational documents
-    // with the same Draft -> Posted -> Voided lifecycle; post-payment/post-memo
-    // stamp postingDate the same way the other post-* functions do.
-    client
-      .from("payment")
-      .select("id, paymentId, status", { count: "exact" })
-      .eq("companyId", companyId)
-      .eq("status", "Draft")
-      .or(unpostedDateFilter)
-      .order("paymentId", { ascending: true })
-      .limit(UNPOSTED_DOCUMENT_LIMIT),
-    client
-      .from("memo")
-      .select("id, memoId, status, direction", { count: "exact" })
-      .eq("companyId", companyId)
-      .eq("status", "Draft")
-      .or(unpostedDateFilter)
-      .order("memoId", { ascending: true })
-      .limit(UNPOSTED_DOCUMENT_LIMIT),
-    getPeriodExternalGlSyncReadiness(client, companyId, startDate, endDate)
-  ]);
-
-  // Planned rows due on or before the period end that a Draft run holds.
-  // The preview counts only the rows no run holds. Not bounded below: an
-  // overdue row from an earlier period is still unrecognized revenue.
-  const heldRunRows = await fetchAllFromTable<{
-    amount: number;
-    run: {
-      id: string;
-      runId: string;
-      periodEnd: string;
-      type: RunType;
-    };
-  }>(
-    client,
-    "revenueRecognitionRunLine",
-    "amount, run:revenueRecognitionRun!revenueRecognitionRunLine_run_fkey!inner(id, runId, periodEnd, status, type), schedule:revenueRecognitionSchedule!revenueRecognitionRunLine_schedule_fkey!inner(scheduledDate, status)",
-    (query: any) =>
-      query
-        .eq("companyId", companyId)
-        .eq("run.status", "Draft")
-        .eq("schedule.status", "Planned")
-        .lte("schedule.scheduledDate", endDate)
-        .order("id")
-  );
+    externalGlSync,
+    heldRunRows
+  ] = db.isTransaction
+    ? ([
+        await readDraftJournals(),
+        await countUnbalancedJournals(db, companyId, startDate, endDate),
+        await readDraftDepreciationRuns(),
+        await readUnmatchedIcCount(),
+        await readPendingReceipts(),
+        await readPendingShipments(),
+        await readPendingSalesInvoices(),
+        await readPendingPurchaseInvoices(),
+        await readPendingPayments(),
+        await readPendingMemos(),
+        await readExternalGlSync(),
+        await readHeldRunRows()
+      ] as const)
+    : await Promise.all([
+        readDraftJournals(),
+        countUnbalancedJournals(db, companyId, startDate, endDate),
+        readDraftDepreciationRuns(),
+        readUnmatchedIcCount(),
+        readPendingReceipts(),
+        readPendingShipments(),
+        readPendingSalesInvoices(),
+        readPendingPurchaseInvoices(),
+        readPendingPayments(),
+        readPendingMemos(),
+        readExternalGlSync(),
+        readHeldRunRows()
+      ]);
 
   const runChecks = periodRunChecks({
     runPreview,
     heldRunRows,
     draftDepreciationRuns
   });
+
+  let unreconciledBanks = 0;
+  if (!externalGlSync.postingSyncEnabled) {
+    const bankCountRow = await requiredBankAccountsAtClose(
+      db,
+      companyId,
+      endDate
+    )
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      // A journal can still post after completion. Recheck the book and adjusted
+      // statement under the close lock, rounding each total once as in the workspace.
+      .where((eb) =>
+        eb.or([
+          eb("covered.statementDate", "is", null),
+          sql<boolean>`NOT EXISTS (
+        SELECT 1 FROM "company" c
+        JOIN "account" a ON a."companyGroupId" = c."companyGroupId" AND a.id = bank."glAccountId"
+        JOIN "currency" cur ON cur."companyGroupId" = c."companyGroupId" AND cur.code = bank."currencyCode"
+        CROSS JOIN LATERAL (
+          SELECT coalesce(sum(l.amount), 0) AS book,
+            coalesce(sum(l.amount) FILTER (WHERE
+              (bank."openingStatementDate" IS NULL OR j."postingDate" > bank."openingStatementDate" OR i.id IS NOT NULL)
+              AND cleared.id IS NULL), 0) AS outstanding
+          FROM "journalLine" l
+          JOIN "journal" j ON j."companyId" = l."companyId" AND j.id = l."journalId"
+          LEFT JOIN "accountingCutoverBankItem" i ON i."companyId" = l."companyId"
+            AND i."bankAccountId" = bank.id AND i."journalLineId" = l.id
+          LEFT JOIN "bankReconciliationMatchJournalLine" m ON m."companyId" = l."companyId" AND m."journalLineId" = l.id
+          LEFT JOIN "bankReconciliationMatch" g ON g."companyId" = m."companyId" AND g.id = m."matchId"
+          LEFT JOIN "bankReconciliation" cleared ON cleared."companyId" = g."companyId"
+            AND cleared.id = g."bankReconciliationId" AND cleared."statementDate" <= covered."statementDate"
+          WHERE l."companyId" = bank."companyId" AND l."accountId" = bank."glAccountId"
+            AND j.status IN (${sql.join(GL_JOURNAL_STATUSES)}) AND j."postingDate" <= covered."statementDate"
+        ) totals
+        WHERE c.id = bank."companyId"
+          AND round(totals.book, cur."decimalPlaces") =
+              round(totals.outstanding + covered."endingStatementBalance" *
+                CASE WHEN a.class = 'Liability' THEN -1 ELSE 1 END, cur."decimalPlaces")
+      )`
+        ])
+      )
+      .executeTakeFirstOrThrow();
+    unreconciledBanks = requireExactCount(
+      bankCountRow.count,
+      "unreconciled bank accounts"
+    );
+  }
 
   // Read last, and only in DCAA mode (see the helper).
   const timesheets = await getPeriodTimesheetReadiness(
@@ -5060,55 +7059,46 @@ export async function computePeriodReadiness(
         readShippedNotInvoiced()
       ]);
 
-  const unbalanced = (journalsInPeriod.data ?? []).filter(
-    (j) =>
-      !isBalanced(
-        Number(j.totalDebits ?? 0),
-        Number(j.totalCredits ?? 0),
-        JOURNAL_BALANCE_TOLERANCE
-      )
-  );
-
   const pendingPostings =
-    (pendingReceipts.count ?? 0) +
-    (pendingShipments.count ?? 0) +
-    (pendingSalesInvoices.count ?? 0) +
-    (pendingPurchaseInvoices.count ?? 0) +
-    (pendingPayments.count ?? 0) +
-    (pendingMemos.count ?? 0);
+    pendingReceipts.count +
+    pendingShipments.count +
+    pendingSalesInvoices.count +
+    pendingPurchaseInvoices.count +
+    pendingPayments.count +
+    pendingMemos.count;
 
   const unpostedDocuments: PeriodCloseUnpostedDocument[] = [
-    ...(pendingReceipts.data ?? []).map((d) => ({
+    ...pendingReceipts.rows.map((d) => ({
       documentType: "Receipt" as const,
       id: d.id,
       readableId: d.receiptId,
       status: d.status as string
     })),
-    ...(pendingShipments.data ?? []).map((d) => ({
+    ...pendingShipments.rows.map((d) => ({
       documentType: "Shipment" as const,
       id: d.id,
       readableId: d.shipmentId,
       status: d.status as string
     })),
-    ...(pendingSalesInvoices.data ?? []).map((d) => ({
+    ...pendingSalesInvoices.rows.map((d) => ({
       documentType: "Sales Invoice" as const,
       id: d.id,
       readableId: d.invoiceId,
       status: d.status as string
     })),
-    ...(pendingPurchaseInvoices.data ?? []).map((d) => ({
+    ...pendingPurchaseInvoices.rows.map((d) => ({
       documentType: "Purchase Invoice" as const,
       id: d.id,
       readableId: d.invoiceId,
       status: d.status as string
     })),
-    ...(pendingPayments.data ?? []).map((d) => ({
+    ...pendingPayments.rows.map((d) => ({
       documentType: "Payment" as const,
       id: d.id,
       readableId: d.paymentId,
       status: d.status as string
     })),
-    ...(pendingMemos.data ?? []).map((d) => ({
+    ...pendingMemos.rows.map((d) => ({
       documentType:
         d.direction === "Debit"
           ? ("Debit Memo" as const)
@@ -5119,14 +7109,13 @@ export async function computePeriodReadiness(
     }))
   ];
 
-  const draftJournalDocuments: PeriodCloseUnpostedDocument[] = (
-    draftJournals.data ?? []
-  ).map((d) => ({
-    documentType: "Journal Entry" as const,
-    id: d.id,
-    readableId: d.journalEntryId,
-    status: d.status as string
-  }));
+  const draftJournalDocuments: PeriodCloseUnpostedDocument[] =
+    draftJournals.rows.map((d) => ({
+      documentType: "Journal Entry" as const,
+      id: d.id,
+      readableId: d.journalEntryId,
+      status: d.status as string
+    }));
 
   const checks: PeriodReadinessCheck[] = [
     {
@@ -5141,39 +7130,39 @@ export async function computePeriodReadiness(
       autoCheckKey: "draft-journals",
       severity: "Blocker",
       label: "Draft journal entries dated in this period",
-      failing: (draftJournals.count ?? 0) > 0,
-      count: draftJournals.count ?? 0,
+      failing: draftJournals.count > 0,
+      count: draftJournals.count,
       documents: draftJournalDocuments
     },
     {
       autoCheckKey: "tb-balanced",
       severity: "Blocker",
-      label: "Posted journal entries with unequal debits and credits",
-      failing: unbalanced.length > 0,
-      count: unbalanced.length
+      label: "Journal entries or period totals with unequal debits and credits",
+      failing: unbalancedCount > 0,
+      count: unbalancedCount
     },
-    // Auto-pass only when NO accounting integration is connected:
-    // getPeriodExternalGlSyncReadiness returns failing false / count 0 with
-    // no active integration (posting sync is always-on when one exists).
-    // This evaluator MUST exist for the seeded "External GL sync complete"
-    // task (autoCheckKey "external-gl-sync") — an Auto task with no
-    // registered evaluator fails closed in evaluateCloseChecklist and would
-    // block every close.
     {
       autoCheckKey: "external-gl-sync",
       severity: "Blocker",
       label:
-        "Posted journal entries not yet delivered to the external accounting system",
+        "Posted journals and documents not yet delivered to the external accounting system",
       failing: externalGlSync.failing,
       count: externalGlSync.count
+    },
+    {
+      autoCheckKey: "bank-reconciliation-complete",
+      severity: "Blocker",
+      label: "Bank accounts not reconciled through period end",
+      failing: unreconciledBanks > 0,
+      count: unreconciledBanks
     },
     ...runChecks,
     {
       autoCheckKey: "unmatched-ic",
       severity: "Warning",
       label: "Unmatched intercompany transactions involving this company",
-      failing: (unmatchedIC.count ?? 0) > 0,
-      count: unmatchedIC.count ?? 0
+      failing: unmatchedIcCount > 0,
+      count: unmatchedIcCount
     },
     // This evaluator MUST exist for the seeded "Timesheets complete" task
     // (Government Contracting 5a): an Auto task with no evaluator fails closed.
@@ -5246,28 +7235,37 @@ export async function getPeriodCloseReadiness(
       error: period.error ?? { message: "Period not found" }
     };
   }
-  const { checks, blockers, warnings } = await computePeriodReadiness(
-    client,
-    db,
-    companyId,
-    period.data.startDate,
-    period.data.endDate,
-    await getPeriodRunPreview(client, db, {
-      ...args,
-      periodEnd: period.data.endDate
-    }),
-    await periodCloseEntitlements(companyId)
-  );
-  return { data: { checks, blockers, warnings }, error: null };
+  try {
+    const { checks, blockers, warnings } = await computePeriodReadiness(
+      client,
+      db,
+      companyId,
+      period.data.startDate,
+      period.data.endDate,
+      await getPeriodRunPreview(client, db, {
+        ...args,
+        periodEnd: period.data.endDate
+      }),
+      await periodCloseEntitlements(companyId)
+    );
+    return { data: { checks, blockers, warnings }, error: null };
+  } catch (err) {
+    return {
+      data: null,
+      error: {
+        message:
+          err instanceof Error
+            ? err.message
+            : "Failed to evaluate period close readiness"
+      }
+    };
+  }
 }
 
 // ---------------------------------------------------------------------------
 // NetSuite-style close checklist: company-level task definitions template +
 // per-period task instances, gating the period close.
 // ---------------------------------------------------------------------------
-
-const PERIOD_CLOSE_TASK_COLUMNS =
-  "id, companyId, accountingPeriodId, definitionId, name, taskType, autoCheckKey, sortOrder, required, severity, status, assigneeId, completedBy, completedAt, skippedReason, notes";
 
 const PERIOD_CLOSE_DEFINITION_COLUMNS =
   "id, companyId, name, taskType, autoCheckKey, sortOrder, required, severity, active, isSystem, defaultAssigneeId";
@@ -5328,15 +7326,34 @@ export function checklistTasksToCreate<T extends { id: string }>(
 }
 
 /**
+ * Whether a stored `Skipped` status satisfies Carbon's approved skip policy
+ * (`closeTaskChangeRefusal` + `skipCloseTask`): Blocker invariants can never
+ * be skipped, and non-Blocker skips require an explicit non-empty reason.
+ */
+function isApprovedSkippedCloseTask(
+  task: Pick<PeriodCloseTaskRow, "status" | "severity" | "skippedReason">,
+  checkSeverity: PeriodReadinessCheck["severity"] | null
+): boolean {
+  if (task.status !== "Skipped") return false;
+  if (task.severity === "Blocker" || checkSeverity === "Blocker") {
+    return false;
+  }
+  return Boolean(task.skippedReason?.trim());
+}
+
+/**
  * Pure: overlay live readiness onto tasks and decide whether the period can
- * close. An Auto task is Done when its evaluator passes (or has none), Open
- * when it fails; a manual Skip is preserved. Close is allowed only when every
- * required task resolves to Done/Skipped and no Blocker auto-check is failing.
+ * close. An Auto task is Done when its evaluator passes, Open when it fails or
+ * has no evaluator; an approved non-Blocker skip with a reason is preserved.
+ * Close is allowed only when every required task resolves to Done/Skipped,
+ * every mandatory check key is present and passing, and no Blocker auto-check
+ * is failing (even if its task row was deleted or deactivated).
  */
 export function evaluateCloseChecklist(
   tasks: PeriodCloseTaskRow[],
   checks: PeriodReadinessCheck[],
-  closeStatus: (typeof periodCloseStatuses)[number]
+  closeStatus: (typeof periodCloseStatuses)[number],
+  options: { mandatoryCheckKeys?: readonly string[] } = {}
 ): {
   tasks: PeriodCloseTaskView[];
   canClose: boolean;
@@ -5365,12 +7382,14 @@ export function evaluateCloseChecklist(
         failing: true,
         count: 0
       };
-      const effectiveStatus =
-        task.status === "Skipped"
-          ? "Skipped"
-          : autoCheck.failing
-            ? "Open"
-            : "Done";
+      const effectiveStatus = isApprovedSkippedCloseTask(
+        task,
+        autoCheck.severity
+      )
+        ? "Skipped"
+        : autoCheck.failing
+          ? "Open"
+          : "Done";
       return { ...task, autoCheck, effectiveStatus };
     }
     if (task.taskType === "Action" && task.name === LOCK_PERIOD_TASK_NAME) {
@@ -5378,25 +7397,59 @@ export function evaluateCloseChecklist(
         closeStatus === "Locked" || closeStatus === "Closed" ? "Done" : "Open";
       return { ...task, autoCheck: null, effectiveStatus };
     }
-    return { ...task, autoCheck: null, effectiveStatus: task.status };
+    const effectiveStatus =
+      task.status === "Skipped" && !isApprovedSkippedCloseTask(task, null)
+        ? "Open"
+        : task.status;
+    return { ...task, autoCheck: null, effectiveStatus };
   });
 
   const failingBlocker = views.find(
     (v) =>
-      v.autoCheck?.severity === "Blocker" &&
-      v.autoCheck.failing &&
-      v.effectiveStatus !== "Skipped"
+      (v.autoCheck?.severity === "Blocker" || v.severity === "Blocker") &&
+      v.autoCheck?.failing
   );
+
+  const attachedAutoKeys = new Set(
+    views
+      .filter((v) => v.taskType === "Auto" && v.autoCheckKey)
+      .map((v) => v.autoCheckKey as string)
+  );
+  const unattachedFailingBlocker = checks.find(
+    (c) =>
+      c.severity === "Blocker" &&
+      c.failing &&
+      !attachedAutoKeys.has(c.autoCheckKey)
+  );
+
+  const missingMandatoryKey = (options.mandatoryCheckKeys ?? []).find(
+    (key) => !checkByKey.has(key)
+  );
+  const failingMandatoryCheck = (options.mandatoryCheckKeys ?? [])
+    .map((key) => checkByKey.get(key))
+    .find((check): check is PeriodReadinessCheck => Boolean(check?.failing));
+
   const incomplete = views.find(
     (v) => v.required && v.effectiveStatus === "Open"
   );
 
-  const canClose = !failingBlocker && !incomplete;
+  const canClose =
+    !failingBlocker &&
+    !unattachedFailingBlocker &&
+    !missingMandatoryKey &&
+    !failingMandatoryCheck &&
+    !incomplete;
   const blockingReason = failingBlocker
     ? `"${failingBlocker.name}" has unresolved blocking issues`
-    : incomplete
-      ? `Task "${incomplete.name}" is not complete`
-      : null;
+    : unattachedFailingBlocker
+      ? `"${unattachedFailingBlocker.label}" has unresolved blocking issues`
+      : missingMandatoryKey
+        ? `Mandatory close check "${missingMandatoryKey}" did not run`
+        : failingMandatoryCheck
+          ? `"${failingMandatoryCheck.label}" has unresolved blocking issues`
+          : incomplete
+            ? `Task "${incomplete.name}" is not complete`
+            : null;
 
   // Auto tasks whose derived state differs from what is persisted get flushed
   // to the DB at close time.
@@ -5432,8 +7485,48 @@ export async function getPeriodCloseChecklist(
   );
 }
 
+async function selectPeriodCloseTasks(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  periodId: string
+): Promise<PeriodCloseTaskRow[]> {
+  const rows = await db
+    .selectFrom("periodCloseTask")
+    .select([
+      "id",
+      "companyId",
+      "accountingPeriodId",
+      "definitionId",
+      "name",
+      "taskType",
+      "autoCheckKey",
+      "sortOrder",
+      "required",
+      "severity",
+      "status",
+      "assigneeId",
+      "completedBy",
+      "completedAt",
+      "skippedReason",
+      "notes"
+    ])
+    .where("companyId", "=", companyId)
+    .where("accountingPeriodId", "=", periodId)
+    .orderBy("sortOrder", "asc")
+    .orderBy("id", "asc")
+    .execute();
+  return rows.map((row) => ({
+    ...row,
+    taskType: row.taskType as (typeof periodCloseTaskTypes)[number],
+    severity: row.severity as (typeof periodCloseTaskSeverities)[number] | null,
+    status: row.status as (typeof periodCloseTaskStatuses)[number]
+  }));
+}
+
 /** `getPeriodCloseChecklist` with the run previewer and the entitlements
- *  passed in. */
+ *  passed in. When called with an active Kysely transaction (`trx`), every
+ *  period, definition, task instantiation, and readiness query executes on
+ *  that transaction handle. */
 export async function loadPeriodCloseChecklist(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -5442,93 +7535,141 @@ export async function loadPeriodCloseChecklist(
   previewRuns: PeriodRunPreviewer,
   entitlements: PeriodCloseEntitlements = {}
 ) {
-  const period = await getAccountingPeriodById(client, periodId, companyId);
-  if (period.error || !period.data) {
+  try {
+    const periodRow = await db
+      .selectFrom("accountingPeriod")
+      .select([
+        "id",
+        "startDate",
+        "endDate",
+        "closeStatus",
+        "fiscalYear",
+        "periodNumber"
+      ])
+      .where("id", "=", periodId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!periodRow) {
+      return {
+        data: null,
+        error: { message: "Period not found" }
+      };
+    }
+
+    const readDefinitions = async (): Promise<
+      PeriodCloseTaskDefinitionRow[]
+    > => {
+      const rows = await db
+        .selectFrom("periodCloseTaskDefinition")
+        .select([
+          "id",
+          "companyId",
+          "name",
+          "taskType",
+          "autoCheckKey",
+          "sortOrder",
+          "required",
+          "severity",
+          "active",
+          "isSystem",
+          "defaultAssigneeId"
+        ])
+        .where("companyId", "=", companyId)
+        .where("active", "=", true)
+        .orderBy("sortOrder", "asc")
+        .orderBy("id", "asc")
+        .execute();
+      return rows.map((row) => ({
+        ...row,
+        taskType: row.taskType as (typeof periodCloseTaskTypes)[number],
+        severity: row.severity as
+          | (typeof periodCloseTaskSeverities)[number]
+          | null
+      }));
+    };
+
+    const [definitions, initialTasks] = db.isTransaction
+      ? ([
+          await readDefinitions(),
+          await selectPeriodCloseTasks(db, companyId, periodId)
+        ] as const)
+      : await Promise.all([
+          readDefinitions(),
+          selectPeriodCloseTasks(db, companyId, periodId)
+        ]);
+
+    let tasks = initialTasks;
+    const toCreate = checklistTasksToCreate(definitions, tasks);
+    if (toCreate.length > 0) {
+      // The unique (companyId, accountingPeriodId, definitionId) key makes a
+      // concurrent instantiation a no-op rather than a duplicate-row error.
+      await db
+        .insertInto("periodCloseTask")
+        .values(
+          toCreate.map((d) => ({
+            companyId,
+            accountingPeriodId: periodId,
+            definitionId: d.id,
+            name: d.name,
+            taskType: d.taskType,
+            autoCheckKey: d.autoCheckKey,
+            sortOrder: d.sortOrder,
+            required: d.required,
+            severity: d.severity,
+            status: "Open",
+            assigneeId: d.defaultAssigneeId ?? null,
+            createdBy: "system"
+          }))
+        )
+        .onConflict((oc) =>
+          oc
+            .columns(["companyId", "accountingPeriodId", "definitionId"])
+            .doNothing()
+        )
+        .execute();
+
+      tasks = await selectPeriodCloseTasks(db, companyId, periodId);
+    }
+
+    const periodStart = String(periodRow.startDate);
+    const periodEnd = String(periodRow.endDate);
+    const readiness = await computePeriodReadiness(
+      client,
+      db,
+      companyId,
+      periodStart,
+      periodEnd,
+      await previewRuns(periodEnd),
+      entitlements
+    );
+
+    const evaluated = evaluateCloseChecklist(
+      tasks,
+      readiness.checks,
+      periodRow.closeStatus as (typeof periodCloseStatuses)[number],
+      { mandatoryCheckKeys: MANDATORY_PERIOD_CLOSE_CHECK_KEYS }
+    );
+    evaluated.tasks.sort((a, b) => a.sortOrder - b.sortOrder);
+
+    return {
+      data: {
+        ...evaluated,
+        readiness: {
+          blockers: readiness.blockers,
+          warnings: readiness.warnings
+        }
+      },
+      error: null
+    };
+  } catch (err) {
     return {
       data: null,
-      error: period.error ?? { message: "Period not found" }
+      error: {
+        message:
+          err instanceof Error ? err.message : "Failed to load close checklist"
+      }
     };
   }
-
-  const [defsRes, tasksRes] = await Promise.all([
-    (client as any)
-      .from("periodCloseTaskDefinition")
-      .select(PERIOD_CLOSE_DEFINITION_COLUMNS)
-      .eq("companyId", companyId)
-      .eq("active", true)
-      .order("sortOrder", { ascending: true }),
-    (client as any)
-      .from("periodCloseTask")
-      .select(PERIOD_CLOSE_TASK_COLUMNS)
-      .eq("companyId", companyId)
-      .eq("accountingPeriodId", periodId)
-  ]);
-  if (defsRes.error) return { data: null, error: defsRes.error };
-  if (tasksRes.error) return { data: null, error: tasksRes.error };
-
-  const definitions = (defsRes.data ?? []) as PeriodCloseTaskDefinitionRow[];
-  let tasks = (tasksRes.data ?? []) as PeriodCloseTaskRow[];
-
-  const toCreate = checklistTasksToCreate(definitions, tasks);
-  if (toCreate.length > 0) {
-    const rows = toCreate.map((d) => ({
-      companyId,
-      accountingPeriodId: periodId,
-      definitionId: d.id,
-      name: d.name,
-      taskType: d.taskType,
-      autoCheckKey: d.autoCheckKey,
-      sortOrder: d.sortOrder,
-      required: d.required,
-      severity: d.severity,
-      status: "Open",
-      assigneeId: d.defaultAssigneeId ?? null,
-      createdBy: "system"
-    }));
-    // The unique (companyId, accountingPeriodId, definitionId) key makes a
-    // concurrent instantiation a no-op rather than a duplicate-row error.
-    const inserted = await (client as any)
-      .from("periodCloseTask")
-      .upsert(rows, {
-        onConflict: "companyId, accountingPeriodId, definitionId",
-        ignoreDuplicates: true
-      })
-      .select("id");
-    if (inserted.error) return { data: null, error: inserted.error };
-
-    const reload = await (client as any)
-      .from("periodCloseTask")
-      .select(PERIOD_CLOSE_TASK_COLUMNS)
-      .eq("companyId", companyId)
-      .eq("accountingPeriodId", periodId);
-    if (reload.error) return { data: null, error: reload.error };
-    tasks = (reload.data ?? []) as PeriodCloseTaskRow[];
-  }
-
-  const readiness = await computePeriodReadiness(
-    client,
-    db,
-    companyId,
-    period.data.startDate,
-    period.data.endDate,
-    await previewRuns(period.data.endDate),
-    entitlements
-  );
-
-  const evaluated = evaluateCloseChecklist(
-    tasks,
-    readiness.checks,
-    period.data.closeStatus
-  );
-  evaluated.tasks.sort((a, b) => a.sortOrder - b.sortOrder);
-
-  return {
-    data: {
-      ...evaluated,
-      readiness: { blockers: readiness.blockers, warnings: readiness.warnings }
-    },
-    error: null
-  };
 }
 
 async function getPeriodCloseTaskById(
@@ -5905,11 +8046,7 @@ export async function getPaymentTermsList(
  */
 export async function updateDefaultAccounts(
   client: SupabaseClient<Database>,
-  defaultAccounts: Omit<
-    z.infer<typeof defaultAccountValidator>,
-    "warrantyExpenseAccount"
-  > & {
-    warrantyExpenseAccount?: string;
+  defaultAccounts: z.infer<typeof defaultAccountValidator> & {
     companyId: string;
     updatedBy: string;
   }
@@ -5927,21 +8064,31 @@ export async function updateDefaultAccounts(
       value === "" ? null : value
     ])
   ) as Database["public"]["Tables"]["accountDefault"]["Update"];
-  return client
+  // Leave legacy selections alone on unrelated edits, even if another user
+  // corrects one between the read and this write.
+  for (const role of validation.unchanged ?? []) delete row[role];
+  let update = client
     .from("accountDefault")
     .update(row)
     .eq("companyId", defaultAccounts.companyId);
+  // An older caller omits Shipping. Its Sales choice is valid only against the Shipping we checked.
+  if (defaultAccounts.salesShippingRevenueAccount === undefined) {
+    update = update.eq("salesShippingRevenueAccount", validation.shippingId);
+  }
+  const { error } = await requireAffected(update.select("companyId"));
+  return { data: null, error };
 }
 
-/** Validate the effective shipping mapping before either defaults section saves. */
+/** Validate Sales, Shipping and changed bank and Equity defaults against the company's chart. */
 export async function validateDefaultIncomeAccounts(
   client: SupabaseClient<Database>,
   defaultAccounts: Pick<
     z.infer<typeof defaultIncomeAcountValidator>,
     "salesAccount" | "salesShippingRevenueAccount"
-  > & {
-    companyId: string;
-  }
+  > &
+    Partial<Record<(typeof BANK_AND_EQUITY_DEFAULTS)[number], string>> & {
+      companyId: string;
+    }
 ) {
   const [company, stored] = await Promise.all([
     client
@@ -5951,9 +8098,8 @@ export async function validateDefaultIncomeAccounts(
       .single(),
     getDefaultAccounts(client, defaultAccounts.companyId)
   ]);
-  if (company.error || stored.error) {
-    return { error: company.error ?? stored.error };
-  }
+  if (company.error) return { error: company.error };
+  if (stored.error) return { error: stored.error };
   if (!company.data?.companyGroupId || !stored.data) {
     return { error: { message: "Company account defaults not found" } };
   }
@@ -5968,19 +8114,28 @@ export async function validateDefaultIncomeAccounts(
       }
     };
   }
-  const account = await client
+  const unchanged = BANK_AND_EQUITY_DEFAULTS.filter(
+    (role) => defaultAccounts[role] === stored.data[role]
+  );
+  const changes = BANK_AND_EQUITY_DEFAULTS.flatMap((role) => {
+    const id = defaultAccounts[role];
+    return id && !unchanged.includes(role) ? [{ role, id }] : [];
+  });
+  const accounts = await client
     .from("account")
-    .select("id, active, isGroup, class, incomeBalance")
-    .eq("id", shippingId)
+    .select("id, active, isGroup, class, incomeBalance, accountType")
     .eq("companyGroupId", company.data.companyGroupId)
-    .maybeSingle();
-  if (account.error) return { error: account.error };
+    .in("id", [
+      ...new Set([
+        shippingId,
+        defaultAccounts.salesAccount,
+        ...changes.map(({ id }) => id)
+      ])
+    ]);
+  if (accounts.error) return { error: accounts.error };
+  const byId = indexBy(accounts.data, (account) => account.id);
   if (
-    !account.data ||
-    account.data.active !== true ||
-    account.data.isGroup !== false ||
-    account.data.class !== "Revenue" ||
-    account.data.incomeBalance !== "Income Statement"
+    defaultAccountError("salesShippingRevenueAccount", byId.get(shippingId))
   ) {
     return {
       error: {
@@ -5989,7 +8144,29 @@ export async function validateDefaultIncomeAccounts(
       }
     };
   }
-  return { error: null };
+  if (
+    defaultAccountError("salesAccount", byId.get(defaultAccounts.salesAccount))
+  ) {
+    return {
+      error: {
+        message:
+          "Sales must be an active Revenue leaf account in this company group"
+      }
+    };
+  }
+  for (const { role, id } of changes) {
+    const error = defaultAccountError(role, byId.get(id));
+    if (error) {
+      const required =
+        error === "invalid-bank-account" ? "Bank or Cash" : "Equity";
+      return {
+        error: {
+          message: `Select an active ${required} posting account in this company group for ${ROLE_NAMES[role]}.`
+        }
+      };
+    }
+  }
+  return { error: null, unchanged, shippingId };
 }
 
 export async function updateFiscalYearSettings(
@@ -6017,7 +8194,7 @@ export async function upsertAccount(
     | (Omit<z.infer<typeof accountValidator>, "id" | "isGroup"> & {
         isGroup?: boolean;
         id: string;
-        companyGroupId?: string;
+        companyGroupId: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
       })
@@ -6026,18 +8203,21 @@ export async function upsertAccount(
     return client.from("account").insert([account]).select("*").single();
   }
   // `allowability` is NOT NULL: an update without it keeps the stored value.
-  const {
-    companyGroupId: _companyGroupId,
-    allowability,
-    ...accountUpdate
-  } = account;
+  const { companyGroupId, allowability, cashFlowCategory, ...accountUpdate } =
+    account;
   return client
     .from("account")
     .update({
       ...sanitize(accountUpdate),
+      cashFlowCategory:
+        account.isGroup || account.incomeBalance === "Income Statement"
+          ? null
+          : cashFlowCategory,
       ...(allowability ? { allowability } : {})
     })
     .eq("id", account.id)
+    .eq("companyGroupId", companyGroupId)
+    .eq("isSystem", false)
     .select("id")
     .single();
 }
@@ -6911,7 +9091,10 @@ export function translateBalances(
         error: `Invalid ${account.consolidatedRate ?? "Current"} consolidation rate for account ${account.id}`
       };
     }
-    const translatedBalance = round(localBalance * exchangeRate);
+    const translatedBalance = translatedReportAmount(
+      localBalance,
+      exchangeRate
+    );
 
     rows.push({
       accountId: account.id,
@@ -7066,7 +9249,10 @@ export async function getConsolidatedBalances(
     for (const row of translation.data) {
       const existing = translationByAccount.get(row.accountId);
       if (existing) {
-        existing.translatedBalance += Number(row.translatedBalance);
+        existing.translatedBalance = sumDecimals([
+          existing.translatedBalance,
+          Number(row.translatedBalance)
+        ]);
       } else {
         translationByAccount.set(row.accountId, {
           translatedBalance: Number(row.translatedBalance),
@@ -7077,7 +9263,7 @@ export async function getConsolidatedBalances(
   }
 
   // Sum CTA across all companies
-  const totalCta = translations.reduce((sum, t) => sum + t.cta, 0);
+  const totalCta = sumDecimals(translations.map((t) => t.cta));
 
   // Merge all company balances into one set of accounts, summing balances
   const accountMap = new Map<
@@ -7096,9 +9282,18 @@ export async function getConsolidatedBalances(
     for (const account of result.data) {
       const existing = accountMap.get(account.id);
       if (existing) {
-        existing.balance += account.balance ?? 0;
-        existing.balanceAtDate += account.balanceAtDate ?? 0;
-        existing.netChange += account.netChange ?? 0;
+        existing.balance = sumDecimals([
+          existing.balance,
+          account.balance ?? 0
+        ]);
+        existing.balanceAtDate = sumDecimals([
+          existing.balanceAtDate,
+          account.balanceAtDate ?? 0
+        ]);
+        existing.netChange = sumDecimals([
+          existing.netChange,
+          account.netChange ?? 0
+        ]);
       } else {
         accountMap.set(account.id, {
           balance: account.balance ?? 0,
@@ -11473,6 +13668,7 @@ export async function getAccountLedgerPage(
         })
   ]);
 
+  if (summary?.error) throw summary.error;
   if (ledger.error) {
     logger.error("Failed to load an account ledger page", {
       accountId,
@@ -12305,14 +14501,72 @@ export type DimensionEntityType =
   Database["public"]["Enums"]["dimensionEntityType"];
 
 /**
+ * Resolves and locks (`FOR SHARE`) the accounting period for a recognition run
+ * posting or later-period reclassification date inside `trx`. Open and Locked
+ * periods accept accounting run postings; a Closed period is rejected with the
+ * affected document IDs so the caller must reopen it or post an authorized
+ * adjustment.
+ */
+async function resolveRunDatePeriodInTransaction(
+  trx: KyselyTx,
+  args: {
+    companyId: string;
+    date: string;
+    runReadableId: string;
+    affectedDocuments: readonly string[];
+  }
+): Promise<{ id: string; postingDate: string }> {
+  const { companyId, date, runReadableId } = args;
+  const affected = [...new Set(args.affectedDocuments.filter(Boolean))];
+  const closedMessage = () =>
+    `Cannot post ${runReadableId}: the accounting period for ${date} is closed` +
+    (affected.length > 0
+      ? ` (affected documents: ${affected.join(", ")})`
+      : "") +
+    ". Reopen the period or post an authorized adjustment.";
+
+  const period = await trx
+    .selectFrom("accountingPeriod")
+    .select(["id", "closeStatus", "closedAt"])
+    .where("companyId", "=", companyId)
+    .where("startDate", "<=", date)
+    .where("endDate", ">=", date)
+    .orderBy("startDate")
+    .orderBy("id")
+    .forShare()
+    .executeTakeFirst();
+
+  if (period) {
+    if (period.closeStatus === "Closed" || period.closedAt !== null) {
+      throw new ValidationError({ message: closedMessage() });
+    }
+    return { id: period.id, postingDate: date };
+  }
+
+  try {
+    return await resolveAccountingPeriod(trx, companyId, date, "historical");
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      /accounting period is (closed|locked)/i.test(err.message)
+    ) {
+      throw new ValidationError({ message: closedMessage() });
+    }
+    throw err;
+  }
+}
+
+/**
  * Posts a Draft revenue recognition run as one journal per month its rows
  * fall in (`sourceType` 'Revenue Recognition'), each in that month's period —
  * the run's own when the month is Closed: two lines per schedule row, each
  * row's own debit/credit accounts, signed by account class. Stamps each row
  * with its month's journal, the run with the journal of its own period, and
- * flips both to Posted, all in one transaction. The route resolves the
- * periods (`resolveRunPostingPeriods`, `source: "accounting"`, so a Locked
- * period accepts them) and the dimension ids before calling.
+ * flips both to Posted, all in one transaction. When a service job's accrual
+ * posts after a later-period invoice already credited Service Revenue, posts
+ * one linked reclassification journal on the invoice's posting date (DR Service
+ * Revenue / CR Contract Assets) and stamps the accrual row so either event
+ * order produces identical period balances.
  */
 export async function postRevenueRecognitionRun(
   db: Kysely<KyselyDatabase>,
@@ -12339,7 +14593,13 @@ export async function postRevenueRecognitionRun(
     await lockContractPositions(trx, companyId);
     const run = await trx
       .selectFrom("revenueRecognitionRun")
-      .select(["id", "runId", "status", "periodEnd", "type"])
+      .select([
+        "id",
+        "runId",
+        "status",
+        sql<string>`"periodEnd"::text`.as("periodEnd"),
+        "type"
+      ])
       .where("id", "=", runId)
       .where("companyId", "=", companyId)
       .forUpdate()
@@ -12362,7 +14622,10 @@ export async function postRevenueRecognitionRun(
         "s.amount as scheduleAmount",
         "s.status as scheduleStatus",
         "s.id as scheduleId",
+        sql<string>`s."periodStart"::text`.as("periodStart"),
+        sql<string>`s."periodEnd"::text`.as("periodEnd"),
         sql<string>`s."scheduledDate"::text`.as("scheduledDate"),
+        "s.billedBySalesInvoiceLineId",
         "s.type",
         "s.debitAccountId",
         "s.creditAccountId",
@@ -12383,6 +14646,76 @@ export async function postRevenueRecognitionRun(
         `${runLabelSentence(run.type)} ${run.runId} has no lines`
       );
     }
+
+    // Lock affected service jobs and their Accrual schedules in stable ID
+    // order (after lockContractPositions and the run lock) before checking
+    // drift or planning later-period reclassifications.
+    const serviceJobIds = [
+      ...new Set(
+        rows
+          .map((row) => row.serviceJobId)
+          .filter((id): id is string => Boolean(id))
+      )
+    ].sort();
+    const serviceJobs =
+      serviceJobIds.length === 0
+        ? []
+        : await trx
+            .selectFrom("serviceJob as sj")
+            .innerJoin("company as co", "co.id", "sj.companyId")
+            .select([
+              "sj.id",
+              "sj.serviceJobId",
+              "sj.customerId",
+              "sj.locationId",
+              "sj.coverage",
+              "sj.status",
+              "sj.billingMethod",
+              "sj.laborBillRate",
+              "sj.fixedPrice",
+              "sj.estimateStatus",
+              "sj.salesInvoiceId",
+              sql<
+                string | null
+              >`(sj."completedAt" AT TIME ZONE co."timezone")::date::text`.as(
+                "completedOn"
+              )
+            ])
+            .where("sj.companyId", "=", companyId)
+            .where("sj.id", "in", serviceJobIds)
+            .orderBy("sj.id")
+            .forUpdate("sj")
+            .execute();
+    const allServiceAccruals =
+      serviceJobIds.length === 0
+        ? []
+        : await trx
+            .selectFrom("revenueRecognitionSchedule")
+            .select([
+              "id",
+              "serviceJobId",
+              "status",
+              "amount",
+              "debitAccountId",
+              "creditAccountId",
+              sql<string>`"periodStart"::text`.as("periodStart"),
+              sql<string>`"periodEnd"::text`.as("periodEnd"),
+              sql<string>`"scheduledDate"::text`.as("scheduledDate"),
+              "billedBySalesInvoiceLineId"
+            ])
+            .where("companyId", "=", companyId)
+            .where("serviceJobId", "in", serviceJobIds)
+            .where("type", "=", "Accrual")
+            .orderBy("id")
+            .forUpdate()
+            .execute();
+    const serviceJobInvoices =
+      serviceJobIds.length === 0
+        ? new Map<string, ServiceJobInvoiceFact[]>()
+        : await loadServiceJobInvoicesAndVoidDates(trx, {
+            companyId,
+            jobIds: serviceJobIds
+          });
 
     // A Draft is a snapshot of the schedule when it was proposed. Posting it
     // after a row it holds changed, or after another row fell due by its
@@ -12428,6 +14761,23 @@ export async function postRevenueRecognitionRun(
               )
             )
             .executeTakeFirst();
+    // A same-or-prior-period service invoice, void, or performance change
+    // occurring after a Draft service job accrual was synthesized changes the
+    // unbilled target as of `run.periodEnd`, so the Draft must be recalculated.
+    // Later-period invoices (postingDate > run.periodEnd) do NOT change the
+    // target as of `run.periodEnd` — they are settled via linked
+    // reclassification journals below.
+    const staleServiceBilling =
+      serviceJobs.length > 0 &&
+      (
+        await computeServiceJobUnbilledDeltas(trx, {
+          companyId,
+          periodEnd: run.periodEnd,
+          jobs: serviceJobs,
+          scheduleRows: allServiceAccruals,
+          invoicesByJob: serviceJobInvoices
+        })
+      ).length > 0;
     // Only a contract month's Deferral or Accrual row names its month row; a
     // Cost Relief or Loss Provision row is written with the line and no month
     // row by design.
@@ -12439,7 +14789,12 @@ export async function postRevenueRecognitionRun(
           row.customerContractLineId &&
           !row.customerContractRevenueId)
     );
-    if (unclaimed || unsynthesizedContractRevenue || drifted) {
+    if (
+      unclaimed ||
+      unsynthesizedContractRevenue ||
+      staleServiceBilling ||
+      drifted
+    ) {
       throw new RunOutOfDateError(
         `${runLabelSentence(run.type)} ${run.runId} is out of date with its schedule; recalculate it before posting`
       );
@@ -12614,23 +14969,7 @@ export async function postRevenueRecognitionRun(
             .where("sl.companyId", "=", companyId)
             .execute();
 
-    // Service job accruals reference the job, with its customer and location.
-    const serviceJobIds = [
-      ...new Set(
-        rows
-          .map((row) => row.serviceJobId)
-          .filter((id): id is string => Boolean(id))
-      )
-    ];
-    const serviceJobs =
-      serviceJobIds.length === 0
-        ? []
-        : await trx
-            .selectFrom("serviceJob")
-            .select(["id", "customerId", "locationId"])
-            .where("id", "in", serviceJobIds)
-            .where("companyId", "=", companyId)
-            .execute();
+    const serviceJobById = new Map(serviceJobs.map((job) => [job.id, job]));
 
     const sources: RecognitionSources = {
       invoiceLines: invoiceLineById,
@@ -12638,7 +14977,7 @@ export async function postRevenueRecognitionRun(
       contractLines: contractLineById,
       leases: new Map(leases.map((lease) => [lease.id, lease])),
       leaseAssets: new Map(leaseAssets.map((asset) => [asset.id, asset])),
-      serviceJobs: new Map(serviceJobs.map((job) => [job.id, job]))
+      serviceJobs: serviceJobById
     };
     // Throws when an account has no class.
     const { journals, runJournal } = buildRecognitionJournals({
@@ -12657,6 +14996,317 @@ export async function postRevenueRecognitionRun(
       ProjectElement: dimensionIds.projectElement,
       Supplier: dimensionIds.supplier
     };
+
+    // Guard every accrual posting date inside the transaction (FOR SHARE) so a
+    // period closed since resolveRunPostingPeriods rejects cleanly naming the
+    // affected documents.
+    for (const journal of journals) {
+      const journalScheduleIds = new Set(journal.scheduleIds);
+      const affectedDocs = [
+        run.runId,
+        ...rows
+          .filter((row) => journalScheduleIds.has(row.scheduleId))
+          .flatMap((row) => {
+            const job = row.serviceJobId
+              ? serviceJobById.get(row.serviceJobId)
+              : undefined;
+            return job ? [job.serviceJobId] : [];
+          })
+      ];
+      const verified = await resolveRunDatePeriodInTransaction(trx, {
+        companyId,
+        date: journal.postingDate,
+        runReadableId: run.runId,
+        affectedDocuments: affectedDocs
+      });
+      periodIdByDate.set(journal.postingDate, verified.id);
+    }
+
+    // Plan and validate later-period reclassifications for service job
+    // accruals whose invoices already posted after the accrual's period end
+    // (Invoice-first order). Validated before writing any journal so a closed
+    // target period rejects the entire run atomically with affected doc IDs.
+    type PlannedReclassJournal = {
+      invoiceId: string;
+      invoiceReadableId: string;
+      postingDate: string;
+      accountingPeriodId: string;
+      lines: RunJournal["lines"];
+    };
+    const plannedReclassByInvoice = new Map<string, PlannedReclassJournal>();
+    const scheduleStampsByScheduleId = new Map<string, string>();
+
+    if (serviceJobIds.length > 0) {
+      const defaults = await trx
+        .selectFrom("accountDefault")
+        .select("contractAssetAccount")
+        .where("companyId", "=", companyId)
+        .executeTakeFirst();
+      const contractAssetAccountIds = [
+        ...new Set(
+          [
+            defaults?.contractAssetAccount,
+            ...allServiceAccruals.map((row) => row.debitAccountId)
+          ].filter((id): id is string => Boolean(id))
+        )
+      ];
+      const settledCA = await loadServiceJobSettledContractAssets(trx, {
+        companyId,
+        serviceJobIds,
+        contractAssetAccountIds
+      });
+
+      const runScheduleIds = new Set(rows.map((row) => row.scheduleId));
+      const allAccrualsByJob = Map.groupBy(
+        allServiceAccruals,
+        (row) => row.serviceJobId ?? ""
+      );
+      const runRowsByJob = Map.groupBy(
+        rows.filter((row) => row.type === "Accrual" && row.serviceJobId),
+        (row) => row.serviceJobId!
+      );
+
+      for (const jobId of serviceJobIds) {
+        const job = serviceJobById.get(jobId);
+        const runJobRows = runRowsByJob.get(jobId) ?? [];
+        if (!job || runJobRows.length === 0) continue;
+
+        const minRunPeriodEnd = runJobRows.reduce(
+          (min, row) => (row.periodEnd < min ? row.periodEnd : min),
+          runJobRows[0]!.periodEnd
+        );
+        const allInvoicesOfJob = serviceJobInvoices.get(jobId) ?? [];
+        const laterInvoices = allInvoicesOfJob.filter(
+          (inv) =>
+            inv.status !== "Voided" &&
+            !inv.legacyFullBilling &&
+            inv.firstLineId !== null &&
+            inv.postingDate !== null &&
+            inv.postingDate > minRunPeriodEnd
+        );
+        if (laterInvoices.length === 0) continue;
+
+        // Project the job's Posted accrual set once this run commits.
+        const projectedPostedRows = (allAccrualsByJob.get(jobId) ?? [])
+          .filter(
+            (row) => row.status === "Posted" || runScheduleIds.has(row.id)
+          )
+          .sort(
+            (a, b) =>
+              a.scheduledDate.localeCompare(b.scheduledDate) ||
+              a.id.localeCompare(b.id)
+          );
+
+        // Account pair carried by this run's service job accrual rows.
+        const accountPairs: {
+          debitAccountId: string;
+          creditAccountId: string;
+          amount: number;
+        }[] = [];
+        for (const row of runJobRows) {
+          const existing = accountPairs.find(
+            (pair) =>
+              pair.debitAccountId === row.debitAccountId &&
+              pair.creditAccountId === row.creditAccountId
+          );
+          if (existing) {
+            existing.amount = round(existing.amount + Number(row.amount));
+          } else {
+            accountPairs.push({
+              debitAccountId: row.debitAccountId,
+              creditAccountId: row.creditAccountId,
+              amount: Number(row.amount)
+            });
+          }
+        }
+        const defaultPair = accountPairs[0]!;
+        const plannedSettledByInvoice = new Map<string, number>();
+
+        for (let invIndex = 0; invIndex < laterInvoices.length; invIndex++) {
+          const inv = laterInvoices[invIndex]!;
+          const invPostingDate = inv.postingDate!;
+
+          // Only accruals from strictly earlier periods (periodEnd < invDate)
+          // are settled by this later-period invoice.
+          const eligibleProjected = projectedPostedRows.filter(
+            (row) => row.periodEnd < invPostingDate
+          );
+          if (eligibleProjected.length === 0) continue;
+
+          const totalEligiblePosted = round(
+            eligibleProjected.reduce((sum, row) => sum + Number(row.amount), 0)
+          );
+          let settledUpToInv = 0;
+          for (const otherInv of allInvoicesOfJob) {
+            if (
+              otherInv.postingDate !== null &&
+              otherInv.postingDate <= invPostingDate
+            ) {
+              settledUpToInv = round(
+                settledUpToInv +
+                  (settledCA.byInvoiceAndJob.get(`${otherInv.id}|${jobId}`) ??
+                    0) +
+                  (plannedSettledByInvoice.get(otherInv.id) ?? 0)
+              );
+            }
+          }
+          const unsettled = round(totalEligiblePosted - settledUpToInv);
+          const invAlreadySettled = round(
+            (settledCA.byInvoiceAndJob.get(`${inv.id}|${jobId}`) ?? 0) +
+              (plannedSettledByInvoice.get(inv.id) ?? 0)
+          );
+          const invRemainingReclassifiable = round(
+            inv.billedBase - invAlreadySettled
+          );
+          const isFinalCloseOut =
+            job.salesInvoiceId === inv.id &&
+            job.status === "Invoiced" &&
+            invIndex === laterInvoices.length - 1;
+
+          let reclassAmount = 0;
+          if (isFinalCloseOut) {
+            if (unsettled > EPSILON) {
+              reclassAmount = unsettled;
+            } else if (unsettled < -EPSILON && invAlreadySettled > EPSILON) {
+              reclassAmount = round(Math.max(unsettled, -invAlreadySettled));
+            }
+          } else if (
+            unsettled > EPSILON &&
+            invRemainingReclassifiable > EPSILON
+          ) {
+            reclassAmount = round(
+              Math.min(unsettled, invRemainingReclassifiable)
+            );
+          } else if (unsettled < -EPSILON && invAlreadySettled > EPSILON) {
+            reclassAmount = round(Math.max(unsettled, -invAlreadySettled));
+          }
+          if (Math.abs(reclassAmount) < EPSILON) continue;
+
+          const reclassPeriod = await resolveRunDatePeriodInTransaction(trx, {
+            companyId,
+            date: invPostingDate,
+            runReadableId: run.runId,
+            affectedDocuments: [run.runId, job.serviceJobId, inv.invoiceId]
+          });
+
+          const entry = plannedReclassByInvoice.get(inv.id) ?? {
+            invoiceId: inv.id,
+            invoiceReadableId: inv.invoiceId,
+            postingDate: reclassPeriod.postingDate,
+            accountingPeriodId: reclassPeriod.id,
+            lines: []
+          };
+          plannedReclassByInvoice.set(inv.id, entry);
+
+          // Split across account pairs if defaults changed between months; in
+          // the normal single-pair case this emits one balanced DR/CR pair.
+          const activePairs =
+            accountPairs.length === 1
+              ? [{ ...defaultPair, amount: reclassAmount }]
+              : (() => {
+                  const allocations: {
+                    debitAccountId: string;
+                    creditAccountId: string;
+                    amount: number;
+                  }[] = [];
+                  let remaining = reclassAmount;
+                  for (const pair of accountPairs) {
+                    if (Math.abs(remaining) < EPSILON) break;
+                    if (
+                      (remaining > 0 && pair.amount > 0) ||
+                      (remaining < 0 && pair.amount < 0)
+                    ) {
+                      const share =
+                        remaining > 0
+                          ? round(Math.min(remaining, pair.amount))
+                          : round(Math.max(remaining, pair.amount));
+                      if (Math.abs(share) >= EPSILON) {
+                        allocations.push({ ...pair, amount: share });
+                        remaining = round(remaining - share);
+                      }
+                    }
+                  }
+                  if (Math.abs(remaining) >= EPSILON) {
+                    allocations.push({ ...defaultPair, amount: remaining });
+                  }
+                  return allocations;
+                })();
+
+          const ref = serviceJobReclassRef(run.id, jobId);
+          for (const alloc of activePairs) {
+            const magnitude = Math.abs(alloc.amount);
+            const revenueClass = classById.get(alloc.creditAccountId);
+            const assetClass = classById.get(alloc.debitAccountId);
+            if (!revenueClass || !assetClass) {
+              throw new Error(
+                `Account on the revenue schedule for ${job.serviceJobId} has no class`
+              );
+            }
+            const dimensions = {
+              Customer: job.customerId,
+              Location: job.locationId
+            };
+            entry.lines.push(
+              {
+                accountId: alloc.creditAccountId,
+                description: "Service revenue reclassified to contract assets",
+                amount:
+                  alloc.amount > 0
+                    ? toStoredAmount(magnitude, 0, revenueClass)
+                    : toStoredAmount(0, magnitude, revenueClass),
+                documentType: "Invoice",
+                documentId: inv.id,
+                documentLineReference: ref,
+                dimensions
+              },
+              {
+                accountId: alloc.debitAccountId,
+                description: "Contract assets settled against later invoice",
+                amount:
+                  alloc.amount > 0
+                    ? toStoredAmount(0, magnitude, assetClass)
+                    : toStoredAmount(magnitude, 0, assetClass),
+                documentType: "Invoice",
+                documentId: inv.id,
+                documentLineReference: ref,
+                dimensions
+              }
+            );
+          }
+
+          plannedSettledByInvoice.set(
+            inv.id,
+            round((plannedSettledByInvoice.get(inv.id) ?? 0) + reclassAmount)
+          );
+
+          // Stamp schedule rows covered by this reclassification so subsequent
+          // runs and invoice postings see them as settled.
+          const remainingUnsettled = round(unsettled - reclassAmount);
+          const unlinkedEligible = eligibleProjected.filter(
+            (row) =>
+              row.billedBySalesInvoiceLineId === null &&
+              !scheduleStampsByScheduleId.has(row.id)
+          );
+          if (isFinalCloseOut || remainingUnsettled <= EPSILON) {
+            for (const row of unlinkedEligible) {
+              scheduleStampsByScheduleId.set(row.id, inv.firstLineId!);
+            }
+          } else if (reclassAmount > EPSILON) {
+            let stampRemaining = reclassAmount;
+            for (const row of unlinkedEligible) {
+              const rowAmount = Number(row.amount);
+              if (rowAmount > 0 && rowAmount <= stampRemaining + EPSILON) {
+                scheduleStampsByScheduleId.set(row.id, inv.firstLineId!);
+                stampRemaining = round(stampRemaining - rowAmount);
+              } else if (rowAmount <= 0 && stampRemaining > EPSILON) {
+                scheduleStampsByScheduleId.set(row.id, inv.firstLineId!);
+                stampRemaining = round(stampRemaining - rowAmount);
+              }
+            }
+          }
+        }
+      }
+    }
 
     const written = new Map<
       (typeof journals)[number],
@@ -12725,6 +15375,60 @@ export async function postRevenueRecognitionRun(
           .where("id", "in", journal.lesseeScheduleLineIds)
           .where("companyId", "=", companyId)
           .execute();
+      }
+    }
+
+    // Post each linked later-period reclassification journal (one per invoice)
+    // and stamp the settled Posted accrual rows in the same transaction.
+    for (const planned of plannedReclassByInvoice.values()) {
+      if (planned.lines.length === 0) continue;
+      await insertPostedRunJournal(
+        trx,
+        {
+          description: `Revenue Recognition ${run.runId} reclass (${planned.invoiceReadableId})`,
+          sourceType: "Revenue Recognition",
+          lines: planned.lines
+        },
+        {
+          accountingPeriodId: planned.accountingPeriodId,
+          postingDate: planned.postingDate,
+          dimensionIds: recognitionDimensionIds,
+          companyId,
+          userId,
+          now
+        }
+      );
+    }
+    if (scheduleStampsByScheduleId.size > 0) {
+      const stampedPairs = [...scheduleStampsByScheduleId];
+      const stamped = await trx
+        .updateTable("revenueRecognitionSchedule")
+        .set({
+          billedBySalesInvoiceLineId: sql<string>`CASE "id" ${sql.join(
+            stampedPairs.map(
+              ([scheduleId, invoiceLineId]) =>
+                sql`WHEN ${scheduleId} THEN ${invoiceLineId}`
+            ),
+            sql` `
+          )} END`,
+          updatedBy: userId,
+          updatedAt: now
+        })
+        .where("companyId", "=", companyId)
+        .where(
+          "id",
+          "in",
+          stampedPairs.map(([scheduleId]) => scheduleId)
+        )
+        .where("type", "=", "Accrual")
+        .where("status", "=", "Posted")
+        .where("billedBySalesInvoiceLineId", "is", null)
+        .executeTakeFirst();
+      if (Number(stamped.numUpdatedRows) !== stampedPairs.length) {
+        throw new ConflictError({
+          message:
+            "A service job accrual changed while posting this recognition run; try again."
+        });
       }
     }
 
@@ -13171,6 +15875,9 @@ export async function reverseRevenueRecognitionRun(
       .select([
         "s.id",
         "s.journalId",
+        "s.type",
+        "s.serviceJobId",
+        "s.billedBySalesInvoiceLineId",
         "s.rentalLeaseScheduleLineId",
         "s.customerContractRevenueId",
         "s.leaseScheduleLineId",
@@ -13189,7 +15896,222 @@ export async function reverseRevenueRecognitionRun(
       )
     ];
 
-    await reverseRunJournals(trx, { journalIds, periods, companyId, userId });
+    // Any still-Posted later-period reclassification journals created by this
+    // run reverse alongside the run's period journals. Reclass journals already
+    // reversed by an invoice void are status = 'Reversed' and skipped so they
+    // are never double-reversed.
+    const reclassJournals = await trx
+      .selectFrom("journal as j")
+      .innerJoin("journalLine as l", (join) =>
+        join
+          .onRef("l.journalId", "=", "j.id")
+          .onRef("l.companyId", "=", "j.companyId")
+      )
+      .select([
+        "j.id",
+        sql<string>`j."postingDate"::text`.as("postingDate"),
+        "l.documentId as invoiceId"
+      ])
+      .where("j.companyId", "=", companyId)
+      .where("j.sourceType", "=", "Revenue Recognition")
+      .where("j.status", "=", "Posted")
+      .where("j.reversalOfId", "is", null)
+      .where(
+        "l.documentLineReference",
+        "like",
+        `service-job-reclass:${runId}:%`
+      )
+      .orderBy("j.id")
+      .forUpdate("j")
+      .execute();
+    const reclassedInvoiceIds = new Set(
+      reclassJournals
+        .map((row) => row.invoiceId)
+        .filter((id): id is string => Boolean(id))
+    );
+
+    // If a service job accrual in this run was settled directly by a later
+    // sales invoice (not by this run's own reclassification), reversing the
+    // run would leave Contract Assets negative: require voiding the invoice
+    // first.
+    const linkedServiceLineIds = [
+      ...new Set(
+        rows
+          .filter(
+            (row) =>
+              row.type === "Accrual" &&
+              row.serviceJobId &&
+              row.billedBySalesInvoiceLineId
+          )
+          .map((row) => row.billedBySalesInvoiceLineId!)
+      )
+    ];
+    const unlinkScheduleIds: string[] = [];
+    if (linkedServiceLineIds.length > 0) {
+      const linkedLines = await trx
+        .selectFrom("salesInvoiceLine as sil")
+        .innerJoin("salesInvoice as si", (join) =>
+          join
+            .onRef("si.id", "=", "sil.invoiceId")
+            .onRef("si.companyId", "=", "sil.companyId")
+        )
+        .select([
+          "sil.id as lineId",
+          "si.id as invoiceId",
+          "si.invoiceId as readableInvoiceId",
+          "si.status"
+        ])
+        .where("sil.companyId", "=", companyId)
+        .where("sil.id", "in", linkedServiceLineIds)
+        .execute();
+      const linkedByLineId = new Map(
+        linkedLines.map((line) => [line.lineId, line])
+      );
+      const blockingInvoices: string[] = [];
+      for (const row of rows) {
+        if (
+          row.type !== "Accrual" ||
+          !row.serviceJobId ||
+          !row.billedBySalesInvoiceLineId
+        ) {
+          continue;
+        }
+        const invoice = linkedByLineId.get(row.billedBySalesInvoiceLineId);
+        if (!invoice || invoice.status === "Voided") {
+          unlinkScheduleIds.push(row.id);
+        } else if (reclassedInvoiceIds.has(invoice.invoiceId)) {
+          unlinkScheduleIds.push(row.id);
+        } else {
+          blockingInvoices.push(invoice.readableInvoiceId);
+        }
+      }
+      if (blockingInvoices.length > 0) {
+        const uniqueBlocking = [...new Set(blockingInvoices)].sort();
+        throw new RunReversalError(
+          `Cannot reverse ${run.runId}: service job accrual was already settled by invoice ${uniqueBlocking.join(", ")}. Void the invoice before reversing this run.`
+        );
+      }
+    }
+
+    const uniqueReclassJournalIds = [
+      ...new Set(reclassJournals.map((row) => row.id))
+    ];
+    // A partial settlement credits Contract Assets without stamping a full schedule line.
+    // The position lock also covers invoice posting. This run's own reclasses reverse with it.
+    const serviceJobIds = [
+      ...new Set(
+        rows.flatMap((row) =>
+          row.type === "Accrual" && row.serviceJobId ? [row.serviceJobId] : []
+        )
+      )
+    ];
+    if (serviceJobIds.length) {
+      const accruals = await trx
+        .selectFrom("revenueRecognitionSchedule")
+        .select(["id", "serviceJobId", "amount", "debitAccountId"])
+        .where("companyId", "=", companyId)
+        .where("serviceJobId", "in", serviceJobIds)
+        .where("type", "=", "Accrual")
+        .where("status", "=", "Posted")
+        .execute();
+      const { byJob } = await loadServiceJobSettledContractAssets(trx, {
+        companyId,
+        serviceJobIds,
+        contractAssetAccountIds: accruals.flatMap((row) =>
+          row.debitAccountId ? [row.debitAccountId] : []
+        ),
+        excludeJournalIds: uniqueReclassJournalIds
+      });
+      const reversing = new Set(rows.map((row) => row.id));
+      const remaining = new Map<string, number>();
+      for (const row of accruals) {
+        if (!row.serviceJobId || reversing.has(row.id)) continue;
+        remaining.set(
+          row.serviceJobId,
+          (remaining.get(row.serviceJobId) ?? 0) + Number(row.amount)
+        );
+      }
+      for (const [job, settled] of byJob) {
+        if (settled > 0 && round(settled - (remaining.get(job) ?? 0)) > 0) {
+          throw new RunReversalError(
+            `Cannot reverse ${run.runId}: an invoice has already settled part of this service job accrual. Void the invoice before reversing this run.`
+          );
+        }
+      }
+    }
+    const effectivePeriods: RunPostingPeriods = new Map(periods);
+    const missingReclassDates = [
+      ...new Set(
+        reclassJournals
+          .map((row) => row.postingDate)
+          .filter((date) => !effectivePeriods.has(date))
+      )
+    ].sort();
+    if (missingReclassDates.length > 0) {
+      const [companyToday, existingPeriods] = await Promise.all([
+        getCompanyTimeZone(trx, companyId).then((tz) =>
+          datetime.today(tz).toString()
+        ),
+        trx
+          .selectFrom("accountingPeriod")
+          .select([
+            "id",
+            sql<string>`"startDate"::text`.as("startDate"),
+            sql<string>`"endDate"::text`.as("endDate"),
+            "closeStatus",
+            "closedAt"
+          ])
+          .where("companyId", "=", companyId)
+          .where(
+            "startDate",
+            "<=",
+            missingReclassDates[missingReclassDates.length - 1]!
+          )
+          .where("endDate", ">=", missingReclassDates[0]!)
+          .orderBy("startDate")
+          .orderBy("id")
+          .forShare()
+          .execute()
+      ]);
+      for (const reclassDate of missingReclassDates) {
+        const existingPeriod = existingPeriods.find(
+          (period) =>
+            period.startDate <= reclassDate && period.endDate >= reclassDate
+        );
+        if (
+          existingPeriod &&
+          existingPeriod.closeStatus !== "Closed" &&
+          existingPeriod.closedAt === null
+        ) {
+          effectivePeriods.set(reclassDate, {
+            accountingPeriodId: existingPeriod.id,
+            postingDate: reclassDate
+          });
+          continue;
+        }
+        const targetDate = existingPeriod ? companyToday : reclassDate;
+        const resolved = await resolveRunDatePeriodInTransaction(trx, {
+          companyId,
+          date: targetDate,
+          runReadableId: run.runId,
+          affectedDocuments: [run.runId]
+        });
+        effectivePeriods.set(reclassDate, {
+          accountingPeriodId: resolved.id,
+          postingDate: resolved.postingDate
+        });
+      }
+    }
+
+    const allJournalIdsToReverse = [
+      ...new Set([...journalIds, ...uniqueReclassJournalIds])
+    ];
+    await reverseRunJournals(trx, {
+      journalIds: allJournalIdsToReverse,
+      periods: effectivePeriods,
+      companyId,
+      userId
+    });
 
     const scheduleIds = rows.map((row) => row.id);
     if (scheduleIds.length > 0) {
@@ -13200,6 +16122,14 @@ export async function reverseRevenueRecognitionRun(
         .where("companyId", "=", companyId)
         .where("status", "in", revenueRecognitionScheduleStatus.from("Planned"))
         .execute();
+      if (unlinkScheduleIds.length > 0) {
+        await trx
+          .updateTable("revenueRecognitionSchedule")
+          .set({ billedBySalesInvoiceLineId: null, updatedBy: userId })
+          .where("id", "in", unlinkScheduleIds)
+          .where("companyId", "=", companyId)
+          .execute();
+      }
       await trx
         .updateTable("customerContractLedgerEntry")
         .set({ journalId: null })
@@ -15539,40 +18469,179 @@ const logger = getLogger("erp", "accounting", "apply-account-import");
 /** A trimmed, non-empty text value. */
 const text = () => z.string().trim().min(1);
 
-export const applyAccountImportInput = z.object({
-  chart: z
-    .array(
-      z.object({
-        line: z.number().int(),
-        number: text(),
-        name: text(),
-        class: z
-          .enum(["Asset", "Liability", "Equity", "Revenue", "Expense"])
-          .nullable(),
-        accountType: z
-          .enum(ACCOUNT_TYPES as [AccountType, ...AccountType[]])
-          .nullable(),
-        group: text()
-      })
-    )
-    .min(1)
-    .max(10000),
-  defaults: z
-    .array(
-      z.object({
-        line: z.number().int(),
-        key: text(),
-        number: text().nullable()
-      })
-    )
-    .min(1)
-    .max(2000),
+function csvRows<Row>(
+  parse: (csv: string) => {
+    rows: Row[] | null;
+    errors: { code: string }[] | null;
+  }
+) {
+  return z
+    .string()
+    .max(MAX_CHART_CSV_LENGTH)
+    .transform((csv, ctx) => {
+      const { rows, errors } = parse(csv);
+      if (rows) return rows;
+      ctx.addIssue({
+        code: "custom",
+        message: `Invalid CSV: ${errors?.[0]?.code}`
+      });
+      return z.NEVER;
+    });
+}
+
+const chartRows = z
+  .array(
+    z.object({
+      line: z.number().int(),
+      number: text(),
+      name: text(),
+      class: z.enum(accountClassTypes).nullable(),
+      accountType: z.enum(accountTypes).nullable(),
+      cashFlowCategory: cashFlowCategoryInput,
+      group: text()
+    })
+  )
+  .min(1)
+  .max(10000)
+  .refine(
+    (rows) => new Set(rows.map((row) => row.line)).size === rows.length,
+    "Each chart line must have its own line number"
+  );
+const defaultRows = z
+  .array(
+    z.object({
+      line: z.number().int(),
+      key: text(),
+      number: text().nullable()
+    })
+  )
+  .min(1)
+  .max(2000);
+
+const accountImportInput = z.object({
+  chart: chartRows.or(
+    csvRows<z.input<typeof chartRows>[number]>(parseChartCsv).pipe(chartRows)
+  ),
+  defaults: defaultRows.or(csvRows(parseDefaultsCsv).pipe(defaultRows)),
   resolutions: z.object({ targets: z.record(z.string(), z.number().int()) })
 });
 
-export type ApplyAccountImportResult = {
-  counts: { updated: number; created: number; merged: number; deleted: number };
-};
+/** Preview never writes, even when a caller supplies a confirmation. */
+export const previewAccountImportInput = accountImportInput.extend({
+  dryRun: z.literal(true).optional()
+});
+
+/** Require an explicit commit, never strip a caller's dry-run flag. */
+export const applyAccountImportInput = accountImportInput.extend({
+  dryRun: z.literal(false),
+  confirmationToken: text().max(128)
+});
+
+type ImportRows = z.output<typeof accountImportInput>;
+export class StaleConfirmation extends defineServiceError(
+  "StaleConfirmation",
+  "conflict"
+) {}
+
+export class HistoricalTrialBalanceMismatch extends defineServiceError(
+  "HistoricalTrialBalanceMismatch",
+  "rule"
+)<{
+  mismatches?: HistoricalTrialBalanceMismatchItem[];
+}> {}
+
+export class MigrationClearingUnbalanced extends defineServiceError(
+  "MigrationClearingUnbalanced",
+  "rule"
+) {}
+
+export class BankOpeningReconciliationMismatch extends defineServiceError(
+  "BankOpeningReconciliationMismatch",
+  "rule"
+) {}
+
+export class CutoverDateInvalid extends defineServiceError(
+  "CutoverDateInvalid",
+  "validation"
+) {}
+
+export class AlreadyActivated extends defineServiceError(
+  "AlreadyActivated",
+  "rule"
+) {}
+
+/** Bind the review to its caller, original state, exact inputs and resulting plan. */
+function chartConfirmation(
+  ctx: ServiceContext,
+  { chart, defaults, resolutions }: ImportRows,
+  before: AccountImportContext,
+  plan: AccountImportPlan
+) {
+  if (!SESSION_SECRET) throw new Error("Chart imports need SESSION_SECRET");
+  const key = hkdfSync(
+    "sha256",
+    SESSION_SECRET,
+    "carbon",
+    "account-import/1",
+    32
+  );
+  const digest = (value: unknown) =>
+    createHash("sha256").update(canonicalJson(value)).digest("hex");
+  return createHmac("sha256", key)
+    .update(
+      canonicalJson({
+        company: ctx.company,
+        actor: ctx.actor.type,
+        userId: ctx.auditUserId,
+        before: digest(before),
+        result: digest({ chart, defaults, resolutions, plan })
+      })
+    )
+    .digest("base64url");
+}
+
+/** Read the same company group and plan as the writer without moving accounts. */
+export async function previewAccountImport(
+  ctx: ServiceContext,
+  input: ImportRows
+) {
+  const state = await loadAccountImportContext(
+    ctx.asSystem.pg,
+    ctx.company.groupId,
+    ctx.company.id
+  );
+  if (!state.companies.some((c) => c.id === ctx.company.id)) {
+    throw new NotFoundError({ message: "Company not found" });
+  }
+  const plan = planAccountImport(
+    input.chart,
+    input.defaults,
+    state,
+    input.resolutions
+  );
+  return {
+    status: "preview" as const,
+    summary: chartImportCounts(plan),
+    errors: plan.errors,
+    confirmationToken: isApplicable(plan)
+      ? chartConfirmation(ctx, input, state, plan)
+      : null,
+    plan,
+    accounts: Object.fromEntries(
+      state.chart.map(({ id, number, name }) => [id, { number, name }])
+    ),
+    companies: state.companies
+  };
+}
+
+function chartImportCounts(plan: AccountImportPlan) {
+  return {
+    updated: plan.updates.length,
+    created: plan.creates.length,
+    merged: plan.merges.length,
+    deleted: plan.deletes.length
+  };
+}
 
 type ChartRow = z.infer<typeof applyAccountImportInput>["chart"][number];
 
@@ -15592,9 +18661,9 @@ async function repointReferences(
   // A pool account row that a merge would put on top of another (same pool,
   // account, dimension value and role) goes first; the target's own row stays.
   await sql`DELETE FROM "indirectPoolAccount" AS t
-    WHERE t."id" IN (
-      SELECT x."id" FROM (
-        SELECT r."id", ROW_NUMBER() OVER (
+    WHERE (t."id", t."companyId") IN (
+      SELECT x."id", x."companyId" FROM (
+        SELECT r."id", r."companyId", ROW_NUMBER() OVER (
           PARTITION BY r."companyId", r."indirectPoolId",
             COALESCE(m.target, r."accountId"),
             COALESCE(r."dimensionValueId", ''), r."role"
@@ -15652,15 +18721,15 @@ async function repointReferences(
   );
 }
 
+/** Only the reviewed plan can replace the group's chart. */
 export async function applyAccountImport(
-  ctx: ServiceContext,
-  raw: z.input<typeof applyAccountImportInput>
+  caller: ServiceContext,
+  input: z.output<typeof applyAccountImportInput>
 ) {
-  const { chart, defaults, resolutions } = applyAccountImportInput.parse(raw);
-  const db = ctx.asSystem.pg;
-  const companyId = ctx.company.id;
-  const userId = ctx.auditUserId;
-  return db.transaction().execute(async (trx) => {
+  const { chart, defaults, resolutions, confirmationToken } = input;
+  const companyId = caller.company.id;
+  const userId = caller.auditUserId;
+  return withTransaction(caller.asSystem.pg, async (trx) => {
     const company = await trx
       .selectFrom("company")
       .select("companyGroupId")
@@ -15675,13 +18744,26 @@ export async function applyAccountImport(
     // is applied. Settings first, in the order activation takes them.
     await sql`SELECT cs."id" FROM "companySettings" cs
         JOIN "company" c ON c."id" = cs."id"
-        WHERE c."companyGroupId" = ${groupId} FOR SHARE OF cs`.execute(trx);
-    await sql`SELECT "id" FROM "account" WHERE "companyGroupId" = ${groupId} FOR UPDATE`.execute(
+        WHERE c."companyGroupId" = ${groupId} ORDER BY cs."id" FOR SHARE OF cs`.execute(
       trx
     );
-    // Lets the charge and reimbursement guards accept the account change
-    // of a posted row, for this transaction only (20261013035046).
-    await sql`SELECT set_config('app.account_import', 'true', true)`.execute(
+    await sql`SELECT d."companyId" FROM "accountDefault" d
+        JOIN "company" c ON c."id" = d."companyId"
+        WHERE c."companyGroupId" = ${groupId} ORDER BY d."companyId" FOR UPDATE OF d`.execute(
+      trx
+    );
+    await sql`SELECT f."id" FROM "fixedAssetClass" f
+        JOIN "company" c ON c."id" = f."companyId"
+        WHERE c."companyGroupId" = ${groupId} ORDER BY f."companyId", f."id" FOR UPDATE OF f`.execute(
+      trx
+    );
+    await sql`SELECT "id" FROM "account" WHERE "companyGroupId" = ${groupId} ORDER BY "id" FOR UPDATE`.execute(
+      trx
+    );
+    // Read activity in a fresh statement after any in-flight bank import commits.
+    await sql`SELECT b.id FROM "bankAccount" b
+        JOIN "company" c ON c.id = b."companyId"
+        WHERE c."companyGroupId" = ${groupId} ORDER BY b."companyId", b.id FOR UPDATE OF b`.execute(
       trx
     );
 
@@ -15696,6 +18778,22 @@ export async function applyAccountImport(
       });
     }
 
+    const expected = Buffer.from(chartConfirmation(caller, input, ctx, plan));
+    const supplied = Buffer.from(confirmationToken);
+    if (
+      supplied.length !== expected.length ||
+      !timingSafeEqual(supplied, expected)
+    ) {
+      throw new StaleConfirmation({
+        message:
+          "The chart import changed. Preview it again before applying it."
+      });
+    }
+
+    // The charge and reimbursement guards permit this account change only.
+    await sql`SELECT set_config('app.account_import', 'true', true)`.execute(
+      trx
+    );
     const companyIds = ctx.companies.map((c) => c.id);
     const now = datetime.timestamp();
     const removed = [...plan.deletes, ...plan.merges.map((m) => m.sourceId)];
@@ -15710,11 +18808,11 @@ export async function applyAccountImport(
         .filter((a) => a.isGroup && a.isSystem && a.parentId === null)
         .map((r) => [r.incomeBalance, r.id])
     );
-    if (plan.groupCreates.length > 0) {
+    for (const groups of chunkArray(plan.groupCreates, ROWS_PER_STATEMENT)) {
       const created = await trx
         .insertInto("account")
         .values(
-          plan.groupCreates.map((g) => {
+          groups.map((g) => {
             const incomeBalance = incomeBalanceOf(g.class);
             const parentId = rootByBalance.get(incomeBalance);
             if (!parentId) throw new Error(`No ${incomeBalance} root account`);
@@ -15723,6 +18821,7 @@ export async function applyAccountImport(
               number: null,
               isGroup: true,
               class: g.class,
+              consolidatedRate: consolidatedRateForClass(g.class),
               incomeBalance,
               parentId,
               companyGroupId: groupId,
@@ -15757,24 +18856,27 @@ export async function applyAccountImport(
 
     // Updates: the account keeps its id, so everything that points at it
     // follows.
-    if (plan.updates.length > 0) {
+    for (const updates of chunkArray(plan.updates, ROWS_PER_STATEMENT)) {
       const values = sql.join(
-        plan.updates.map(
+        updates.map(
           (u) =>
-            sql`(${u.accountId}, ${u.number}, ${u.name}, ${u.accountType}, ${u.class}, ${incomeBalanceOf(u.class)}, ${groupIdOf(u.group)})`
+            sql`(${u.accountId}, ${u.number}, ${u.name}, ${u.accountType}, ${u.class}, ${incomeBalanceOf(u.class)}, ${groupIdOf(u.group)}, ${consolidatedRateForClass(u.class)}, ${u.cashFlowCategory})`
         )
       );
       await sql`UPDATE "account" AS a SET
             "number" = v.number,
             "name" = v.name,
             "accountType" = v."accountType"::"accountType",
+            "cashFlowCategory" = v."cashFlowCategory"::"cashFlowCategory",
             "class" = v.class::"glAccountClass",
+            "consolidatedRate" = CASE WHEN a."class" IS DISTINCT FROM v.class::"glAccountClass"
+              THEN v.rate::"glConsolidatedRate" ELSE a."consolidatedRate" END,
             "incomeBalance" = v."incomeBalance"::"glIncomeBalance",
             "parentId" = v."parentId",
             "active" = true,
             "updatedBy" = ${userId},
             "updatedAt" = ${now}
-          FROM (VALUES ${values}) AS v(id, number, name, "accountType", class, "incomeBalance", "parentId")
+          FROM (VALUES ${values}) AS v(id, number, name, "accountType", class, "incomeBalance", "parentId", rate, "cashFlowCategory")
           WHERE a."id" = v.id AND a."companyGroupId" = ${groupId}`.execute(trx);
     }
 
@@ -15782,16 +18884,18 @@ export async function applyAccountImport(
     const accountIdByLine = new Map(
       plan.claims.map((c) => [c.line, c.accountId])
     );
-    if (plan.creates.length > 0) {
+    for (const creates of chunkArray(plan.creates, ROWS_PER_STATEMENT)) {
       const created = await trx
         .insertInto("account")
         .values(
-          plan.creates.map((c) => ({
+          creates.map((c) => ({
             number: c.number,
             name: c.name,
             class: c.class,
             accountType: c.accountType,
+            cashFlowCategory: c.cashFlowCategory,
             incomeBalance: incomeBalanceOf(c.class),
+            consolidatedRate: consolidatedRateForClass(c.class),
             parentId: groupIdOf(c.group),
             isGroup: false,
             companyGroupId: groupId,
@@ -15800,7 +18904,7 @@ export async function applyAccountImport(
         )
         .returning(["id", "number"])
         .execute();
-      const lineByNumber = new Map(plan.creates.map((c) => [c.number, c.line]));
+      const lineByNumber = new Map(creates.map((c) => [c.number, c.line]));
       for (const c of created) {
         const line = c.number === null ? undefined : lineByNumber.get(c.number);
         if (line !== undefined) accountIdByLine.set(line, c.id);
@@ -15856,19 +18960,11 @@ export async function applyAccountImport(
 
     await assertPostcondition(trx, groupId, companyIds, chart);
 
-    return {
-      counts: {
-        updated: plan.updates.length,
-        created: plan.creates.length,
-        merged: plan.merges.length,
-        deleted: plan.deletes.length
-      }
-    };
+    return { status: "applied" as const, counts: chartImportCounts(plan) };
   });
 }
 
-/** Every company's defaults, in one statement: the file names the same
- *  account for a role in every company. */
+/** Apply supplied rows to the group. Omitted columns keep each company's choice. */
 async function setDefaults(
   trx: Trx,
   plan: AccountImportPlan,
@@ -15917,7 +19013,7 @@ async function setAssetClasses(
 }
 
 /**
- * The chart now equals the file, and every company can still post. A failure
+ * The chart now equals the file and each operating company can post. A failure
  * means the apply and the plan disagree: a server bug, so a plain Error (500),
  * and the transaction rolls back.
  */
@@ -15998,13 +19094,21 @@ async function assertPostcondition(
   }
 
   const leafIds = new Set(leaves.map((a) => a.id));
+  const required = requiredRoles();
+  // Elimination entities share the chart but have no posting defaults.
   const defaults = await trx
-    .selectFrom("accountDefault")
-    .select(["companyId", ...requiredRoles(), "migrationClearingAccount"])
-    .where("companyId", "in", companyIds)
+    .selectFrom("company")
+    .leftJoin("accountDefault", "accountDefault.companyId", "company.id")
+    .select(["company.id", "accountDefault.companyId", ...required])
+    .where("company.companyGroupId", "=", groupId)
+    .where("company.isEliminationEntity", "=", false)
     .execute();
   for (const row of defaults) {
-    for (const role of requiredRoles()) {
+    if (!row.companyId) {
+      failures.push(`${row.id}: no account defaults`);
+      continue;
+    }
+    for (const role of required) {
       if (!leafIds.has(row[role] ?? "")) {
         failures.push(`${row.companyId}: the default "${role}" has no account`);
       }
@@ -16012,6 +19116,9 @@ async function assertPostcondition(
     const clearing = byId.get(row.migrationClearingAccount ?? "");
     if (clearing && clearing.class !== MIGRATION_CLEARING_ACCOUNT_CLASS) {
       failures.push(`${row.companyId}: Migration Clearing is not Equity`);
+    }
+    if (byId.get(row.retainedEarningsAccount ?? "")?.class !== "Equity") {
+      failures.push(`${row.companyId}: Retained Earnings is not Equity`);
     }
   }
   const classes = await trx
@@ -17576,10 +20683,10 @@ export async function postReimbursementJournal(
     valueId: string;
     companyId: string;
   }[] = [];
-  built.journalLines.forEach((journalLine, index) => {
+  for (const [index, journalLine] of built.journalLines.entries()) {
     const sourceLine = lines[index];
     // The trailing payable leg is a control account and carries no coding.
-    if (!sourceLine) return;
+    if (!sourceLine) continue;
     const journalLineId = journalLineIds[index];
     if (!journalLineId) {
       throw new Error("Failed to map reimbursement journal line");
@@ -17605,7 +20712,7 @@ export async function postReimbursementJournal(
         companyId
       });
     }
-  });
+  }
   if (dimensionRows.length) {
     await trx
       .insertInto("journalLineDimension")
@@ -22446,27 +25553,51 @@ function poolKey(itemId: string, projectId: string | null): string {
   return projectId ? `${itemId}\u0000${projectId}` : itemId;
 }
 
+/** Re-points post-cutover child adjustments onto newly inserted preserved opening layers. */
+async function repointCostLedgerParent(
+  trx: KyselyTx,
+  companyId: string,
+  rows: [id: string, parentId: string][]
+) {
+  for (const chunk of chunkArray(rows, ROWS_PER_STATEMENT)) {
+    const updated = await sql<{ id: string }>`
+      UPDATE "costLedger" AS c
+      SET "appliesToCostLedgerId" = v."parentId"
+      FROM (VALUES ${sql.join(
+        chunk.map(([id, parentId]) => sql`(${id}::text, ${parentId}::text)`)
+      )}) AS v("id", "parentId")
+      WHERE c."id" = v."id"
+        AND c."companyId" = ${companyId}
+        AND c."adjustment" = true
+      RETURNING c."id"
+    `.execute(trx);
+    if (updated.rows.length !== chunk.length) {
+      throw new ConflictError({
+        message:
+          "A post-cutover cost adjustment changed while preserving opening inventory layers. Refresh and try again."
+      });
+    }
+  }
+}
+
 /**
- * Closes the cost layers dated before the cutover and opens one layer per
- * item and stock stripe at the reviewed unit cost
- * (`splitOpeningLayersByStripe`). Then re-costs every outbound movement of a
- * FIFO or LIFO item dated on or after the cutover: the opening layer and
- * every layer and movement after it run again in the order they were posted
- * (`recostOutbound`), each movement relieving the layers open then as
- * `calculateCOGS` does, with its serial units and the layers' invoice
- * write-ups. Each document's difference is booked as a Provisional "Cutover
- * recost" journal between the accounts its own posting used. Standard and
- * Average items cost from `itemCost`, not layers, so their movements keep
- * their cost. A serial recost (`costLedgerType` "Revaluation") keeps its
- * cost: it relieves the layers in the run, but the account its difference
- * was booked against is not stored, so it is not re-costed.
+ * Closes the cost layers dated before the cutover and opens either:
+ * - in legacy reset mode (`preservePreCutoverLayers: false`, default): one
+ *   opening layer per item and stock stripe at the reviewed unit cost
+ *   (`splitOpeningLayersByStripe`), or
+ * - in preservation mode (`preservePreCutoverLayers: true`): every surviving
+ *   `< cutoverDate` FIFO/LIFO/serial cost tier and its surviving pre-cutover
+ *   child adjustments derived from original movements, adjustments, voids and
+ *   pre-cutover reliefs (never from live `remainingQuantity`), constructed
+ *   before closing superseded pre-cutover rows, with deterministic ascending
+ *   `createdAt` ordering across same-day ties and retained source IDs.
  *
- * Each stock stripe is its own pool, as `calculateCOGS` relieves it. A
- * project stock Transfer or Borrow moves stock at cost between two stripes
- * of one inventory account: the layer it opens takes the re-costed cost of
- * the stock it drew, and it books no journal. A Payback whose cost changes
- * is refused: its lender layers, variance journal and Payback Variance
- * ledger row would all have to move with it.
+ * Then re-costs every outbound movement of a FIFO or LIFO item dated on or
+ * after the cutover exactly once through `recostOutbound`, matching live
+ * relief order (`calculateCOGS` / `relieveLayers`), including serial units,
+ * pre-cutover and post-cutover invoice write-ups, and project stock transfer
+ * chains. Each document's difference is booked as a Provisional "Cutover
+ * recost" journal between the accounts its own posting used.
  */
 export async function resetAndRecostInventory(
   trx: KyselyTx,
@@ -22476,7 +25607,9 @@ export async function resetAndRecostInventory(
     cutoverDate,
     companyGroupId,
     inventory,
-    defaults
+    defaults,
+    preservePreCutoverLayers = false,
+    preservedPlan
   }: {
     companyId: string;
     userId: string;
@@ -22484,59 +25617,65 @@ export async function resetAndRecostInventory(
     companyGroupId: string;
     inventory: Awaited<ReturnType<typeof getCutoverInventory>>;
     defaults: AccountDefaults;
+    preservePreCutoverLayers?: boolean;
+    preservedPlan?: PreservedInventoryCutoverPlan;
   }
 ) {
-  // The layers before the cutover close, their invoice write-ups with them.
-  const openBefore = trx
-    .selectFrom("costLedger")
-    .select("id")
-    .where("companyId", "=", companyId)
-    .where(isCostLayer)
-    .where("postingDate", "<", cutoverDate)
-    .where("remainingQuantity", ">", 0);
-  await trx
-    .updateTable("costLedger")
-    .set({ remainingQuantity: 0 })
-    .where("companyId", "=", companyId)
-    .where("remainingQuantity", ">", 0)
-    .where((eb) =>
-      eb.or([
-        eb("id", "in", openBefore),
-        eb("appliesToCostLedgerId", "in", openBefore)
-      ])
-    )
-    .execute();
-  // Project stock at the cutover, per item and stripe.
-  const projectOnHand = await trx
-    .selectFrom("itemLedger")
-    .select([
-      "itemId",
-      "projectId",
-      sql<number>`sum("quantity")`.as("quantity")
-    ])
-    .where("companyId", "=", companyId)
-    .where("postingDate", "<", cutoverDate)
-    .where("projectId", "is not", null)
-    .groupBy(["itemId", "projectId"])
-    .having(sql`sum("quantity")`, ">", 0)
-    .execute();
-  const openingLayers = splitOpeningLayersByStripe(
-    planInventoryReset(
-      inventory.map((item) => ({
-        itemId: item.itemId,
-        quantity: item.quantity
-      })),
-      new Map(inventory.map((item) => [item.itemId, item.unitCost]))
-    ),
-    projectOnHand.map((row) => ({
-      itemId: row.itemId,
-      projectId: row.projectId!,
-      quantity: Number(row.quantity)
-    }))
-  );
+  // Construct the opening layer plan BEFORE closing superseded pre-cutover
+  // layers so pre-cutover history is derived strictly from `< cutoverDate`
+  // movements, child adjustments, voids, and pre-cutover reliefs.
+  let activePreservedPlan: PreservedInventoryCutoverPlan | null = null;
+  let openingLayers: ReturnType<typeof splitOpeningLayersByStripe> = [];
 
-  // The FIFO and LIFO items' layers and movements after the cutover, in the
-  // order they were posted, and the layers' invoice write-ups.
+  if (preservePreCutoverLayers) {
+    activePreservedPlan =
+      preservedPlan ??
+      (
+        await getCutoverInventoryPlan(trx, {
+          companyId,
+          cutoverDate,
+          preservePreCutoverLayers: true
+        })
+      ).plan;
+    if (activePreservedPlan.issues.length > 0) {
+      throw new ValidationError({
+        message: formatPreservedInventoryIssues(activePreservedPlan.issues)
+      });
+    }
+    openingLayers = activePreservedPlan.resetLayers;
+  } else {
+    // Project stock at the cutover, per item and stripe.
+    const projectOnHand = await trx
+      .selectFrom("itemLedger")
+      .select([
+        "itemId",
+        "projectId",
+        sql<number>`sum("quantity")`.as("quantity")
+      ])
+      .where("companyId", "=", companyId)
+      .where("postingDate", "<", cutoverDate)
+      .where("projectId", "is not", null)
+      .groupBy(["itemId", "projectId"])
+      .having(sql`sum("quantity")`, ">", 0)
+      .execute();
+    openingLayers = splitOpeningLayersByStripe(
+      planInventoryReset(
+        inventory.map((item) => ({
+          itemId: item.itemId,
+          quantity: item.quantity
+        })),
+        new Map(inventory.map((item) => [item.itemId, item.unitCost]))
+      ),
+      projectOnHand.map((row) => ({
+        itemId: row.itemId,
+        projectId: row.projectId!,
+        quantity: Number(row.quantity)
+      }))
+    );
+  }
+
+  // Replay movements in the order they were posted. A backdated layer
+  // changes the order of stock available only from the moment it was posted.
   const layeredItems = trx
     .selectFrom("itemCost")
     .select("itemId")
@@ -22567,37 +25706,92 @@ export async function resetAndRecostInventory(
           "costLedgerType",
           "documentType",
           "documentId",
-          "postingDate",
+          sql<string>`"postingDate"::text`.as("postingDate"),
+          sql<string>`to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+            "createdAt"
+          ),
+          "entryNumber",
           "projectId"
         ])
         .where((eb) => eb.or([isCostLayer(eb), isCostRelief(eb)]))
-        .orderBy("postingDate")
         .orderBy("createdAt")
         .orderBy("entryNumber")
+        .orderBy("id")
         .execute(),
-    () =>
-      trx
-        .selectFrom("costLedger")
+    () => {
+      const adjustments = afterCutover
+        .where("adjustment", "=", true)
+        .where("appliesToCostLedgerId", "is not", null);
+      const replay = preservePreCutoverLayers
+        ? adjustments
+        : adjustments.where((eb) =>
+            eb.or([
+              eb(
+                "appliesToCostLedgerId",
+                "in",
+                afterCutover.select("id").where(isCostLayer)
+              ),
+              eb.and([
+                eb("documentType", "=", "Purchase Invoice"),
+                eb("quantity", "=", 0),
+                eb("externalDocumentId", "is not", null)
+              ])
+            ])
+          );
+      return replay
         .select([
           "id",
+          "itemId",
+          "projectId",
           "appliesToCostLedgerId",
+          "externalDocumentId",
+          "documentType",
           "quantity",
           "cost",
-          "remainingQuantity"
+          "nominalCost",
+          "remainingQuantity",
+          sql<string>`"postingDate"::text`.as("postingDate"),
+          sql<string>`to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+            "createdAt"
+          ),
+          "entryNumber"
         ])
-        .where("companyId", "=", companyId)
-        .where(
-          "appliesToCostLedgerId",
-          "in",
-          afterCutover.select("id").where(isCostLayer)
+        .select((eb) =>
+          eb
+            .exists(
+              eb
+                .selectFrom("costLedger as original")
+                .innerJoin("costLedger as parent", (join) =>
+                  join
+                    .onRef("parent.id", "=", "original.appliesToCostLedgerId")
+                    .onRef("parent.companyId", "=", "original.companyId")
+                )
+                .select("original.id")
+                .whereRef("original.companyId", "=", "costLedger.companyId")
+                .whereRef("original.id", "=", "costLedger.externalDocumentId")
+                .whereRef("original.documentId", "=", "costLedger.documentId")
+                .whereRef("original.itemId", "=", "costLedger.itemId")
+                .whereRef("parent.id", "=", "costLedger.appliesToCostLedgerId")
+                .where("original.documentType", "=", "Purchase Invoice")
+                .where("original.adjustment", "=", true)
+                .where("original.quantity", ">", 0)
+                .where("original.remainingQuantity", "=", 0)
+                .where("original.postingDate", "<", cutoverDate)
+                .where("parent.postingDate", "<", cutoverDate)
+                .where("parent.remainingQuantity", "=", 0)
+            )
+            .as("closesDepletedAdjustment")
         )
         .orderBy("createdAt")
-        .execute(),
+        .orderBy("entryNumber")
+        .orderBy("id")
+        .execute();
+    },
     // The serial units each document's outbound rows took out.
     () =>
       trx
         .selectFrom("itemLedger")
-        .select(["documentId", "itemId", "trackedEntityId"])
+        .select(["documentId", "itemId", "projectId", "trackedEntityId"])
         .distinct()
         .where("companyId", "=", companyId)
         .where("postingDate", ">=", cutoverDate)
@@ -22619,6 +25813,10 @@ export async function resetAndRecostInventory(
   const leavingByDocumentItem = Map.groupBy(
     leaving,
     (row) => `${row.documentId}:${row.itemId}`
+  );
+  const leavingByDocumentItemStripe = Map.groupBy(
+    leaving,
+    (row) => `${row.documentId}:${row.itemId}:${row.projectId ?? ""}`
   );
 
   // The type of each project stock transfer after the cutover: a Transfer
@@ -22655,70 +25853,331 @@ export async function resetAndRecostInventory(
 
   const openingKey = (itemId: string, projectId: string | null) =>
     `opening:${poolKey(itemId, projectId)}`;
+  const preservedOpeningKey = (sourceLayerId: string) =>
+    `preserved:${sourceLayerId}`;
+  const preservedChildKey = (sourceChildId: string) =>
+    `preserved-child:${sourceChildId}`;
+
+  const preservedLayers = activePreservedPlan?.preservedLayers ?? [];
+  const preservedBySourceId = new Map(
+    preservedLayers.map((layer) => [layer.sourceLayerId, layer])
+  );
+  const ledgerById = indexBy(ledger, (row) => row.id);
+  const postCutoverChildrenToRepoint: {
+    childId: string;
+    sourceLayerId: string;
+  }[] = [];
+
+  // In preservation mode, reject ambiguous post-cutover same-day inbound layer
+  // ties (identical timestamps with differing costs) and verify transfer chains.
+  if (preservePreCutoverLayers) {
+    const postInboundBuckets = Map.groupBy(
+      ledger.filter((row) => Number(row.quantity) > EPSILON),
+      (row) =>
+        `${row.itemId!}\u0000${row.projectId ?? ""}\u0000${row.trackedEntityId ?? ""}\u0000${row.postingDate}`
+    );
+    for (const group of postInboundBuckets.values()) {
+      if (group.length <= 1) continue;
+      const byCreated = Map.groupBy(group, (row) => row.createdAt);
+      for (const tied of byCreated.values()) {
+        if (tied.length <= 1) continue;
+        const first = tied[0]!;
+        const firstUnitCost = Number(first.cost) / Number(first.quantity);
+        const differs = tied
+          .slice(1)
+          .some(
+            (other) =>
+              !equals(
+                Number(other.cost) / Number(other.quantity),
+                firstUnitCost
+              )
+          );
+        if (differs) {
+          throw new ValidationError({
+            message: `Post-cutover cost layers for item ${first.itemId} on ${first.postingDate} share identical timestamps with different unit costs, making relief order ambiguous.`
+          });
+        }
+      }
+    }
+  }
+
   // Each layer a Transfer or Borrow opens pairs with the relief before it
   // of the same document and item: the one line that drew the stock.
   const pendingReliefs = new Map<string, string[]>();
-  // Every layer runs again from its full quantity.
-  const events: RecostEvent[] = [
-    ...openingLayers
-      .filter((layer) => methodByItem.has(layer.itemId))
-      .map((layer) => ({
+  const events: RecostEvent[] = [];
+
+  if (!preservePreCutoverLayers) {
+    // Legacy reset mode: one blended layer per `(itemId, projectId)` stripe.
+    events.push(
+      ...openingLayers
+        .filter((layer) => methodByItem.has(layer.itemId))
+        .map((layer) => ({
+          layer: {
+            id: openingKey(layer.itemId, layer.projectId),
+            itemId: poolKey(layer.itemId, layer.projectId),
+            postingDate: cutoverDate,
+            quantity: layer.quantity,
+            cost: layer.cost,
+            remainingQuantity: layer.quantity,
+            trackedEntityId: null,
+            children: []
+          }
+        }))
+    );
+  }
+
+  // A void can fall between shipments in either mode. Replay it in order
+  // instead of attaching both sides when the receipt first opens.
+  if (preservePreCutoverLayers || children.some(reversedInvoiceAdjustmentId)) {
+    const openingChildIds = new Set(
+      preservedLayers.flatMap((layer) =>
+        layer.children.map((child) => child.sourceChildId)
+      )
+    );
+    for (const layer of preservedLayers) {
+      if (!methodByItem.has(layer.itemId)) continue;
+      events.push({
         layer: {
-          id: openingKey(layer.itemId, layer.projectId),
+          id: preservedOpeningKey(layer.sourceLayerId),
           itemId: poolKey(layer.itemId, layer.projectId),
+          postingDate: layer.postingDate,
           quantity: layer.quantity,
           cost: layer.cost,
           remainingQuantity: layer.quantity,
-          trackedEntityId: null,
-          children: []
+          trackedEntityId: layer.trackedEntityId,
+          children: layer.children.map((child) => ({
+            id: preservedChildKey(child.sourceChildId),
+            quantity: child.quantity,
+            cost: child.cost,
+            remainingQuantity: child.quantity
+          }))
         }
-      })),
-    ...ledger.map((row): RecostEvent => {
+      });
+    }
+
+    // Merge post-cutover layers, child adjustments (including those attached
+    // to preserved pre-cutover layers), and outbound reliefs in exact
+    // chronological `(createdAt, tieRank, entryNumber, id)` order.
+    type PostEvent =
+      | {
+          kind: "ledger";
+          createdAt: string;
+          tieRank: 0 | 2;
+          entryNumber: number;
+          id: string;
+          row: (typeof ledger)[number];
+        }
+      | {
+          kind: "child";
+          createdAt: string;
+          tieRank: 1;
+          entryNumber: number;
+          id: string;
+          child: (typeof children)[number];
+          parentLayerId: string;
+          pool: string;
+        };
+
+    const postEvents: PostEvent[] = [
+      ...ledger.map((row): PostEvent => ({
+        kind: "ledger",
+        createdAt: row.createdAt,
+        tieRank: Number(row.quantity) > 0 ? 0 : 2,
+        entryNumber: Number(row.entryNumber),
+        id: row.id,
+        row
+      }))
+    ];
+
+    for (const child of children) {
+      const parentId = child.appliesToCostLedgerId;
+      if (!parentId) continue;
+      const parentRow = ledgerById.get(parentId);
+      if (parentRow && Number(parentRow.quantity) > 0) {
+        postEvents.push({
+          kind: "child",
+          createdAt: child.createdAt,
+          tieRank: 1,
+          entryNumber: Number(child.entryNumber),
+          id: child.id,
+          child,
+          parentLayerId: parentId,
+          pool: poolKey(parentRow.itemId!, parentRow.projectId)
+        });
+      } else if (preservedBySourceId.has(parentId)) {
+        const preservedParent = preservedBySourceId.get(parentId)!;
+        postCutoverChildrenToRepoint.push({
+          childId: child.id,
+          sourceLayerId: parentId
+        });
+        postEvents.push({
+          kind: "child",
+          createdAt: child.createdAt,
+          tieRank: 1,
+          entryNumber: Number(child.entryNumber),
+          id: child.id,
+          child,
+          parentLayerId: preservedOpeningKey(parentId),
+          pool: poolKey(preservedParent.itemId, preservedParent.projectId)
+        });
+      } else if (
+        reversedInvoiceAdjustmentId(child) &&
+        child.closesDepletedAdjustment &&
+        Number(child.cost) === 0 &&
+        Number(child.nominalCost) === 0 &&
+        Number(child.remainingQuantity) === 0
+      ) {
+        // The last unit shipped before opening. Only the void journal moves value.
+        continue;
+      } else {
+        throw new ValidationError({
+          message: preservePreCutoverLayers
+            ? `Post-cutover cost adjustment ${child.id} references pre-cutover layer ${parentId}, which has no surviving opening balance at the cutover date.`
+            : "Preserve the opening cost layers to apply a later purchase invoice void to the correct stock."
+        });
+      }
+    }
+
+    postEvents.sort(
+      (a, b) =>
+        a.createdAt.localeCompare(b.createdAt) ||
+        a.tieRank - b.tieRank ||
+        a.entryNumber - b.entryNumber ||
+        a.id.localeCompare(b.id)
+    );
+
+    for (const entry of postEvents) {
+      if (entry.kind === "child") {
+        const reversed = reversedInvoiceAdjustmentId(entry.child);
+        events.push({
+          child: {
+            parentLayerId: entry.parentLayerId,
+            itemId: entry.pool,
+            reversesChildId:
+              reversed && openingChildIds.has(reversed)
+                ? preservedChildKey(reversed)
+                : reversed,
+            child: {
+              id: entry.child.id,
+              quantity: Number(entry.child.quantity),
+              cost: Number(entry.child.cost),
+              remainingQuantity: Number(entry.child.quantity)
+            }
+          }
+        });
+        continue;
+      }
+
+      const row = entry.row;
       const itemId = row.itemId!;
       const pool = poolKey(itemId, row.projectId);
       const lineKey = `${row.documentId}:${itemId}`;
+      const stripeLineKey = `${row.documentId}:${itemId}:${row.projectId ?? ""}`;
       if (Number(row.quantity) > 0) {
-        const costOf = movesAtCost(row)
+        const isTransferAtCost = movesAtCost(row);
+        const costOf = isTransferAtCost
           ? pendingReliefs.get(lineKey)?.shift()
           : undefined;
-        return {
+        if (isTransferAtCost && !costOf) {
+          throw new ValidationError({
+            message: `Incomplete project stock transfer chain for document ${row.documentId ?? row.id}: inbound layer has no preceding outbound relief.`
+          });
+        }
+        events.push({
           layer: {
             id: row.id,
             itemId: pool,
+            postingDate: row.postingDate,
             quantity: Number(row.quantity),
             cost: Number(row.cost),
             remainingQuantity: Number(row.quantity),
             trackedEntityId: row.trackedEntityId,
-            children: (childrenByLayer.get(row.id) ?? []).map((child) => ({
-              id: child.id,
-              quantity: Number(child.quantity),
-              cost: Number(child.cost),
-              remainingQuantity: Number(child.quantity)
-            }))
+            children: []
           },
           ...(costOf ? { costOf } : {})
-        };
-      }
-      if (movesAtCost(row)) {
-        const pending = pendingReliefs.get(lineKey) ?? [];
-        pending.push(row.id);
-        pendingReliefs.set(lineKey, pending);
-      }
-      return {
-        outbound: {
-          costLedgerId: row.id,
-          itemId: pool,
-          quantity: -Number(row.quantity),
-          cost: -Number(row.cost),
-          trackedEntityIds: row.trackedEntityId
-            ? [row.trackedEntityId]
-            : (leavingByDocumentItem.get(lineKey) ?? []).map(
-                (unit) => unit.trackedEntityId!
-              )
+        });
+      } else {
+        if (movesAtCost(row)) {
+          const pending = pendingReliefs.get(lineKey) ?? [];
+          pending.push(row.id);
+          pendingReliefs.set(lineKey, pending);
         }
-      };
-    })
-  ];
+        const stripeLeaving = leavingByDocumentItemStripe.get(stripeLineKey);
+        const docLeaving = leavingByDocumentItem.get(lineKey);
+        events.push({
+          outbound: {
+            costLedgerId: row.id,
+            itemId: pool,
+            quantity: -Number(row.quantity),
+            cost: -Number(row.cost),
+            trackedEntityIds: row.trackedEntityId
+              ? [row.trackedEntityId]
+              : (stripeLeaving ?? docLeaving ?? []).map(
+                  (unit) => unit.trackedEntityId!
+                )
+          }
+        });
+      }
+    }
+
+    for (const [lineKey, leftover] of pendingReliefs) {
+      if (leftover.length > 0) {
+        throw new ValidationError({
+          message: `Incomplete project stock transfer chain for ${lineKey}: outbound relief ${leftover[0]} has no matching inbound layer.`
+        });
+      }
+    }
+  } else {
+    events.push(
+      ...ledger.map((row): RecostEvent => {
+        const itemId = row.itemId!;
+        const pool = poolKey(itemId, row.projectId);
+        const lineKey = `${row.documentId}:${itemId}`;
+        if (Number(row.quantity) > 0) {
+          const costOf = movesAtCost(row)
+            ? pendingReliefs.get(lineKey)?.shift()
+            : undefined;
+          return {
+            layer: {
+              id: row.id,
+              itemId: pool,
+              postingDate: row.postingDate,
+              quantity: Number(row.quantity),
+              cost: Number(row.cost),
+              remainingQuantity: Number(row.quantity),
+              trackedEntityId: row.trackedEntityId,
+              children: (childrenByLayer.get(row.id) ?? []).map((child) => ({
+                id: child.id,
+                quantity: Number(child.quantity),
+                cost: Number(child.cost),
+                remainingQuantity: Number(child.quantity)
+              }))
+            },
+            ...(costOf ? { costOf } : {})
+          };
+        }
+        if (movesAtCost(row)) {
+          const pending = pendingReliefs.get(lineKey) ?? [];
+          pending.push(row.id);
+          pendingReliefs.set(lineKey, pending);
+        }
+        return {
+          outbound: {
+            costLedgerId: row.id,
+            itemId: pool,
+            quantity: -Number(row.quantity),
+            cost: -Number(row.cost),
+            trackedEntityIds: row.trackedEntityId
+              ? [row.trackedEntityId]
+              : (leavingByDocumentItem.get(lineKey) ?? []).map(
+                  (unit) => unit.trackedEntityId!
+                )
+          }
+        };
+      })
+    );
+  }
+
   // Every pool of a FIFO or LIFO item relieves by the item's method. A
   // quantity no layer covers costs at the item's unit cost, as calculateCOGS
   // costs negative inventory.
@@ -22726,6 +26185,9 @@ export async function resetAndRecostInventory(
     layeredCosts.map((row) => [row.itemId, Number(row.unitCost ?? 0)])
   );
   const poolItem = new Map<string, string>([
+    ...preservedLayers.map(
+      (layer) => [poolKey(layer.itemId, layer.projectId), layer.itemId] as const
+    ),
     ...openingLayers.map(
       (layer) => [poolKey(layer.itemId, layer.projectId), layer.itemId] as const
     ),
@@ -22743,54 +26205,6 @@ export async function resetAndRecostInventory(
   }
   const recost = recostOutbound(events, methodByPool, unitCostByPool);
 
-  // The opening layers, with what the re-cost left of them.
-  if (openingLayers.length > 0) {
-    const timeZone = await getCompanyTimeZone(trx, companyId);
-    const createdAt = sql<string>`(${cutoverDate}::date::timestamp AT TIME ZONE ${timeZone})`;
-    await trx
-      .insertInto("costLedger")
-      .values(
-        openingLayers.map((layer) => ({
-          itemLedgerType: "Purchase" as const,
-          costLedgerType: "Direct Cost" as const,
-          documentType: "Purchase Receipt" as const,
-          adjustment: false,
-          itemId: layer.itemId,
-          projectId: layer.projectId,
-          quantity: layer.quantity,
-          cost: layer.cost,
-          nominalCost: layer.cost,
-          remainingQuantity:
-            recost.remainingById.get(
-              openingKey(layer.itemId, layer.projectId)
-            ) ?? layer.quantity,
-          postingDate: cutoverDate,
-          // Before any layer posted on the cutover day, so later relief
-          // takes the opening stock first.
-          createdAt,
-          companyId
-        }))
-      )
-      .execute();
-  }
-
-  // The layers and write-ups after the cutover, where the re-cost moved them.
-  const stored = new Map<string, number>([
-    ...ledger.map((row) => [row.id, Number(row.remainingQuantity)] as const),
-    ...children.map(
-      (child) => [child.id, Number(child.remainingQuantity)] as const
-    )
-  ]);
-  await setCostLedger(
-    trx,
-    companyId,
-    "remainingQuantity",
-    [...recost.remainingById].filter(
-      ([id, remaining]) => stored.has(id) && stored.get(id) !== remaining
-    )
-  );
-
-  const ledgerById = new Map(ledger.map((row) => [row.id, row]));
   const changed = recost.movements.filter(
     (movement) =>
       Math.abs(movement.delta) > EPSILON &&
@@ -22810,6 +26224,194 @@ export async function resetAndRecostInventory(
       )
     });
   }
+
+  // Now close superseded pre-cutover layers (after opening layers and replay
+  // have been constructed and validated). In preservation mode, close only
+  // pre-cutover layers and pre-cutover children (`postingDate < cutoverDate`)
+  // so post-cutover child adjustments (`>= cutoverDate`) remain intact to be
+  // re-pointed onto the newly inserted preserved opening layers.
+  if (preservePreCutoverLayers) {
+    await trx
+      .updateTable("costLedger")
+      .set({ remainingQuantity: 0 })
+      .where("companyId", "=", companyId)
+      .where("remainingQuantity", ">", 0)
+      .where("postingDate", "<", cutoverDate)
+      .where((eb) =>
+        eb.or([
+          isCostLayer(eb),
+          eb.and([
+            eb("adjustment", "=", true),
+            eb("appliesToCostLedgerId", "is not", null)
+          ])
+        ])
+      )
+      .execute();
+  } else {
+    const openBefore = trx
+      .selectFrom("costLedger")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .where(isCostLayer)
+      .where("postingDate", "<", cutoverDate)
+      .where("remainingQuantity", ">", 0);
+    await trx
+      .updateTable("costLedger")
+      .set({ remainingQuantity: 0 })
+      .where("companyId", "=", companyId)
+      .where("remainingQuantity", ">", 0)
+      .where((eb) =>
+        eb.or([
+          eb("id", "in", openBefore),
+          eb("appliesToCostLedgerId", "in", openBefore)
+        ])
+      )
+      .execute();
+  }
+
+  const timeZone =
+    preservedLayers.length > 0 || openingLayers.length > 0
+      ? await getCompanyTimeZone(trx, companyId)
+      : null;
+
+  // Insert preserved opening layers (with deterministic ascending createdAt
+  // per posting date, retained source IDs, serial identity, project stripes,
+  // and post-replay remaining quantities) and reattach their child adjustments.
+  if (preservePreCutoverLayers && preservedLayers.length > 0 && timeZone) {
+    const newOpeningLayerIdBySource = new Map<string, string>();
+    for (const chunk of chunkArray(preservedLayers, ROWS_PER_STATEMENT)) {
+      const inserted = await trx
+        .insertInto("costLedger")
+        .values(
+          chunk.map((layer) => ({
+            itemLedgerType: "Purchase" as const,
+            costLedgerType: layer.costLedgerType,
+            documentType:
+              layer.documentType === "Job Receipt"
+                ? ("Purchase Receipt" as const)
+                : (layer.documentType ?? ("Purchase Receipt" as const)),
+            documentId: layer.documentId,
+            externalDocumentId: layer.externalDocumentId ?? layer.sourceLayerId,
+            supplierId: layer.supplierId,
+            adjustment: false,
+            appliesToCostLedgerId: null,
+            itemId: layer.itemId,
+            projectId: layer.projectId,
+            trackedEntityId: layer.trackedEntityId,
+            quantity: layer.quantity,
+            cost: layer.cost,
+            nominalCost: layer.cost,
+            remainingQuantity:
+              recost.remainingById.get(
+                preservedOpeningKey(layer.sourceLayerId)
+              ) ?? layer.quantity,
+            postingDate: layer.postingDate,
+            // Strictly monotonic within each postingDate so live calculateCOGS
+            // (`ORDER BY postingDate ASC, createdAt ASC`) always relieves same-day
+            // ties in deterministic source order.
+            createdAt: sql<string>`(${layer.postingDate}::date::timestamp AT TIME ZONE ${timeZone}) + (${layer.intraDayIndex} * interval '1 millisecond')`,
+            companyId
+          }))
+        )
+        .returning("id")
+        .execute();
+      for (const [index, insertedRow] of inserted.entries()) {
+        newOpeningLayerIdBySource.set(
+          chunk[index]!.sourceLayerId,
+          insertedRow.id
+        );
+      }
+    }
+
+    const childInserts = preservedLayers.flatMap((layer) => {
+      const newParentId = newOpeningLayerIdBySource.get(layer.sourceLayerId)!;
+      return layer.children.map((child, childIndex) => ({
+        itemLedgerType: child.itemLedgerType,
+        costLedgerType: child.costLedgerType,
+        documentType: child.documentType,
+        documentId: child.documentId,
+        externalDocumentId: child.externalDocumentId ?? child.sourceChildId,
+        supplierId: child.supplierId,
+        adjustment: true,
+        appliesToCostLedgerId: newParentId,
+        itemId: child.itemId,
+        projectId: child.projectId,
+        quantity: child.quantity,
+        cost: child.cost,
+        nominalCost: child.nominalCost,
+        remainingQuantity:
+          recost.remainingById.get(preservedChildKey(child.sourceChildId)) ??
+          child.quantity,
+        postingDate: child.postingDate,
+        createdAt: sql<string>`(${child.postingDate}::date::timestamp AT TIME ZONE ${timeZone}) + (${childIndex} * interval '1 millisecond')`,
+        companyId
+      }));
+    });
+    for (const chunk of chunkArray(childInserts, ROWS_PER_STATEMENT)) {
+      await trx.insertInto("costLedger").values(chunk).execute();
+    }
+
+    if (postCutoverChildrenToRepoint.length > 0) {
+      await repointCostLedgerParent(
+        trx,
+        companyId,
+        postCutoverChildrenToRepoint.map(({ childId, sourceLayerId }) => [
+          childId,
+          newOpeningLayerIdBySource.get(sourceLayerId)!
+        ])
+      );
+    }
+  }
+
+  // The reset opening layers (all items in legacy reset mode; Standard/Average
+  // items in preservation mode), with what the re-cost left of them.
+  if (openingLayers.length > 0 && timeZone) {
+    const createdAt = sql<string>`(${cutoverDate}::date::timestamp AT TIME ZONE ${timeZone})`;
+    for (const chunk of chunkArray(openingLayers, ROWS_PER_STATEMENT)) {
+      await trx
+        .insertInto("costLedger")
+        .values(
+          chunk.map((layer) => ({
+            itemLedgerType: "Purchase" as const,
+            costLedgerType: "Direct Cost" as const,
+            documentType: "Purchase Receipt" as const,
+            adjustment: false,
+            itemId: layer.itemId,
+            projectId: layer.projectId,
+            quantity: layer.quantity,
+            cost: layer.cost,
+            nominalCost: layer.cost,
+            remainingQuantity:
+              recost.remainingById.get(
+                openingKey(layer.itemId, layer.projectId)
+              ) ?? layer.quantity,
+            postingDate: cutoverDate,
+            // Before any layer posted on the cutover day, so later relief
+            // takes the opening stock first.
+            createdAt,
+            companyId
+          }))
+        )
+        .execute();
+    }
+  }
+
+  // The layers and write-ups after the cutover, where the re-cost moved them.
+  const stored = new Map<string, number>([
+    ...ledger.map((row) => [row.id, Number(row.remainingQuantity)] as const),
+    ...children.map(
+      (child) => [child.id, Number(child.remainingQuantity)] as const
+    )
+  ]);
+  await setCostLedger(
+    trx,
+    companyId,
+    "remainingQuantity",
+    [...recost.remainingById].filter(
+      ([id, remaining]) => stored.has(id) && stored.get(id) !== remaining
+    )
+  );
+
   // The layers a Transfer or Borrow opened, at the re-costed cost of the
   // stock they drew.
   const movedLayers = [...recost.layerCostById].filter(
@@ -23302,7 +26904,16 @@ export const activateAccountingInput = z.object({
   cutoverDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected a YYYY-MM-DD date"),
-  confirmation: z.string()
+  confirmation: z.string(),
+  confirmationToken: z.string().trim().min(1).max(512).optional(),
+  idempotencyKey: z.string().trim().min(1).max(128).optional(),
+  preservePreCutoverLayers: z.boolean().optional().default(false),
+  expectedInventoryTotal: z.number().finite().min(0).optional(),
+  expectedInventoryByAccount: z
+    .record(z.string(), z.number().finite().min(0))
+    .optional(),
+  expectedTrialBalance: z.array(expectedTrialBalanceLineInput).optional(),
+  requireConfirmationToken: z.boolean().optional()
 });
 
 export type ActivateAccountingResult = {
@@ -23311,28 +26922,1066 @@ export type ActivateAccountingResult = {
   openingJournalId: string | null;
   /** Legacy documents dated on or after the cutover that got their journal. */
   legacyJournals: LegacyJournalCounts;
+  /** Number of staged `'Historical'` journals promoted to `Posted`. */
+  historicalJournalsPromoted: number;
+  /** Number of pre-cutover accounting periods closed and snapshotted. */
+  historicalPeriodsClosed: number;
+  /** True when returned from an idempotent timeout-recovery retry. */
+  replayed: boolean;
 };
 
 const OPENING_JOURNAL_DESCRIPTION = "Opening Balance";
+
+export type BankOpeningValidationBlocker = {
+  bankAccountId: string;
+  bankAccountName: string;
+  glAccountId: string;
+  reason: string;
+  openingStatementBalance: number;
+  unclearedTotal: number;
+  impliedBookBalance: number;
+  glBookBalance: number;
+  variance: number;
+};
+
+export type BankOpeningPreClearRegister = {
+  bankAccountId: string;
+  glAccountId: string;
+  openingStatementBalance: number;
+};
+
+export type BankOpeningValidationResult = {
+  /** Opening statement and staged uncleared items for every valid register. */
+  items: OpenItem[];
+  /** GL account IDs whose trial balance lines are replaced by `items`. */
+  replacedGlAccountIds: string[];
+  /** Qualifying bank registers whose opening/reclassification lines are marked PreCleared in Historical GL handovers. */
+  preClearRegisters: BankOpeningPreClearRegister[];
+  /** Exact count of staged `accountingCutoverBankItem` rows to link on activation. */
+  stagedItemCount: number;
+  /** Every register that failed opening validation. */
+  blockers: BankOpeningValidationBlocker[];
+  /** Combined refusal message, or null when every register reconciles. */
+  errorMessage: string | null;
+};
+
+// Lock scoped bank registers by ID before loading staged items in a second
+// bounded query. Never lock the nullable side of an outer join, and validate
+// every register with an opening statement or GL exposure (including zero
+// outstanding items).
+async function getBankOpeningItems(
+  db: Db,
+  {
+    companyId,
+    cutoverDate,
+    clearing,
+    lockRegisters = false
+  }: {
+    companyId: string;
+    cutoverDate: string;
+    clearing: Awaited<ReturnType<typeof getMigrationClearing>>;
+    lockRegisters?: boolean;
+  }
+): Promise<BankOpeningValidationResult> {
+  let registerQuery = db
+    .selectFrom("bankAccount")
+    .select([
+      "id",
+      "name",
+      "glAccountId",
+      "currencyCode",
+      "openingStatementDate",
+      "openingStatementBalance",
+      "active"
+    ])
+    .where("companyId", "=", companyId)
+    .orderBy("id");
+  if (lockRegisters) {
+    registerQuery = registerQuery.forUpdate();
+  }
+  const registers = await registerQuery.execute();
+  if (registers.length === 0) {
+    return {
+      items: [],
+      replacedGlAccountIds: [],
+      preClearRegisters: [],
+      stagedItemCount: 0,
+      blockers: [],
+      errorMessage: null
+    };
+  }
+
+  const company = await db
+    .selectFrom("company")
+    .select(["companyGroupId", "baseCurrencyCode"])
+    .where("id", "=", companyId)
+    .executeTakeFirst();
+  if (!company?.companyGroupId) {
+    throw new NotFoundError({ message: "Company not found" });
+  }
+
+  const registerIds = registers.map((register) => register.id);
+  const stagedRows: Array<{
+    id: string;
+    companyId: string;
+    bankAccountId: string;
+    amount: number;
+    transactionDate: string;
+    description: string;
+    checkNumber: string | null;
+    reference: string | null;
+    journalLineId: string | null;
+  }> = [];
+  for (const ids of chunkArray(registerIds, 100)) {
+    const batch = await db
+      .selectFrom("accountingCutoverBankItem")
+      .select([
+        "id",
+        "companyId",
+        "bankAccountId",
+        "amount",
+        "transactionDate",
+        "description",
+        "checkNumber",
+        "reference",
+        "journalLineId"
+      ])
+      .where("companyId", "=", companyId)
+      .where("bankAccountId", "in", ids)
+      .orderBy("bankAccountId")
+      .orderBy("transactionDate")
+      .orderBy("id")
+      .execute();
+    stagedRows.push(...batch);
+  }
+
+  const glAccountIds = [...new Set(registers.map((r) => r.glAccountId))];
+  const accountRows: Array<{
+    id: string;
+    name: string;
+    class: string | null;
+    accountType: string | null;
+    active: boolean;
+    isGroup: boolean;
+  }> = [];
+  for (const ids of chunkArray(glAccountIds, 100)) {
+    const batch = await db
+      .selectFrom("account")
+      .select(["id", "name", "class", "accountType", "active", "isGroup"])
+      .where("companyGroupId", "=", company.companyGroupId)
+      .where("id", "in", ids)
+      .execute();
+    accountRows.push(...batch);
+  }
+  const accountsById = new Map(accountRows.map((row) => [row.id, row]));
+
+  const currencyCodes = [
+    ...new Set(
+      [
+        company.baseCurrencyCode,
+        ...registers.map((register) => register.currencyCode)
+      ].filter((code): code is string => Boolean(code))
+    )
+  ];
+  const currencyRows =
+    currencyCodes.length > 0
+      ? await db
+          .selectFrom("currency")
+          .select(["code", "decimalPlaces", "active"])
+          .where("companyGroupId", "=", company.companyGroupId)
+          .where("code", "in", currencyCodes)
+          .execute()
+      : [];
+  const currenciesByCode = new Map(currencyRows.map((row) => [row.code, row]));
+
+  const itemsByRegister = Map.groupBy(stagedRows, (row) => row.bankAccountId);
+  const tbBalanceByAccount = new Map<string, number>();
+  if (clearing.historicalGl.hasHistoricalGl) {
+    for (const row of clearing.historicalGl.endingBalances) {
+      tbBalanceByAccount.set(
+        row.accountId,
+        (tbBalanceByAccount.get(row.accountId) ?? 0) +
+          debitSigned(row.accountClass, row.balance)
+      );
+    }
+  } else {
+    for (const line of clearing.trialBalance) {
+      tbBalanceByAccount.set(
+        line.accountId,
+        (tbBalanceByAccount.get(line.accountId) ?? 0) +
+          (line.debit - line.credit)
+      );
+    }
+  }
+
+  const items: OpenItem[] = [];
+  const replacedGlAccountIds: string[] = [];
+  const preClearRegisters: BankOpeningPreClearRegister[] = [];
+  const blockers: BankOpeningValidationBlocker[] = [];
+  let stagedItemCount = 0;
+
+  for (const bank of registers) {
+    const group = itemsByRegister.get(bank.id) ?? [];
+    const openingStatementBalance = Number(bank.openingStatementBalance ?? 0);
+    const glBookBalance = round(tbBalanceByAccount.get(bank.glAccountId) ?? 0);
+    const unclearedRawTotal = round(
+      group.reduce((sum, row) => sum + Number(row.amount), 0)
+    );
+    const hasOpeningDate = Boolean(bank.openingStatementDate);
+    const hasOpeningBalance = !equals(openingStatementBalance, 0);
+    const hasGlExposure = !equals(glBookBalance, 0);
+    const hasStagedItems = group.length > 0;
+
+    const pushBlocker = (
+      reason: string,
+      metrics?: {
+        openingStatementBalance?: number;
+        unclearedTotal?: number;
+        impliedBookBalance?: number;
+        glBookBalance?: number;
+        variance?: number;
+      }
+    ) => {
+      const statement =
+        metrics?.openingStatementBalance ?? openingStatementBalance;
+      const uncleared = metrics?.unclearedTotal ?? unclearedRawTotal;
+      const implied =
+        metrics?.impliedBookBalance ?? round(statement + uncleared);
+      const book = metrics?.glBookBalance ?? glBookBalance;
+      const variance = metrics?.variance ?? round(implied - book);
+      blockers.push({
+        bankAccountId: bank.id,
+        bankAccountName: bank.name,
+        glAccountId: bank.glAccountId,
+        reason,
+        openingStatementBalance: statement,
+        unclearedTotal: uncleared,
+        impliedBookBalance: implied,
+        glBookBalance: book,
+        variance
+      });
+    };
+
+    if (!bank.active) {
+      if (hasGlExposure || hasOpeningBalance || hasStagedItems) {
+        pushBlocker(
+          `Bank register "${bank.name}" (${bank.id}) is inactive with unresolved balances (statement ${openingStatementBalance}, ledger ${glBookBalance}, staged items ${group.length}).`
+        );
+      }
+      continue;
+    }
+
+    if (
+      !hasOpeningDate &&
+      !hasOpeningBalance &&
+      !hasGlExposure &&
+      !hasStagedItems
+    ) {
+      continue;
+    }
+
+    if (!bank.openingStatementDate) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) is missing an opening statement date for its opening or ledger balance (statement ${openingStatementBalance}, ledger ${glBookBalance}).`
+      );
+      continue;
+    }
+
+    const account = accountsById.get(bank.glAccountId);
+    const glAccountClass = account?.class ?? null;
+    if (
+      !account ||
+      !account.active ||
+      account.isGroup ||
+      !isAccountClass(glAccountClass) ||
+      (glAccountClass !== "Asset" && glAccountClass !== "Liability") ||
+      (account.accountType !== null &&
+        !isBankRegisterAccount({
+          class: glAccountClass,
+          accountType: account.accountType as Parameters<
+            typeof isBankRegisterAccount
+          >[0]["accountType"]
+        })) ||
+      clearing.controlAccountIds.has(bank.glAccountId)
+    ) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) must map to an active non-control Asset (Bank/Cash) or Liability (Credit Card) posting account.`
+      );
+      continue;
+    }
+
+    if (group.some((row) => row.journalLineId !== null)) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) has opening items already linked to a journal line.`
+      );
+      continue;
+    }
+
+    if (
+      !company.baseCurrencyCode ||
+      bank.currencyCode !== company.baseCurrencyCode
+    ) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) requires a statement in the GL base currency (${company.baseCurrencyCode ?? "unset"}).`
+      );
+      continue;
+    }
+    const currency = currenciesByCode.get(bank.currencyCode);
+    if (!currency || !currency.active) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) uses an inactive or unconfigured currency (${bank.currencyCode}).`
+      );
+      continue;
+    }
+    const decimals = currency.decimalPlaces;
+
+    if (round(openingStatementBalance, decimals) !== openingStatementBalance) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) opening statement balance (${openingStatementBalance}) exceeds ${bank.currencyCode} precision (${decimals} decimal places).`
+      );
+      continue;
+    }
+    const invalidPrecisionItem = group.find(
+      (row) => round(Number(row.amount), decimals) !== Number(row.amount)
+    );
+    if (invalidPrecisionItem) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) staged item ${invalidPrecisionItem.id} (${invalidPrecisionItem.amount}) exceeds ${bank.currencyCode} precision (${decimals} decimal places).`
+      );
+      continue;
+    }
+    if (round(glBookBalance, decimals) !== glBookBalance) {
+      pushBlocker(
+        `Bank register "${bank.name}" (${bank.id}) trial balance ledger amount (${glBookBalance}) exceeds ${bank.currencyCode} precision (${decimals} decimal places).`
+      );
+      continue;
+    }
+
+    const bankOpeningInput = {
+      companyId,
+      bankAccountId: bank.id,
+      glAccountId: bank.glAccountId,
+      glAccountClass,
+      currencyCode: bank.currencyCode,
+      baseCurrencyCode: company.baseCurrencyCode,
+      cutoverDate,
+      openingStatementDate: bank.openingStatementDate,
+      openingStatementBalance,
+      glBookBalance,
+      unclearedItems: group.map((row) => ({
+        id: row.id,
+        companyId: row.companyId,
+        bankAccountId: row.bankAccountId,
+        glAccountId: bank.glAccountId,
+        glAccountClass,
+        currencyCode: bank.currencyCode,
+        transactionDate: row.transactionDate,
+        amount: Number(row.amount),
+        checkNumber: row.checkNumber,
+        reference: row.reference,
+        description: row.description
+      }))
+    };
+
+    try {
+      const tieOut = validateBankOpeningTieOut(bankOpeningInput, decimals);
+      if (!tieOut.balanced) {
+        pushBlocker(
+          `Bank opening for ${bank.name} (${bank.id}) differs from the ledger by ${tieOut.variance} (statement ${tieOut.openingStatementBalance}, uncleared ${tieOut.unclearedTotal}, implied book ${tieOut.impliedBookBalance}, ledger ${tieOut.glBookBalance}).`,
+          tieOut
+        );
+        continue;
+      }
+      const built = buildBankOpeningOpenItems(bankOpeningInput, decimals);
+      items.push(...built);
+      if (built.length > 0 || hasGlExposure) {
+        replacedGlAccountIds.push(bank.glAccountId);
+        preClearRegisters.push({
+          bankAccountId: bank.id,
+          glAccountId: bank.glAccountId,
+          openingStatementBalance: round(openingStatementBalance, decimals)
+        });
+      }
+      stagedItemCount += group.length;
+    } catch (cause) {
+      pushBlocker(
+        `${bank.name} (${bank.id}): ${cause instanceof Error ? cause.message : "Invalid bank opening."}`,
+        {
+          openingStatementBalance: round(openingStatementBalance, decimals),
+          unclearedTotal: round(unclearedRawTotal, decimals),
+          impliedBookBalance: round(
+            openingStatementBalance + unclearedRawTotal,
+            decimals
+          ),
+          glBookBalance: round(glBookBalance, decimals),
+          variance: round(
+            openingStatementBalance + unclearedRawTotal - glBookBalance,
+            decimals
+          )
+        }
+      );
+    }
+  }
+
+  return {
+    items,
+    replacedGlAccountIds,
+    preClearRegisters,
+    stagedItemCount,
+    blockers,
+    errorMessage:
+      blockers.length > 0
+        ? blockers.map((blocker) => blocker.reason).join(" ")
+        : null
+  };
+}
+
+/**
+ * Shared opening control & bank tie-out validation used by both the activation
+ * wizard previews and `activateAccounting` under its settings lock.
+ */
+export async function getActivationOpeningValidation(
+  db: Db,
+  args: {
+    companyId: string;
+    cutoverDate: string;
+    lockRegisters?: boolean;
+  }
+) {
+  const clearing = await getMigrationClearing(db, {
+    companyId: args.companyId,
+    cutoverDate: args.cutoverDate
+  });
+  const bankOpening = await getBankOpeningItems(db, {
+    companyId: args.companyId,
+    cutoverDate: args.cutoverDate,
+    clearing,
+    lockRegisters: args.lockRegisters ?? false
+  });
+  const historicalJournalExceptions = clearing.historicalGl.earliestDate
+    ? await countUnbalancedJournals(
+        db,
+        args.companyId,
+        clearing.historicalGl.earliestDate,
+        dayBeforeCutover(args.cutoverDate),
+        "historical"
+      )
+    : 0;
+  const historicalValid =
+    historicalJournalExceptions === 0 &&
+    clearing.historicalGl.journalsOnOrAfterCutover === 0 &&
+    Math.abs(clearing.historicalGl.imbalance) <= MIGRATION_CLEARING_TOLERANCE &&
+    clearing.historicalTrialBalanceMismatches.length === 0;
+  return {
+    clearing,
+    bankOpening,
+    historicalValid,
+    historicalJournalExceptions,
+    passed:
+      historicalValid &&
+      clearing.reconciliationBlockers.length === 0 &&
+      isMigrationClearingZero(clearing.total) &&
+      bankOpening.blockers.length === 0
+  };
+}
+
+function cutoverConfirmationScope(
+  ctx: ServiceContext,
+  cutoverDate: string
+): MigrationConfirmationScope {
+  return {
+    operation: "accounting_enableAccountingCutover",
+    companyId: ctx.company.id,
+    companyGroupId: ctx.company.groupId,
+    actorType: ctx.actor.type,
+    auditUserId: ctx.auditUserId,
+    integration: CUTOVER_ACTIVATION_INTEGRATION,
+    entityType: CUTOVER_ACTIVATION_ENTITY_TYPE,
+    snapshotId: cutoverDate
+  };
+}
+
+function computeCutoverConfirmationDigests(args: {
+  cutoverDate: string;
+  readinessPassed: boolean;
+  clearing: Awaited<ReturnType<typeof getMigrationClearing>>;
+  bankOpening: BankOpeningValidationResult;
+  inventoryPlan: PreservedInventoryCutoverPlan;
+}): MigrationConfirmationDigests {
+  const { cutoverDate, readinessPassed, clearing, bankOpening, inventoryPlan } =
+    args;
+  const sortText = (
+    a: string | null | undefined,
+    b: string | null | undefined
+  ) => (a ?? "").localeCompare(b ?? "");
+
+  const before = computeMigrationPayloadDigest({
+    cutoverDate,
+    readinessPassed,
+    historicalGl: {
+      hasHistoricalGl: clearing.historicalGl.hasHistoricalGl,
+      journalCount: clearing.historicalGl.journalCount,
+      earliestDate: clearing.historicalGl.earliestDate,
+      latestDate: clearing.historicalGl.latestDate,
+      journalsOnOrAfterCutover: clearing.historicalGl.journalsOnOrAfterCutover,
+      imbalance: clearing.historicalGl.imbalance,
+      endingBalances: [...clearing.historicalGl.endingBalances]
+        .sort((a, b) => sortText(a.accountId, b.accountId))
+        .map((row) => ({
+          accountId: row.accountId,
+          accountClass: row.accountClass,
+          balance: row.balance
+        }))
+    },
+    trialBalance: [...clearing.trialBalance]
+      .sort((a, b) => sortText(a.accountId, b.accountId))
+      .map((line) => ({
+        accountId: line.accountId,
+        debit: line.debit,
+        credit: line.credit
+      })),
+    frozenSourceTrialBalance: [...clearing.frozenSourceTrialBalance]
+      .sort((a, b) => sortText(a.accountId, b.accountId))
+      .map((line) => ({
+        accountId: line.accountId,
+        debit: line.debit,
+        credit: line.credit
+      })),
+    adoptedCarbonBridge: clearing.adoptedCarbonBridge,
+    openItems: [...clearing.items]
+      .map((item) => ({
+        openItemType: item.openItemType,
+        accountId: item.accountId,
+        amount: item.amount,
+        originalAmount: item.originalAmount,
+        settledBeforeCutover: item.settledBeforeCutover,
+        documentType: item.documentType,
+        documentId: item.documentId,
+        documentLineReference: item.documentLineReference
+      }))
+      .sort(
+        (a, b) =>
+          sortText(a.accountId, b.accountId) ||
+          sortText(a.openItemType, b.openItemType) ||
+          sortText(a.documentId, b.documentId) ||
+          sortText(a.documentLineReference, b.documentLineReference) ||
+          a.amount - b.amount
+      ),
+    ignoredItems: clearing.ignoredItems
+      .map((item) => item.documentId ?? "")
+      .sort(sortText),
+    bankOpening: {
+      stagedItemCount: bankOpening.stagedItemCount,
+      replacedGlAccountIds: [...bankOpening.replacedGlAccountIds].sort(
+        sortText
+      ),
+      blockerCount: bankOpening.blockers.length,
+      items: [...bankOpening.items]
+        .map((item) => ({
+          accountId: item.accountId,
+          amount: item.amount,
+          documentLineReference: item.documentLineReference
+        }))
+        .sort(
+          (a, b) =>
+            sortText(a.accountId, b.accountId) ||
+            sortText(a.documentLineReference, b.documentLineReference) ||
+            a.amount - b.amount
+        )
+    },
+    clearingTotal: clearing.total
+  });
+
+  const plan = computeMigrationPayloadDigest({
+    cutoverDate,
+    // Equal totals can hide a change to the cost of the next FIFO issue.
+    preservePreCutoverLayers: inventoryPlan.summary.preservePreCutoverLayers,
+    preservedLayers: inventoryPlan.preservedLayers.toSorted((a, b) =>
+      sortText(a.sourceLayerId, b.sourceLayerId)
+    ),
+    resetLayers: inventoryPlan.resetLayers.toSorted(
+      (a, b) =>
+        sortText(a.itemId, b.itemId) || sortText(a.projectId, b.projectId)
+    ),
+    inventoryByAccount: [...inventoryPlan.valuationByAccount].sort(([a], [b]) =>
+      sortText(a, b)
+    ),
+    hasHistoricalGl: clearing.historicalGl.hasHistoricalGl,
+    rows: [...clearing.rows].sort((a, b) => sortText(a.accountId, b.accountId)),
+    controlBlockers: clearing.controlBlockers.length,
+    bankBlockers: bankOpening.blockers.length,
+    historicalMismatches: clearing.historicalTrialBalanceMismatches.length
+  });
+
+  const result = computeMigrationPayloadDigest({
+    cutoverDate,
+    clearingTotal: clearing.total,
+    historicalJournalCount: clearing.historicalGl.journalCount,
+    openItemCount: clearing.items.length,
+    bankStagedItemCount: bankOpening.stagedItemCount
+  });
+
+  return { before, result, plan };
+}
+
+export function signCutoverConfirmationToken(
+  ctx: ServiceContext,
+  args: {
+    cutoverDate: string;
+    readinessPassed: boolean;
+    openingValidation: Awaited<
+      ReturnType<typeof getActivationOpeningValidation>
+    >;
+    inventoryPlan: PreservedInventoryCutoverPlan;
+  }
+): string | null {
+  const { openingValidation, inventoryPlan } = args;
+  if (
+    !args.readinessPassed ||
+    !openingValidation.passed ||
+    inventoryPlan.issues.length > 0
+  ) {
+    return null;
+  }
+  const digests = computeCutoverConfirmationDigests({
+    cutoverDate: args.cutoverDate,
+    readinessPassed: args.readinessPassed,
+    clearing: openingValidation.clearing,
+    bankOpening: openingValidation.bankOpening,
+    inventoryPlan
+  });
+  return signMigrationConfirmationToken(
+    SESSION_SECRET ?? "",
+    cutoverConfirmationScope(ctx, args.cutoverDate),
+    digests
+  );
+}
+
+/** Cutover viewers may see the result. Register data requires bank access. */
+export function summarizeBankOpening(
+  ctx: ServiceContext,
+  opening: BankOpeningValidationResult
+) {
+  const canRead = ctx.can(
+    Permissions.all(
+      Permissions.Accounting.CompanyBankAccounts.View,
+      Permissions.Accounting.BankReconciliation.View
+    )
+  );
+  const passed = opening.blockers.length === 0;
+  return {
+    passed,
+    stagedItemCount: canRead ? opening.stagedItemCount : 0,
+    replacedGlAccountIds: canRead ? opening.replacedGlAccountIds : [],
+    blockers: canRead ? opening.blockers : [],
+    errorMessage:
+      canRead || passed
+        ? opening.errorMessage
+        : "Ask a bank reconciliation reader to review the opening balances."
+  };
+}
+
+/**
+ * Published readiness preview combining core activation checks, bank opening
+ * tie-out, and staged Historical GL summary.
+ */
+export async function getCutoverReadinessReport(
+  ctx: ServiceContext,
+  input: { cutoverDate: string }
+) {
+  const db = ctx.asSystem.pg;
+  const args = { companyId: ctx.company.id, cutoverDate: input.cutoverDate };
+  const [readiness, openingValidation] = await Promise.all([
+    getActivationReadiness(db, args),
+    getActivationOpeningValidation(db, args)
+  ]);
+  const { clearing, historicalJournalExceptions, historicalValid } =
+    openingValidation;
+  const bankOpening = summarizeBankOpening(ctx, openingValidation.bankOpening);
+  const bankCheck = {
+    key: "bank-opening-tieout" as const,
+    label: "Bank opening balances tie to the ledger",
+    passed: bankOpening.passed,
+    detail: bankOpening.errorMessage,
+    reasons: [] as string[],
+    items: bankOpening.blockers.map((blocker) => ({
+      type: "BankAccount",
+      id: blocker.bankAccountId,
+      readableId: blocker.bankAccountName,
+      status: `variance ${blocker.variance}`
+    })),
+    count: bankOpening.blockers.length
+  };
+  const checks = [
+    ...readiness.checks,
+    bankCheck,
+    {
+      key: "historical-journal-balance" as const,
+      label: "Historical journals balance individually and for each month",
+      passed: historicalJournalExceptions === 0,
+      count: historicalJournalExceptions,
+      detail: null,
+      reasons: [] as string[],
+      items: []
+    }
+  ];
+  return {
+    cutoverDate: args.cutoverDate,
+    openingDate: dayBeforeCutover(args.cutoverDate),
+    passed: readiness.passed && bankCheck.passed && historicalValid,
+    readinessPassed: readiness.passed,
+    checks,
+    bankOpening: {
+      passed: bankOpening.passed,
+      stagedItemCount: bankOpening.stagedItemCount,
+      blockers: bankOpening.blockers,
+      errorMessage: bankOpening.errorMessage
+    },
+    historicalGl: {
+      hasHistoricalGl: clearing.historicalGl.hasHistoricalGl,
+      journalCount: clearing.historicalGl.journalCount,
+      earliestDate: clearing.historicalGl.earliestDate,
+      latestDate: clearing.historicalGl.latestDate,
+      periodCount: clearing.historicalGl.periodCount,
+      journalsOnOrAfterCutover: clearing.historicalGl.journalsOnOrAfterCutover,
+      imbalance: clearing.historicalGl.imbalance
+    }
+  };
+}
+
+/**
+ * Published Migration Clearing preview returning control account assertions,
+ * Historical GL vs open-item breakdown, bank opening tie-out, inventory layer
+ * summary, and a fresh HMAC `confirmationToken` when ready to activate.
+ */
+export async function getCutoverClearingPreview(
+  ctx: ServiceContext,
+  args: { cutoverDate: string; preservePreCutoverLayers?: boolean }
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const cutoverArgs = { companyId, cutoverDate: args.cutoverDate };
+  const [readiness, openingValidation, inventoryCutover] = await Promise.all([
+    getActivationReadiness(db, cutoverArgs),
+    getActivationOpeningValidation(db, cutoverArgs),
+    getCutoverInventoryPlan(db, {
+      ...cutoverArgs,
+      preservePreCutoverLayers: args.preservePreCutoverLayers ?? false
+    })
+  ]);
+  const { clearing, bankOpening, passed: openingPassed } = openingValidation;
+  const confirmationToken = signCutoverConfirmationToken(ctx, {
+    cutoverDate: args.cutoverDate,
+    readinessPassed: readiness.passed,
+    openingValidation,
+    inventoryPlan: inventoryCutover.plan
+  });
+
+  return {
+    cutoverDate: args.cutoverDate,
+    openingDate: dayBeforeCutover(args.cutoverDate),
+    readinessPassed: readiness.passed,
+    passed: openingPassed,
+    canActivate: confirmationToken !== null,
+    total: clearing.total,
+    isClearingZero: isMigrationClearingZero(clearing.total),
+    rows: clearing.rows.map((row) => ({
+      ...row,
+      accountLabel:
+        clearing.controlAccountLabels.get(row.accountId) ?? row.accountId
+    })),
+    controlAssertions: clearing.controlAssertions,
+    controlBlockers: clearing.controlBlockers,
+    reconciliationBlockers: clearing.reconciliationBlockers,
+    reconciliationErrorMessage: clearing.reconciliationErrorMessage,
+    unreviewedCarbonBridge: clearing.unreviewedCarbonBridge,
+    staleCarbonBridge: clearing.staleCarbonBridge,
+    openItemCount: clearing.items.length,
+    ignoredItemCount: clearing.ignoredItems.length,
+    historicalGl: {
+      hasHistoricalGl: clearing.historicalGl.hasHistoricalGl,
+      journalCount: clearing.historicalGl.journalCount,
+      earliestDate: clearing.historicalGl.earliestDate,
+      latestDate: clearing.historicalGl.latestDate,
+      periodCount: clearing.historicalGl.periodCount,
+      journalsOnOrAfterCutover: clearing.historicalGl.journalsOnOrAfterCutover,
+      imbalance: clearing.historicalGl.imbalance,
+      endingBalances: clearing.historicalGl.endingBalances,
+      trialBalanceMismatches: clearing.historicalTrialBalanceMismatches
+    },
+    bankOpening: summarizeBankOpening(ctx, bankOpening),
+    inventory: {
+      total: inventoryCutover.valuation.total,
+      accounts: inventoryCutover.valuation.accounts,
+      hasImportedOpeningLayers: inventoryCutover.hasImportedOpeningLayers,
+      preservedLayerCount: inventoryCutover.plan.summary.preservedLayerCount,
+      preservationIssues: inventoryCutover.plan.issues
+    },
+    confirmationToken
+  };
+}
+
+type CutoverActivationCheckpoint = {
+  version: 1;
+  idempotencyKey: string;
+  requestDigest: string;
+  result: Omit<ActivateAccountingResult, "replayed">;
+  activatedAt: string;
+  activatedBy: string;
+};
+
+function parseCutoverActivationCheckpoint(
+  metadata: unknown
+): CutoverActivationCheckpoint | null {
+  if (typeof metadata !== "object" || metadata === null) return null;
+  const record = metadata as Record<string, unknown>;
+  if (
+    record.version !== 1 ||
+    typeof record.idempotencyKey !== "string" ||
+    typeof record.requestDigest !== "string" ||
+    typeof record.result !== "object" ||
+    record.result === null
+  ) {
+    return null;
+  }
+  const result = record.result as Record<string, unknown>;
+  if (
+    typeof result.cutoverDate !== "string" ||
+    (result.openingJournalId !== null &&
+      typeof result.openingJournalId !== "string") ||
+    typeof result.legacyJournals !== "object" ||
+    result.legacyJournals === null
+  ) {
+    return null;
+  }
+  return {
+    version: 1,
+    idempotencyKey: record.idempotencyKey,
+    requestDigest: record.requestDigest,
+    result: {
+      cutoverDate: result.cutoverDate,
+      openingJournalId: result.openingJournalId,
+      legacyJournals: result.legacyJournals as LegacyJournalCounts,
+      historicalJournalsPromoted: Number(
+        result.historicalJournalsPromoted ?? 0
+      ),
+      historicalPeriodsClosed: Number(result.historicalPeriodsClosed ?? 0)
+    },
+    activatedAt:
+      typeof record.activatedAt === "string" ? record.activatedAt : "",
+    activatedBy:
+      typeof record.activatedBy === "string" ? record.activatedBy : ""
+  };
+}
+
+/**
+ * Ensures monthly `accountingPeriod` rows exist (in `Open` status) for every
+ * calendar month from `earliestDate` through `latestDate` inclusive in one
+ * bulk statement, using the company's configured fiscal year start month.
+ */
+async function ensureHistoricalPeriodsExist(
+  trx: KyselyTx,
+  args: { companyId: string; earliestDate: string; latestDate: string }
+): Promise<void> {
+  const { companyId, earliestDate, latestDate } = args;
+  let cursor = startOfMonth(parseDate(earliestDate));
+  const lastMonth = startOfMonth(parseDate(latestDate));
+  if (cursor.compare(lastMonth) > 0) return;
+
+  const fiscalSettings = await trx
+    .selectFrom("fiscalYearSettings")
+    .select("startMonth")
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  const startMonth = fiscalSettings?.startMonth
+    ? (MONTH_NUMBER[fiscalSettings.startMonth] ?? 1)
+    : 1;
+
+  const periodsToEnsure: Array<{
+    startDate: string;
+    endDate: string;
+    fiscalYear: number;
+    periodNumber: number;
+    status: "Inactive";
+    closeStatus: "Open";
+    companyId: string;
+    createdBy: string;
+  }> = [];
+
+  while (cursor.compare(lastMonth) <= 0) {
+    const { fiscalYear, periodNumber } = fiscalYearAndPeriodFor(
+      cursor.year,
+      cursor.month,
+      startMonth
+    );
+    periodsToEnsure.push({
+      startDate: cursor.toString(),
+      endDate: endOfMonth(cursor).toString(),
+      fiscalYear,
+      periodNumber,
+      status: "Inactive",
+      closeStatus: "Open",
+      companyId,
+      createdBy: "system"
+    });
+    cursor = cursor.add({ months: 1 });
+  }
+
+  for (const chunk of chunkArray(periodsToEnsure, ROWS_PER_STATEMENT)) {
+    await trx
+      .insertInto("accountingPeriod")
+      .values(chunk)
+      .onConflict((oc) =>
+        oc.columns(["companyId", "fiscalYear", "periodNumber"]).doNothing()
+      )
+      .execute();
+  }
+}
+
+/**
+ * Populates `accountingPeriodBalance` snapshots for all Closed `periodIds` in
+ * one set-based cumulative-window SQL statement, avoiding per-period loops
+ * across 33+ historical months.
+ */
+async function snapshotClosedPeriodsSetBased(
+  trx: KyselyTx,
+  args: {
+    companyId: string;
+    companyGroupId: string;
+    periodIds: readonly string[];
+    userId: string;
+  }
+): Promise<void> {
+  const { companyId, companyGroupId, periodIds, userId } = args;
+  if (periodIds.length === 0) return;
+
+  await sql`
+    WITH target_periods AS (
+      SELECT "id", "startDate", "endDate"
+      FROM "accountingPeriod"
+      WHERE "companyId" = ${companyId}
+        AND "id" = ANY(${[...periodIds]}::text[])
+        AND "closeStatus" = 'Closed'
+    ),
+    leaf_accounts AS (
+      SELECT "id"
+      FROM "account"
+      WHERE "companyGroupId" = ${companyGroupId}
+        AND "isGroup" = false
+    ),
+    max_bound AS (
+      SELECT MAX("endDate") AS "maxEndDate" FROM target_periods
+    ),
+    bucketed_lines AS (
+      SELECT
+        jl."accountId",
+        (
+          SELECT tp."id"
+          FROM target_periods tp
+          WHERE tp."endDate" >= j."postingDate"
+          ORDER BY tp."endDate" ASC
+          LIMIT 1
+        ) AS "firstPeriodId",
+        jl."amount"
+      FROM "journalLine" jl
+      JOIN "journal" j
+        ON j."id" = jl."journalId"
+       AND j."companyId" = jl."companyId"
+      CROSS JOIN max_bound mb
+      WHERE jl."companyId" = ${companyId}
+        AND jl."accountId" IS NOT NULL
+        AND j."status" IN ('Posted', 'Reversed')
+        AND j."postingDate" <= mb."maxEndDate"
+    ),
+    line_buckets AS (
+      SELECT "accountId", "firstPeriodId", SUM("amount") AS "delta"
+      FROM bucketed_lines
+      WHERE "firstPeriodId" IS NOT NULL
+      GROUP BY "accountId", "firstPeriodId"
+    ),
+    grid AS (
+      SELECT
+        la."id" AS "accountId",
+        tp."id" AS "accountingPeriodId",
+        tp."endDate",
+        COALESCE(lb."delta", 0) AS "periodDelta"
+      FROM leaf_accounts la
+      CROSS JOIN target_periods tp
+      LEFT JOIN line_buckets lb
+        ON lb."accountId" = la."id"
+       AND lb."firstPeriodId" = tp."id"
+    )
+    INSERT INTO "accountingPeriodBalance"
+      ("companyId", "accountingPeriodId", "accountId", "endingBalance", "endingBalanceDate", "createdBy")
+    SELECT
+      ${companyId},
+      g."accountingPeriodId",
+      g."accountId",
+      SUM(g."periodDelta") OVER (
+        PARTITION BY g."accountId"
+        ORDER BY g."endDate" ASC
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+      ) AS "endingBalance",
+      g."endDate" AS "endingBalanceDate",
+      ${userId}
+    FROM grid g
+    ON CONFLICT ("accountId", "accountingPeriodId", "companyId")
+    DO UPDATE SET
+      "endingBalance" = EXCLUDED."endingBalance",
+      "endingBalanceDate" = EXCLUDED."endingBalanceDate",
+      "updatedBy" = ${userId},
+      "updatedAt" = NOW()
+  `.execute(trx);
+}
 
 export async function activateAccounting(
   ctx: ServiceContext,
   raw: z.input<typeof activateAccountingInput>
 ) {
-  const { cutoverDate, confirmation } = activateAccountingInput.parse(raw);
+  const {
+    cutoverDate,
+    confirmation,
+    confirmationToken,
+    idempotencyKey,
+    preservePreCutoverLayers,
+    expectedInventoryTotal,
+    expectedInventoryByAccount,
+    expectedTrialBalance,
+    requireConfirmationToken
+  } = activateAccountingInput.parse(raw);
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
+  const requestDigest = computeMigrationPayloadDigest({
+    cutoverDate,
+    confirmation: confirmation.trim(),
+    preservePreCutoverLayers,
+    expectedInventoryTotal: expectedInventoryTotal ?? null,
+    expectedInventoryByAccount: expectedInventoryByAccount ?? null,
+    expectedTrialBalance: expectedTrialBalance
+      ? [...expectedTrialBalance]
+          .map((line) => ({
+            accountId: line.accountId,
+            debit: round(line.debit),
+            credit: round(line.credit)
+          }))
+          .sort((a, b) => a.accountId.localeCompare(b.accountId))
+      : null
+  });
+
   return db
     .transaction()
     .execute(async (trx): Promise<ActivateAccountingResult> => {
-      const refuse = (reason: string): never => {
+      const refuse: (reason: string, error?: ServiceError) => never = (
+        reason,
+        error
+      ) => {
         activateAccountingLogger.warning("Refused the accounting enable", {
           companyId,
           cutoverDate,
           reason
         });
-        throw new ValidationError({ message: reason });
+        throw error ?? new ValidationError({ message: reason });
       };
       const now = datetime.timestamp();
 
@@ -23346,7 +27995,34 @@ export async function activateAccounting(
         .executeTakeFirst();
       if (!settings)
         throw new NotFoundError({ message: "Company settings not found" });
-      if (settings.accountingCutoverDate) refuse(ACCOUNTING_ALREADY_SET_UP);
+      if (settings.accountingCutoverDate) {
+        if (idempotencyKey) {
+          const prior = await trx
+            .selectFrom("externalIntegrationMapping")
+            .select("metadata")
+            .where("companyId", "=", companyId)
+            .where("integration", "=", CUTOVER_ACTIVATION_INTEGRATION)
+            .where("entityType", "=", CUTOVER_ACTIVATION_ENTITY_TYPE)
+            .where("externalId", "=", idempotencyKey)
+            .executeTakeFirst();
+          const checkpoint = parseCutoverActivationCheckpoint(prior?.metadata);
+          if (
+            checkpoint &&
+            checkpoint.requestDigest === requestDigest &&
+            checkpoint.result.cutoverDate === settings.accountingCutoverDate
+          ) {
+            activateAccountingLogger.info(
+              "Recovered prior accounting activation via idempotencyKey",
+              { companyId, cutoverDate, idempotencyKey }
+            );
+            return { ...checkpoint.result, replayed: true };
+          }
+        }
+        refuse(
+          ACCOUNTING_ALREADY_SET_UP,
+          new AlreadyActivated({ message: ACCOUNTING_ALREADY_SET_UP })
+        );
+      }
 
       // Step 1, continued. The typed company name.
       const company = await trx
@@ -23368,26 +28044,189 @@ export async function activateAccounting(
       const args = { companyId, cutoverDate };
       const readiness = await getActivationReadiness(trx, args);
       const failed = readiness.checks.find((check) => !check.passed);
-      if (failed) refuse(failed.detail ?? failed.label);
-      const clearing = await getMigrationClearing(trx, args);
-      if (clearing.reconciliationBlockers.length > 0) {
+      if (failed) {
+        const message = failed.detail ?? failed.label;
+        if (failed.key === "cutover-date") {
+          refuse(message, new CutoverDateInvalid({ message }));
+        }
+        refuse(message);
+      }
+      const {
+        clearing,
+        bankOpening: bankValidation,
+        historicalJournalExceptions
+      } = await getActivationOpeningValidation(trx, {
+        ...args,
+        lockRegisters: true
+      });
+      const hasHistoricalGl = clearing.historicalGl.hasHistoricalGl;
+
+      if (clearing.historicalGl.journalsOnOrAfterCutover > 0) {
+        const message = `Found ${clearing.historicalGl.journalsOnOrAfterCutover} staged Historical journal(s) dated on or after cutover date ${cutoverDate}. Every Historical journal must predate the cutover.`;
+        refuse(message, new CutoverDateInvalid({ message }));
+      }
+      if (historicalJournalExceptions > 0) {
+        const message =
+          "Staged Historical journals must balance individually and for each month.";
+        refuse(message, new HistoricalTrialBalanceMismatch({ message }));
+      }
+      if (
+        hasHistoricalGl &&
+        Math.abs(clearing.historicalGl.imbalance) > MIGRATION_CLEARING_TOLERANCE
+      ) {
+        const message = `Staged Historical journals are out of balance by ${clearing.historicalGl.imbalance} as of ${dayBeforeCutover(cutoverDate)}.`;
+        refuse(message, new HistoricalTrialBalanceMismatch({ message }));
+      }
+
+      if (
+        hasHistoricalGl &&
+        expectedTrialBalance &&
+        expectedTrialBalance.length > 0
+      ) {
+        const expectedAccountIds = [
+          ...new Set(expectedTrialBalance.map((row) => row.accountId))
+        ];
+        const expectedAccountRows = await trx
+          .selectFrom("account")
+          .select(["id", "class", "isGroup"])
+          .where("companyGroupId", "=", companyGroupId)
+          .where("id", "in", expectedAccountIds)
+          .execute();
+        const expectedAccountById = new Map(
+          expectedAccountRows.map((row) => [row.id, row])
+        );
+        const expectedLines: TrialBalanceLine[] = [];
+        for (const row of expectedTrialBalance) {
+          const account = expectedAccountById.get(row.accountId);
+          if (!account || account.isGroup || !isAccountClass(account.class)) {
+            const message = `expectedTrialBalance references invalid or unknown posting account "${row.accountId}".`;
+            refuse(message, new ValidationError({ message }));
+          }
+          expectedLines.push({
+            accountId: row.accountId,
+            accountClass: account.class,
+            debit: row.debit,
+            credit: row.credit
+          });
+        }
+        const mismatches = validateHistoricalTrialBalanceAssertion(
+          clearing.historicalGl.endingBalances,
+          expectedLines,
+          clearing.currencyDecimals
+        );
+        if (mismatches.length > 0) {
+          const summary = mismatches
+            .slice(0, 5)
+            .map(
+              (m) =>
+                `${m.accountId} (historical ${m.historicalDebit}, expected ${m.expectedDebit}, diff ${m.difference})`
+            )
+            .join("; ");
+          const message = `Staged Historical GL ending balances do not match expectedTrialBalance: ${summary}.`;
+          refuse(
+            message,
+            new HistoricalTrialBalanceMismatch({ message, mismatches })
+          );
+        }
+      }
+
+      // Verify the same inventory plan that the locked activation will apply.
+      const inventoryCutover = await getCutoverInventoryPlan(trx, {
+        ...args,
+        preservePreCutoverLayers
+      });
+      if (confirmationToken !== undefined) {
+        const liveDigests = computeCutoverConfirmationDigests({
+          cutoverDate,
+          readinessPassed: readiness.passed,
+          clearing,
+          bankOpening: bankValidation,
+          inventoryPlan: inventoryCutover.plan
+        });
+        const verified = verifyMigrationConfirmationToken(
+          SESSION_SECRET ?? "",
+          confirmationToken,
+          cutoverConfirmationScope(ctx, cutoverDate),
+          { ...liveDigests, allRowsAlreadyApplied: false }
+        );
+        if (!verified.ok) {
+          refuse(
+            verified.reason,
+            new StaleConfirmation({ message: verified.reason })
+          );
+        }
+      } else if (requireConfirmationToken || ctx.actor.type === "apiKey") {
+        const message =
+          "A fresh confirmationToken from getMigrationClearing is required to enable accounting.";
+        refuse(message, new StaleConfirmation({ message }));
+      }
+
+      if (
+        hasHistoricalGl &&
+        clearing.historicalTrialBalanceMismatches.length > 0
+      ) {
+        const summary = clearing.historicalTrialBalanceMismatches
+          .slice(0, 5)
+          .map(
+            (m) =>
+              `${m.accountId} (historical ${m.historicalDebit}, draft TB ${m.expectedDebit}, diff ${m.difference})`
+          )
+          .join("; ");
+        const message = `Staged Historical GL ending balances do not match the saved opening trial balance: ${summary}.`;
         refuse(
-          "Reconcile supplier prepayments on the trial balance before setting up accounting."
+          message,
+          new HistoricalTrialBalanceMismatch({
+            message,
+            mismatches: clearing.historicalTrialBalanceMismatches
+          })
         );
       }
+
+      if (clearing.reconciliationBlockers.length > 0) {
+        const message =
+          clearing.reconciliationErrorMessage ??
+          "Reconcile control accounts on the trial balance before setting up accounting.";
+        refuse(message, new MigrationClearingUnbalanced({ message }));
+      }
       if (!isMigrationClearingZero(clearing.total)) {
-        refuse(
-          `Migration Clearing totals ${clearing.total}. It must be zero to set up accounting.`
-        );
+        const message = `Migration Clearing totals ${clearing.total}. It must be zero to set up accounting.`;
+        refuse(message, new MigrationClearingUnbalanced({ message }));
       }
       const migrationClearing =
         clearing.migrationClearingAccount ??
         refuse(missingDefaultMessage("migrationClearingAccount"));
+      if (bankValidation.blockers.length > 0) {
+        const message =
+          summarizeBankOpening(ctx, bankValidation).errorMessage ??
+          "Check bank opening balances before setting up accounting.";
+        refuse(message, new BankOpeningReconciliationMismatch({ message }));
+      }
+      const bankOpening = {
+        items: bankValidation.items,
+        replacedGlAccountIds: bankValidation.replacedGlAccountIds,
+        preClearRegisters: bankValidation.preClearRegisters,
+        count: bankValidation.stagedItemCount
+      };
       const defaults = await trx
         .selectFrom("accountDefault")
         .selectAll()
         .where("companyId", "=", companyId)
         .executeTakeFirstOrThrow();
+
+      // Step 1, continued. Re-verify inventory layer preservation and any
+      // confirmation-bound inventory totals under the companySettings lock
+      // before any write occurs.
+      const inventoryConfirmationError = validateExpectedInventoryConfirmation({
+        preservePreCutoverLayers,
+        actualTotal: inventoryCutover.valuation.total,
+        actualAccounts: inventoryCutover.valuation.accounts,
+        expectedInventoryTotal,
+        expectedInventoryByAccount
+      });
+      if (inventoryConfirmationError) refuse(inventoryConfirmationError);
+      if (inventoryCutover.plan.issues.length > 0) {
+        refuse(formatPreservedInventoryIssues(inventoryCutover.plan.issues));
+      }
 
       // Step 1a. The journals of legacy documents dated on or
       // after the cutover, Provisional, so the steps below treat them like
@@ -23407,11 +28246,15 @@ export async function activateAccounting(
         userId,
         cutoverDate,
         companyGroupId,
-        inventory: await getCutoverInventory(trx, args),
-        defaults
+        inventory: inventoryCutover.valuation.items,
+        defaults,
+        preservePreCutoverLayers,
+        preservedPlan: inventoryCutover.plan
       });
 
-      // Step 4. Journals before the cutover leave the ledger for good.
+      // Step 4. Operational journals before the cutover leave the ledger for
+      // good. Staged comparative `'Historical'` journals remain Provisional
+      // until Step 7 promotes them into their closed historical periods.
       await trx
         .updateTable("journal")
         .set({ status: "Superseded", updatedBy: userId, updatedAt: now })
@@ -23422,6 +28265,7 @@ export async function activateAccounting(
           journalStatus.from("Superseded", ["Provisional"])
         )
         .where("postingDate", "<", cutoverDate)
+        .where(sql<boolean>`"sourceType" IS DISTINCT FROM 'Historical'`)
         .execute();
 
       // Step 5. Recognition and lease interest due before the cutover is in
@@ -23480,15 +28324,74 @@ export async function activateAccounting(
         .where("sourceType", "=", "Opening Balance")
         .execute();
 
-      const openingLines = buildOpeningJournalLines(
-        clearing.items,
-        clearing.trialBalance,
-        clearing.controlAccountIds,
-        migrationClearing
-      );
+      // When staged `'Historical'` journals exist, ensure every monthly period
+      // spanning `[earliestHistoricalDate, D - 1]` exists in Open status, assign
+      // each historical journal its period, and promote them to Posted BEFORE
+      // Step 10 closes and snapshots those periods.
+      let historicalJournalsPromoted = 0;
+      if (hasHistoricalGl && clearing.historicalGl.earliestDate) {
+        await ensureHistoricalPeriodsExist(trx, {
+          companyId,
+          earliestDate: clearing.historicalGl.earliestDate,
+          latestDate: openingDate
+        });
+        await sql`
+          UPDATE "journal" AS j
+          SET "accountingPeriodId" = p."id"
+          FROM "accountingPeriod" AS p
+          WHERE j."companyId" = ${companyId}
+            AND j."status" = 'Provisional'
+            AND j."sourceType" = 'Historical'
+            AND j."postingDate" < ${cutoverDate}::date
+            AND p."companyId" = j."companyId"
+            AND j."postingDate" BETWEEN p."startDate" AND p."endDate"
+        `.execute(trx);
+
+        const promoted = await trx
+          .updateTable("journal")
+          .set({
+            status: "Posted",
+            postedAt: now,
+            postedBy: userId,
+            updatedBy: userId,
+            updatedAt: now
+          })
+          .where("companyId", "=", companyId)
+          .where("sourceType", "=", "Historical")
+          .where("postingDate", "<", cutoverDate)
+          .where("status", "in", journalStatus.from("Posted", ["Provisional"]))
+          .returning("id")
+          .execute();
+        historicalJournalsPromoted = promoted.length;
+      }
+
+      const effectiveControlAccountIds = new Set([
+        ...clearing.controlAccountIds,
+        ...bankOpening.replacedGlAccountIds,
+        ...bankOpening.items.map((item) => item.accountId)
+      ]);
+      const openingLines = hasHistoricalGl
+        ? buildHistoricalHandoverLines({
+            items: [...clearing.items, ...bankOpening.items],
+            historicalEnding: clearing.historicalGl.endingBalances,
+            controlAccountIds: effectiveControlAccountIds,
+            clearing: migrationClearing
+          })
+        : buildOpeningJournalLines(
+            [...clearing.items, ...bankOpening.items],
+            clearing.trialBalance,
+            effectiveControlAccountIds,
+            migrationClearing
+          );
       // A company with nothing open and no trial balance opens with no
       // journal at all, rather than an empty one.
       let openingJournalId: string | null = null;
+      let openingPeriodId: string | null = null;
+      const insertedOpeningLines: Array<{
+        id: string;
+        accountId: string | null;
+        documentLineReference: string | null;
+      }> = [];
       if (openingLines.length > 0) {
         const openingPeriod = await resolveAccountingPeriod(
           trx,
@@ -23496,6 +28399,7 @@ export async function activateAccounting(
           openingDate,
           "historical"
         );
+        openingPeriodId = openingPeriod.id;
         const openingJournal = await trx
           .insertInto("journal")
           .values({
@@ -23511,6 +28415,14 @@ export async function activateAccounting(
             status: "Posted",
             postedAt: now,
             postedBy: userId,
+            ...(clearing.openingTrialBalanceMeta
+              ? {
+                  customFields: toJson({
+                    openingTrialBalanceAssertion:
+                      clearing.openingTrialBalanceMeta
+                  })
+                }
+              : {}),
             companyId,
             createdBy: userId
           })
@@ -23518,7 +28430,7 @@ export async function activateAccounting(
           .executeTakeFirstOrThrow();
         openingJournalId = openingJournal.id;
         for (const rows of chunkArray(openingLines, ROWS_PER_STATEMENT)) {
-          await trx
+          const inserted = await trx
             .insertInto("journalLine")
             .values(
               rows.map((line) => ({
@@ -23536,7 +28448,147 @@ export async function activateAccounting(
                 createdBy: userId
               }))
             )
+            .returning(["id", "accountId", "documentLineReference"])
             .execute();
+          insertedOpeningLines.push(...inserted);
+        }
+      }
+
+      if (bankOpening.count > 0) {
+        if (!openingJournalId) {
+          refuse("Check the outstanding bank items before activating.");
+        }
+        const linked = await trx
+          .updateTable("accountingCutoverBankItem as i")
+          .from("journalLine as l")
+          .set((eb) => ({
+            journalLineId: eb.ref("l.id"),
+            updatedBy: userId,
+            updatedAt: now
+          }))
+          .where("i.companyId", "=", companyId)
+          .where("i.journalLineId", "is", null)
+          .whereRef("l.companyId", "=", "i.companyId")
+          .where("l.journalId", "=", openingJournalId)
+          .where(
+            "l.documentLineReference",
+            "=",
+            sql<string>`'bank-opening-item:' || i.id`
+          )
+          .returning("i.id")
+          .execute();
+        if (linked.length !== bankOpening.count)
+          refuse("Check the outstanding bank items before activating.");
+      }
+
+      // In Historical GL handovers, mark each qualifying bank register's
+      // `"Opening Statement Balance"` and `"Historical GL Reclassification"`
+      // lines `PreCleared` via a Completed opening `bankReconciliation` on
+      // `D - 1` so only staged uncleared items remain open for month 1.
+      if (
+        hasHistoricalGl &&
+        openingJournalId &&
+        openingPeriodId &&
+        bankOpening.preClearRegisters.length > 0
+      ) {
+        const registersWithLines = bankOpening.preClearRegisters
+          .map((reg) => {
+            const lineIds = insertedOpeningLines
+              .filter(
+                (line) =>
+                  line.accountId === reg.glAccountId &&
+                  (line.documentLineReference ===
+                    `bank-opening-statement:${reg.bankAccountId}` ||
+                    line.documentLineReference ===
+                      `historical-reclass:${reg.glAccountId}`)
+              )
+              .map((line) => line.id);
+            return { reg, lineIds: [...new Set(lineIds)] };
+          })
+          .filter((entry) => entry.lineIds.length > 0);
+
+        if (registersWithLines.length > 0) {
+          await trx
+            .insertInto("sequence")
+            .values({
+              table: "bankReconciliation",
+              name: "Bank Reconciliation",
+              prefix: "BR-",
+              suffix: null,
+              next: 0,
+              size: 6,
+              step: 1,
+              companyId,
+              updatedBy: userId
+            })
+            .onConflict((oc) => oc.columns(["table", "companyId"]).doNothing())
+            .execute();
+          const recIds = await getNextSequences(
+            trx,
+            "bankReconciliation",
+            companyId,
+            registersWithLines.length
+          );
+          const insertedRecs = await trx
+            .insertInto("bankReconciliation")
+            .values(
+              registersWithLines.map(({ reg }, index) => ({
+                companyId,
+                bankAccountId: reg.bankAccountId,
+                reconciliationId: recIds[index]!,
+                accountingPeriodId: openingPeriodId,
+                statementDate: openingDate,
+                beginningBalance: reg.openingStatementBalance,
+                endingStatementBalance: reg.openingStatementBalance,
+                clearedBalance: reg.openingStatementBalance,
+                status: "Completed" as const,
+                completedAt: now,
+                completedBy: userId,
+                notes: "Pre-cleared opening cutover balance",
+                createdBy: userId
+              }))
+            )
+            .returning(["id", "bankAccountId"])
+            .execute();
+          const recByBank = new Map(
+            insertedRecs.map((rec) => [rec.bankAccountId, rec.id])
+          );
+          const insertedMatches = await trx
+            .insertInto("bankReconciliationMatch")
+            .values(
+              registersWithLines.map(({ reg }) => ({
+                companyId,
+                bankAccountId: reg.bankAccountId,
+                bankReconciliationId: recByBank.get(reg.bankAccountId)!,
+                matchSource: "PreCleared" as const,
+                createdBy: userId
+              }))
+            )
+            .returning(["id", "bankAccountId"])
+            .execute();
+          const matchByBank = new Map(
+            insertedMatches.map((m) => [m.bankAccountId, m.id])
+          );
+          const matchJournalLines = registersWithLines.flatMap(
+            ({ reg, lineIds }) => {
+              const matchId = matchByBank.get(reg.bankAccountId)!;
+              return lineIds.map((journalLineId) => ({
+                companyId,
+                matchId,
+                journalLineId,
+                createdBy: userId
+              }));
+            }
+          );
+          for (const chunk of chunkArray(
+            matchJournalLines,
+            ROWS_PER_STATEMENT
+          )) {
+            await trx
+              .insertInto("bankReconciliationMatchJournalLine")
+              .values(chunk)
+              .execute();
+          }
         }
       }
 
@@ -23551,8 +28603,8 @@ export async function activateAccounting(
       // Step 9, continued. Promote.
       await promoteJournals(trx, companyId, userId, staying);
 
-      // Step 10. Close every period before the cutover, oldest first. Not
-      // closeAccountingPeriod: it opens its own transaction.
+      // Step 10. Close every period before the cutover and snapshot all closed
+      // periods in one set-based cumulative-window query.
       const periodsToClose = await trx
         .selectFrom("accountingPeriod")
         .select("id")
@@ -23562,6 +28614,7 @@ export async function activateAccounting(
         .orderBy("startDate")
         .execute();
       if (periodsToClose.length > 0) {
+        const periodIds = periodsToClose.map((period) => period.id);
         await trx
           .updateTable("accountingPeriod")
           .set({
@@ -23572,24 +28625,19 @@ export async function activateAccounting(
             updatedAt: now
           })
           .where("companyId", "=", companyId)
-          .where(
-            "id",
-            "in",
-            periodsToClose.map((period) => period.id)
-          )
+          .where("id", "in", periodIds)
           .where(
             "closeStatus",
             "in",
             accountingPeriodCloseStatus.from("Closed")
           )
           .execute();
-        // The snapshot takes one period; the periods are few (at most
-        // three before the current one, plus the opening journal's).
-        for (const period of periodsToClose) {
-          await sql`SELECT "snapshotAccountingPeriodBalances"(${companyId}, ${period.id}, ${userId})`.execute(
-            trx
-          );
-        }
+        await snapshotClosedPeriodsSetBased(trx, {
+          companyId,
+          companyGroupId,
+          periodIds,
+          userId
+        });
       }
 
       // Step 10a. Make the period that holds today Active, as the first
@@ -23608,13 +28656,51 @@ export async function activateAccounting(
         .where("id", "=", companyId)
         .execute();
 
+      const activationResult: Omit<ActivateAccountingResult, "replayed"> = {
+        cutoverDate,
+        openingJournalId,
+        legacyJournals: legacy.counts,
+        historicalJournalsPromoted,
+        historicalPeriodsClosed: periodsToClose.length
+      };
+
+      if (idempotencyKey) {
+        const checkpoint: CutoverActivationCheckpoint = {
+          version: 1,
+          idempotencyKey,
+          requestDigest,
+          result: activationResult,
+          activatedAt: now,
+          activatedBy: userId
+        };
+        await trx
+          .insertInto("externalIntegrationMapping")
+          .values({
+            companyId,
+            integration: CUTOVER_ACTIVATION_INTEGRATION,
+            entityType: CUTOVER_ACTIVATION_ENTITY_TYPE,
+            entityId: openingJournalId ?? `cutover:${companyId}:${cutoverDate}`,
+            externalId: idempotencyKey,
+            allowDuplicateExternalId: false,
+            metadata: toJson(checkpoint),
+            lastSyncedAt: now,
+            createdBy: userId,
+            updatedBy: userId,
+            createdAt: now,
+            updatedAt: now
+          })
+          .execute();
+      }
+
       activateAccountingLogger.info("Set up accounting", {
         companyId,
         cutoverDate,
         openingJournalId,
+        historicalJournalsPromoted,
+        historicalPeriodsClosed: periodsToClose.length,
         legacyJournals: legacy.counts
       });
-      return { cutoverDate, openingJournalId, legacyJournals: legacy.counts };
+      return { ...activationResult, replayed: false };
     });
 }
 
@@ -23998,98 +29084,405 @@ export async function synthesizeRentalAccruals(
 export const SERVICE_REVENUE_CONTRACT_ASSETS_MISSING =
   "Set the Contract Assets account default before recognizing service revenue.";
 
+type ServiceJobInvoiceFact = {
+  id: string;
+  invoiceId: string;
+  status: Database["public"]["Enums"]["salesInvoiceStatus"];
+  postingDate: string | null;
+  voidDate: string | null;
+  createdAt: string;
+  billedBase: number;
+  firstLineId: string | null;
+  legacyFullBilling: boolean;
+  billing: "Final" | "Partial" | null;
+  discounted: boolean;
+};
+
+function isServiceInvoiceValidAsOf(
+  inv: Pick<ServiceJobInvoiceFact, "status" | "postingDate" | "voidDate">,
+  cutoffDate: string
+): boolean {
+  if (inv.postingDate !== null && inv.postingDate > cutoffDate) return false;
+  if (inv.status === "Voided") {
+    return inv.voidDate !== null && inv.voidDate > cutoffDate;
+  }
+  return true;
+}
+
 /**
- * Accrues the revenue a Billable service job has earned but not yet billed
- * (Dr Contract Assets / Cr Service Revenue), so revenue is earned over time,
- * not at the invoice.
- *
- * Which jobs: Billable and not Cancelled, created on or before `periodEnd`,
- * with no invoice or one that is still Draft or Pending. A job that has
- * since become non-billable (Warranty, Contract, Cancelled) but still holds
- * unbilled accruals earns 0, so its accruals reverse. A job whose invoice
- * posted is skipped: the invoice cleared its accruals.
- *
- * Earned to date at `periodEnd`:
- * - Time and Materials: billable closed hours (`entryDate` ≤ `periodEnd`)
- *   × the job's `laborBillRate`, plus billable Part and Charge lines created
- *   by then × their price.
- * - Fixed Price: `fixedPrice` × min(1, closed billable hours ÷ the Accepted
- *   estimate's labor hours). With no labor hours on the estimate it is 0
- *   until the job completes; a completed job has earned all of `fixedPrice`.
- *
- * The row is cumulative: earned to date minus every unbilled Accrual row of
- * the job (any status), so an hour added or deleted after an accrual posted
- * is caught up by the next run, and proposing the same period twice writes
- * nothing new. A negative difference is a negative row. Amounts are in the
- * base currency: a job bills at its rate in the company's currency.
+ * Loads every posted (including voided, with its effective void date) sales
+ * invoice linked to `jobIds`, computing each job's exact base billed revenue
+ * per invoice (`roundSalesPostingAmounts`, matching `buildSalesInvoiceJournal`)
+ * and tracking legacy headers with no service-job lines separately.
  */
-export async function synthesizeServiceJobRevenue(
+async function loadServiceJobInvoicesAndVoidDates(
   trx: KyselyTx,
-  ctx: RunProposalContext
-): Promise<void> {
-  const { companyId, periodEnd, userId } = ctx;
-  const { year, month } = parseIsoDate(periodEnd);
-  const monthStart = formatIsoDate(year, month, 1);
+  args: { companyId: string; jobIds: readonly string[] }
+): Promise<Map<string, ServiceJobInvoiceFact[]>> {
+  const { companyId } = args;
+  const jobIds = [...new Set(args.jobIds)];
+  const byJob = new Map<string, ServiceJobInvoiceFact[]>();
+  if (jobIds.length === 0) return byJob;
 
-  // Serialize concurrent proposals: the accrued sum below is read-then-insert.
-  await lockRecognitionProposals(trx, companyId);
+  const invoiceMetaById = new Map<
+    string,
+    {
+      id: string;
+      invoiceId: string;
+      status: Database["public"]["Enums"]["salesInvoiceStatus"];
+      postingDate: string | null;
+      updatedOn: string | null;
+      createdAt: string;
+      shippingCost: number;
+    }
+  >();
+  const jobToInvoiceIds = new Map<string, Set<string>>();
+  const jobLineInvoices = new Set<string>();
+  const billing = new Map<string, ServiceJobInvoiceFact["billing"]>();
+  const legacyJobInvoices: { jobId: string; invoiceId: string }[] = [];
 
-  const jobs = await trx
-    .selectFrom("serviceJob as sj")
-    .innerJoin("company as co", "co.id", "sj.companyId")
-    .leftJoin("salesInvoice as si", (join) =>
-      join
-        .onRef("si.id", "=", "sj.salesInvoiceId")
-        .onRef("si.companyId", "=", "sj.companyId")
-    )
-    .select([
-      "sj.id",
-      "sj.coverage",
-      "sj.status",
-      "sj.billingMethod",
-      "sj.laborBillRate",
-      "sj.fixedPrice",
-      "sj.estimateStatus",
-      // The company's day, never the session's UTC one.
-      sql<
-        string | null
-      >`(sj."completedAt" AT TIME ZONE co."timezone")::date::text`.as(
-        "completedOn"
-      )
-    ])
-    .where("sj.companyId", "=", companyId)
-    // No job-creation filter: earned to date already counts only hours dated
-    // by the period end (a back-dated entry belongs to its own month, as its
-    // cost does), and a job with nothing by then earns 0.
-    .where((eb) =>
-      eb.or([
-        eb("sj.salesInvoiceId", "is", null),
-        eb("si.status", "in", ["Draft", "Pending"])
-      ])
-    )
-    .where((eb) =>
-      eb.or([
-        eb.and([
-          eb("sj.coverage", "=", "Billable"),
-          eb("sj.status", "<>", "Cancelled")
-        ]),
-        eb.exists(
-          eb
-            .selectFrom("revenueRecognitionSchedule as s")
-            .select("s.id")
-            .whereRef("s.serviceJobId", "=", "sj.id")
-            .where("s.companyId", "=", companyId)
-            .where("s.type", "=", "Accrual")
-            .where("s.billedBySalesInvoiceLineId", "is", null)
+  for (const chunk of chunkArray(jobIds, 100)) {
+    const [lineInvoices, headerInvoices] = await Promise.all([
+      trx
+        .selectFrom("salesInvoiceLine as sil")
+        .innerJoin("salesInvoice as si", (join) =>
+          join
+            .onRef("si.id", "=", "sil.invoiceId")
+            .onRef("si.companyId", "=", "sil.companyId")
         )
+        .innerJoin("company as co", "co.id", "si.companyId")
+        .leftJoin("salesInvoiceShipment as ship", (join) =>
+          join
+            .onRef("ship.id", "=", "si.id")
+            .onRef("ship.companyId", "=", "si.companyId")
+        )
+        .select([
+          "sil.serviceJobId",
+          "sil.serviceJobFinalBilling",
+          "sil.serviceJobPartialBilling",
+          "si.id",
+          "si.invoiceId",
+          "si.status",
+          sql<string | null>`si."postingDate"::text`.as("postingDate"),
+          sql<
+            string | null
+          >`(si."updatedAt" AT TIME ZONE co."timezone")::date::text`.as(
+            "updatedOn"
+          ),
+          sql<string>`si."createdAt"::text`.as("createdAt"),
+          "ship.shippingCost"
+        ])
+        .where("sil.companyId", "=", companyId)
+        .where("sil.serviceJobId", "in", chunk)
+        .where("sil.invoiceLineType", "<>", "Comment")
+        .where("si.status", "not in", ["Draft", "Pending"])
+        .execute(),
+      trx
+        .selectFrom("serviceJob as sj")
+        .innerJoin("salesInvoice as si", (join) =>
+          join
+            .onRef("si.id", "=", "sj.salesInvoiceId")
+            .onRef("si.companyId", "=", "sj.companyId")
+        )
+        .innerJoin("company as co", "co.id", "si.companyId")
+        .leftJoin("salesInvoiceShipment as ship", (join) =>
+          join
+            .onRef("ship.id", "=", "si.id")
+            .onRef("ship.companyId", "=", "si.companyId")
+        )
+        .select([
+          "sj.id as serviceJobId",
+          "sj.status as jobStatus",
+          "si.id",
+          "si.invoiceId",
+          "si.status",
+          sql<string | null>`si."postingDate"::text`.as("postingDate"),
+          sql<
+            string | null
+          >`(si."updatedAt" AT TIME ZONE co."timezone")::date::text`.as(
+            "updatedOn"
+          ),
+          sql<string>`si."createdAt"::text`.as("createdAt"),
+          "ship.shippingCost"
+        ])
+        .where("sj.companyId", "=", companyId)
+        .where("sj.id", "in", chunk)
+        .where("si.status", "not in", ["Draft", "Pending"])
+        .execute()
+    ]);
+
+    for (const row of lineInvoices) {
+      if (!row.serviceJobId) continue;
+      invoiceMetaById.set(row.id, {
+        id: row.id,
+        invoiceId: row.invoiceId,
+        status: row.status,
+        postingDate: row.postingDate,
+        updatedOn: row.updatedOn,
+        createdAt: row.createdAt,
+        shippingCost: Number(row.shippingCost ?? 0)
+      });
+      const set = jobToInvoiceIds.get(row.serviceJobId) ?? new Set<string>();
+      set.add(row.id);
+      jobToInvoiceIds.set(row.serviceJobId, set);
+      const key = `${row.serviceJobId}|${row.id}`;
+      jobLineInvoices.add(key);
+      // A partial bill needs proof on every line for this job. One unstamped
+      // line keeps the historical review guard in force.
+      if (row.serviceJobFinalBilling) billing.set(key, "Final");
+      else if (billing.get(key) !== "Final") {
+        billing.set(
+          key,
+          row.serviceJobPartialBilling && billing.get(key) !== null
+            ? "Partial"
+            : null
+        );
+      }
+    }
+    for (const row of headerInvoices) {
+      invoiceMetaById.set(row.id, {
+        id: row.id,
+        invoiceId: row.invoiceId,
+        status: row.status,
+        postingDate: row.postingDate,
+        updatedOn: row.updatedOn,
+        createdAt: row.createdAt,
+        shippingCost: Number(row.shippingCost ?? 0)
+      });
+      const key = `${row.serviceJobId}|${row.id}`;
+      if (row.jobStatus === "Invoiced") billing.set(key, "Final");
+      if (!jobLineInvoices.has(key)) {
+        legacyJobInvoices.push({
+          jobId: row.serviceJobId,
+          invoiceId: row.id
+        });
+      }
+    }
+  }
+
+  const allInvoiceIds = [...invoiceMetaById.keys()];
+  if (allInvoiceIds.length === 0) return byJob;
+
+  const voidedInvoiceIds = allInvoiceIds.filter(
+    (id) => invoiceMetaById.get(id)!.status === "Voided"
+  );
+  const voidDateByInvoice = await readVoidDates(
+    trx,
+    companyId,
+    "Invoice",
+    voidedInvoiceIds
+  );
+  const allLinesByInvoice = new Map<
+    string,
+    {
+      id: string;
+      invoiceId: string;
+      serviceJobId: string | null;
+      invoiceLineType: Database["public"]["Enums"]["salesInvoiceLineType"];
+      sortOrder: number;
+      quantity: number;
+      unitPrice: number;
+      discountPercent: number;
+      shippingCost: number;
+      addOnCost: number;
+      nonTaxableAddOnCost: number;
+      taxPercent: number;
+      taxesShipping: boolean;
+      exchangeRate: number;
+    }[]
+  >();
+
+  for (const chunk of chunkArray(allInvoiceIds, 100)) {
+    const lines = await trx
+      .selectFrom("salesInvoiceLine")
+      .select([
+        "id",
+        "invoiceId",
+        "serviceJobId",
+        "invoiceLineType",
+        "sortOrder",
+        "quantity",
+        "unitPrice",
+        "discountPercent",
+        "shippingCost",
+        "addOnCost",
+        "nonTaxableAddOnCost",
+        "taxPercent",
+        "taxesShipping",
+        "exchangeRate"
       ])
-    )
-    .orderBy("sj.id")
-    .execute();
-  if (jobs.length === 0) return;
+      .where("companyId", "=", companyId)
+      .where("invoiceId", "in", chunk)
+      .where("invoiceLineType", "<>", "Comment")
+      .orderBy("sortOrder")
+      .orderBy("id")
+      .execute();
+
+    for (const line of lines) {
+      const list = allLinesByInvoice.get(line.invoiceId) ?? [];
+      list.push({
+        id: line.id,
+        invoiceId: line.invoiceId,
+        serviceJobId: line.serviceJobId,
+        invoiceLineType: line.invoiceLineType,
+        sortOrder: line.sortOrder ?? 0,
+        quantity: Number(line.quantity ?? 0),
+        unitPrice: Number(line.unitPrice ?? 0),
+        discountPercent: Number(line.discountPercent ?? 0),
+        shippingCost: Number(line.shippingCost ?? 0),
+        addOnCost: Number(line.addOnCost ?? 0),
+        nonTaxableAddOnCost: Number(line.nonTaxableAddOnCost ?? 0),
+        taxPercent: Number(line.taxPercent ?? 0),
+        taxesShipping: Boolean(line.taxesShipping),
+        exchangeRate: Number(line.exchangeRate ?? 1)
+      });
+      allLinesByInvoice.set(line.invoiceId, list);
+    }
+  }
+
+  const billedByInvoiceAndJob = new Map<
+    string,
+    { billedBase: number; firstLineId: string; discounted: boolean }
+  >();
+  for (const [invoiceId, lines] of allLinesByInvoice) {
+    const meta = invoiceMetaById.get(invoiceId);
+    if (!meta) continue;
+    const headerShipping = allocateSalesHeaderShipping(
+      lines,
+      meta.shippingCost
+    );
+    for (const line of lines) {
+      if (!line.serviceJobId) continue;
+      const revenueBase = roundSalesPostingAmounts({
+        ...line,
+        allocatedHeaderShipping: headerShipping.get(line.id) ?? 0
+      }).salesRevenueBase;
+      const key = `${invoiceId}|${line.serviceJobId}`;
+      const existing = billedByInvoiceAndJob.get(key);
+      if (existing) {
+        existing.billedBase = round(existing.billedBase + revenueBase);
+        existing.discounted ||= line.discountPercent > 0;
+      } else {
+        billedByInvoiceAndJob.set(key, {
+          billedBase: revenueBase,
+          firstLineId: line.id,
+          discounted: line.discountPercent > 0
+        });
+      }
+    }
+  }
+
+  const pushFact = (jobId: string, fact: ServiceJobInvoiceFact) => {
+    const list = byJob.get(jobId) ?? [];
+    list.push(fact);
+    byJob.set(jobId, list);
+  };
+
+  for (const [jobId, invoiceIds] of jobToInvoiceIds) {
+    for (const invoiceId of invoiceIds) {
+      const meta = invoiceMetaById.get(invoiceId)!;
+      const billed = billedByInvoiceAndJob.get(`${invoiceId}|${jobId}`);
+      pushFact(jobId, {
+        id: meta.id,
+        invoiceId: meta.invoiceId,
+        status: meta.status,
+        postingDate: meta.postingDate,
+        voidDate:
+          meta.status === "Voided"
+            ? (voidDateByInvoice.get(meta.id) ??
+              meta.updatedOn ??
+              meta.postingDate)
+            : null,
+        createdAt: meta.createdAt,
+        billedBase: billed?.billedBase ?? 0,
+        firstLineId: billed?.firstLineId ?? null,
+        legacyFullBilling: false,
+        discounted: billed?.discounted ?? false,
+        billing: billing.get(`${jobId}|${invoiceId}`) ?? null
+      });
+    }
+  }
+
+  for (const { jobId, invoiceId } of legacyJobInvoices) {
+    const meta = invoiceMetaById.get(invoiceId)!;
+    pushFact(jobId, {
+      id: meta.id,
+      invoiceId: meta.invoiceId,
+      status: meta.status,
+      postingDate: meta.postingDate,
+      voidDate:
+        meta.status === "Voided"
+          ? (voidDateByInvoice.get(meta.id) ??
+            meta.updatedOn ??
+            meta.postingDate)
+          : null,
+      createdAt: meta.createdAt,
+      billedBase: 0,
+      firstLineId: null,
+      legacyFullBilling: true,
+      discounted: false,
+      billing: "Final"
+    });
+  }
+
+  for (const list of byJob.values()) {
+    list.sort(
+      (a, b) =>
+        (a.postingDate ?? "").localeCompare(b.postingDate ?? "") ||
+        a.createdAt.localeCompare(b.createdAt) ||
+        a.id.localeCompare(b.id)
+    );
+  }
+  return byJob;
+}
+
+type ServiceJobCutoffInput = {
+  id: string;
+  coverage: string;
+  status: string;
+  billingMethod: string;
+  laborBillRate: number | string | null;
+  fixedPrice: number | string | null;
+  estimateStatus: string | null;
+  completedOn: string | null;
+};
+
+type ServiceJobAccrualCutoffRow = {
+  serviceJobId: string | null;
+  status: string;
+  amount: number | string;
+  debitAccountId: string;
+  periodEnd: string;
+};
+
+/**
+ * Evaluates earned consideration, valid billings, and outstanding accruals
+ * strictly through `periodEnd` for a locked set of service jobs, returning the
+ * non-zero unbilled catch-up delta for each job.
+ */
+async function computeServiceJobUnbilledDeltas(
+  trx: KyselyTx,
+  args: {
+    companyId: string;
+    periodEnd: string;
+    jobs: readonly ServiceJobCutoffInput[];
+    scheduleRows: readonly ServiceJobAccrualCutoffRow[];
+    invoicesByJob: Map<string, ServiceJobInvoiceFact[]>;
+    defaultContractAssetAccount?: string | null;
+  }
+): Promise<{ serviceJobId: string; amount: number }[]> {
+  const {
+    companyId,
+    periodEnd,
+    jobs,
+    scheduleRows,
+    invoicesByJob,
+    defaultContractAssetAccount
+  } = args;
+  if (jobs.length === 0) return [];
   const jobIds = jobs.map((job) => job.id);
 
-  const [hours, items, estimateHours, accrued] = await Promise.all([
+  const [hours, items, estimateHours] = await Promise.all([
     // Closed entries only: a running clock has not earned anything yet.
     trx
       .selectFrom("serviceJobTime")
@@ -24135,20 +29528,24 @@ export async function synthesizeServiceJobRevenue(
       .where("serviceJobId", "in", jobIds)
       .where("itemId", "is", null)
       .groupBy("serviceJobId")
-      .execute(),
-    trx
-      .selectFrom("revenueRecognitionSchedule")
-      .select([
-        "serviceJobId",
-        sql<number>`COALESCE(SUM("amount"), 0)`.as("amount")
-      ])
-      .where("companyId", "=", companyId)
-      .where("serviceJobId", "in", jobIds)
-      .where("type", "=", "Accrual")
-      .where("billedBySalesInvoiceLineId", "is", null)
-      .groupBy("serviceJobId")
       .execute()
   ]);
+
+  const contractAssetAccountIds = [
+    ...new Set(
+      [
+        defaultContractAssetAccount,
+        ...scheduleRows.map((row) => row.debitAccountId)
+      ].filter((id): id is string => Boolean(id))
+    )
+  ];
+  const settledThroughCutoff = await loadServiceJobSettledContractAssets(trx, {
+    companyId,
+    serviceJobIds: jobIds,
+    contractAssetAccountIds,
+    throughDate: periodEnd
+  });
+
   const sumByJob = <K extends string>(
     rows: ({ serviceJobId: string | null } & Record<K, number>)[],
     key: K
@@ -24161,15 +29558,28 @@ export async function synthesizeServiceJobRevenue(
   const hoursByJob = sumByJob(hours, "hours");
   const itemsByJob = sumByJob(items, "amount");
   const estimateHoursByJob = sumByJob(estimateHours, "hours");
-  const accruedByJob = sumByJob(accrued, "amount");
 
-  const earnedToDate = (job: (typeof jobs)[number]): number => {
+  // Separate Posted accruals from Planned reservations, strictly excluding
+  // future schedule rows (periodEnd > cutoff).
+  const postedAccruedByJob = new Map<string, number>();
+  const plannedReservedByJob = new Map<string, number>();
+  for (const row of scheduleRows) {
+    if (!row.serviceJobId || row.periodEnd > periodEnd) continue;
+    const target =
+      row.status === "Posted" ? postedAccruedByJob : plannedReservedByJob;
+    target.set(
+      row.serviceJobId,
+      round((target.get(row.serviceJobId) ?? 0) + Number(row.amount))
+    );
+  }
+
+  const earnedToDate = (job: ServiceJobCutoffInput): number => {
     if (job.coverage !== "Billable" || job.status === "Cancelled") return 0;
     const loggedHours = hoursByJob.get(job.id) ?? 0;
     if (job.billingMethod === "Time and Materials") {
-      return (
+      return round(
         loggedHours * Number(job.laborBillRate ?? 0) +
-        (itemsByJob.get(job.id) ?? 0)
+          (itemsByJob.get(job.id) ?? 0)
       );
     }
     if (job.fixedPrice === null) return 0;
@@ -24184,25 +29594,180 @@ export async function synthesizeServiceJobRevenue(
         ? (estimateHoursByJob.get(job.id) ?? 0)
         : 0;
     if (laborHours <= EPSILON) return 0;
-    return fixedPrice * Math.min(1, loggedHours / laborHours);
+    return round(fixedPrice * Math.min(1, loggedHours / laborHours));
   };
 
-  const accruals = jobs.flatMap((job) => {
-    const amount = round(earnedToDate(job) - (accruedByJob.get(job.id) ?? 0));
+  return jobs.flatMap((job) => {
+    const earned = earnedToDate(job);
+    const validInvoices = (invoicesByJob.get(job.id) ?? []).filter((inv) =>
+      isServiceInvoiceValidAsOf(inv, periodEnd)
+    );
+    // A final bill settles the job even if the customer received a discount.
+    // Older voided bills have no final marker. A Contract Asset settlement
+    // above the billed amount also proves that the bill closed out a discount.
+    const fullyBilled = validInvoices.some(
+      (inv) =>
+        inv.billing === "Final" ||
+        (inv.billing === null &&
+          inv.status === "Voided" &&
+          (settledThroughCutoff.byInvoiceAndJob.get(`${inv.id}|${job.id}`) ??
+            0) >
+            Math.max(0, inv.billedBase) + EPSILON)
+    );
+    const validBilled = round(
+      validInvoices.reduce((sum, inv) => sum + inv.billedBase, 0)
+    );
+    const targetUnbilled = fullyBilled
+      ? 0
+      : round(Math.max(0, earned - validBilled));
+
+    const postedAccrued = postedAccruedByJob.get(job.id) ?? 0;
+    const plannedReserved = plannedReservedByJob.get(job.id) ?? 0;
+    const settledContractAssets = settledThroughCutoff.byJob.get(job.id) ?? 0;
+    const outstandingAccruals = round(
+      postedAccrued + plannedReserved - settledContractAssets
+    );
+
+    const amount = round(targetUnbilled - outstandingAccruals);
+    if (amount >= EPSILON && targetUnbilled > 0) {
+      const uncertain = validInvoices.find(
+        (invoice) =>
+          invoice.billing === null &&
+          invoice.status === "Voided" &&
+          invoice.discounted
+      );
+      if (uncertain) {
+        throw new RuleError({
+          message: `Verify whether discounted invoice ${uncertain.invoiceId} was the final bill before recognizing more revenue for this period.`
+        });
+      }
+    }
     return Math.abs(amount) < EPSILON ? [] : [{ serviceJobId: job.id, amount }];
+  });
+}
+
+/**
+ * Accrues the revenue a Billable service job has earned but not yet billed as
+ * of `periodEnd` (Dr Contract Assets / Cr Service Revenue), independent of
+ * whether a later-period invoice (`postingDate > periodEnd`) has already
+ * posted.
+ *
+ * Period-cutoff evaluation as of `periodEnd`:
+ * - Earned to date:
+ *   - Time and Materials: closed billable hours (`entryDate <= periodEnd`) ×
+ *     the job's `laborBillRate`, plus billable Part/Charge lines created on or
+ *     before `periodEnd` × their price.
+ *   - Fixed Price: `fixedPrice` once completed on or before `periodEnd`, else
+ *     `fixedPrice × min(1, closed billable hours / Accepted estimate labor
+ *     hours)`.
+ *   - Non-billable (Warranty, Contract) or Cancelled jobs earn 0, so prior
+ *     unbilled accruals reverse.
+ * - Valid billings through `periodEnd`: posted sales invoices for the job with
+ *   `postingDate <= periodEnd` that are not voided as of `periodEnd` (a later
+ *   void restores unbilled earnings in the void's period, never before).
+ * - Outstanding accruals through `periodEnd`: separates Planned reservations
+ *   and Posted accruals with `periodEnd <= cutoff` (excluding future schedule
+ *   rows) minus Contract Assets settled on or before `periodEnd`.
+ */
+export async function synthesizeServiceJobRevenue(
+  trx: KyselyTx,
+  ctx: RunProposalContext
+): Promise<void> {
+  const { companyId, periodEnd, userId } = ctx;
+  const { year, month } = parseIsoDate(periodEnd);
+  const monthStart = formatIsoDate(year, month, 1);
+
+  // Follow the global lock order: position lock first, then proposal lock,
+  // then candidate service jobs and their Accrual schedules in stable ID order.
+  await lockContractPositions(trx, companyId);
+  await lockRecognitionProposals(trx, companyId);
+
+  const jobs = await trx
+    .selectFrom("serviceJob as sj")
+    .innerJoin("company as co", "co.id", "sj.companyId")
+    .select([
+      "sj.id",
+      "sj.coverage",
+      "sj.status",
+      "sj.billingMethod",
+      "sj.laborBillRate",
+      "sj.fixedPrice",
+      "sj.estimateStatus",
+      // The company's day, never the session's UTC one.
+      sql<
+        string | null
+      >`(sj."completedAt" AT TIME ZONE co."timezone")::date::text`.as(
+        "completedOn"
+      )
+    ])
+    .where("sj.companyId", "=", companyId)
+    // Include every Billable/non-Cancelled job (even if a later-period invoice
+    // already set status = 'Invoiced') and any job holding Accrual rows (so a
+    // switch to Warranty/Contract/Cancelled reverses its unbilled accruals).
+    .where((eb) =>
+      eb.or([
+        eb.and([
+          eb("sj.coverage", "=", "Billable"),
+          eb("sj.status", "<>", "Cancelled")
+        ]),
+        eb.exists(
+          eb
+            .selectFrom("revenueRecognitionSchedule as s")
+            .select("s.id")
+            .whereRef("s.serviceJobId", "=", "sj.id")
+            .where("s.companyId", "=", companyId)
+            .where("s.type", "=", "Accrual")
+        )
+      ])
+    )
+    .orderBy("sj.id")
+    .forUpdate("sj")
+    .execute();
+  if (jobs.length === 0) return;
+  const jobIds = jobs.map((job) => job.id);
+
+  // Lock all existing Accrual rows of the candidate jobs in stable ID order.
+  const scheduleRows = await trx
+    .selectFrom("revenueRecognitionSchedule")
+    .select([
+      "id",
+      "serviceJobId",
+      "status",
+      "amount",
+      "debitAccountId",
+      sql<string>`"periodEnd"::text`.as("periodEnd")
+    ])
+    .where("companyId", "=", companyId)
+    .where("serviceJobId", "in", jobIds)
+    .where("type", "=", "Accrual")
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+
+  const [invoicesByJob, defaults] = await Promise.all([
+    loadServiceJobInvoicesAndVoidDates(trx, { companyId, jobIds }),
+    trx
+      .selectFrom("accountDefault")
+      .select([
+        "contractAssetAccount",
+        "serviceRevenueAccount",
+        "salesAccount",
+        "retainedEarningsAccount"
+      ])
+      .where("companyId", "=", companyId)
+      .executeTakeFirst()
+  ]);
+
+  const accruals = await computeServiceJobUnbilledDeltas(trx, {
+    companyId,
+    periodEnd,
+    jobs,
+    scheduleRows,
+    invoicesByJob,
+    defaultContractAssetAccount: defaults?.contractAssetAccount
   });
   if (accruals.length === 0) return;
 
-  const defaults = await trx
-    .selectFrom("accountDefault")
-    .select([
-      "contractAssetAccount",
-      "serviceRevenueAccount",
-      "salesAccount",
-      "retainedEarningsAccount"
-    ])
-    .where("companyId", "=", companyId)
-    .executeTakeFirst();
   if (!defaults?.contractAssetAccount) {
     throw new Error(SERVICE_REVENUE_CONTRACT_ASSETS_MISSING);
   }
@@ -24490,7 +30055,7 @@ export function runRowSynthesizers(type: RunType): RunRowSynthesizer[] {
 export type RunProposal = { id: string; runId: string; lineCount: number };
 
 /** Every Planned row of the run type dated on or before `periodEnd` that no
- *  run holds yet. */
+ *  active run holds yet (excluding future-period service job rows). */
 export async function selectDueScheduleRows(
   trx: KyselyTx,
   { companyId, periodEnd }: RunProposalContext,
@@ -24504,6 +30069,19 @@ export async function selectDueScheduleRows(
     .where("status", "=", "Planned")
     .where("runLineId", "is", null)
     .where("scheduledDate", "<=", periodEnd)
+    .where((eb) =>
+      eb.or([eb("serviceJobId", "is", null), eb("periodEnd", "<=", periodEnd)])
+    )
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom("revenueRecognitionRunLine as rl")
+            .select("rl.id")
+            .whereRef("rl.scheduleId", "=", "revenueRecognitionSchedule.id")
+            .where("rl.companyId", "=", companyId)
+        )
+      )
+    )
     .orderBy("scheduledDate")
     .orderBy("id")
     .execute();
@@ -24836,6 +30414,1757 @@ export async function recalculateRevenueRecognitionRun(
       deleted: false
     };
   });
+}
+
+/** List the company's registers without exposing full bank identifiers. */
+export function getBankAccounts(db: Kysely<DB>, companyId: string) {
+  return db
+    .selectFrom("bankAccount")
+    .select([
+      "id",
+      "name",
+      "glAccountId",
+      "currencyCode",
+      "institutionName",
+      "accountNumberLast4",
+      "openingStatementDate",
+      "openingStatementBalance",
+      "reconciliationRequired",
+      "active"
+    ])
+    .where("companyId", "=", companyId)
+    .orderBy("name")
+    .execute();
+}
+
+async function bankCurrencyDecimals(
+  ctx: ServiceContext,
+  code: string,
+  lockCompany = false
+) {
+  // Journal lines store base amounts. Never compare a foreign statement to
+  // those amounts without the bank-currency side of the posting.
+  const currency = await ctx.asSystem.pg
+    .selectFrom("company")
+    .innerJoin("currency", (join) =>
+      join
+        .onRef("currency.companyGroupId", "=", "company.companyGroupId")
+        .onRef("currency.code", "=", "company.baseCurrencyCode")
+    )
+    .select("currency.decimalPlaces")
+    .where("company.id", "=", ctx.company.id)
+    .where("company.companyGroupId", "=", ctx.company.groupId)
+    .where("currency.code", "=", code)
+    .where("currency.active", "=", true)
+    // Serialize the first bank activity with edits to the shared currency scale.
+    .forShare(lockCompany ? ["company", "currency"] : "currency")
+    .executeTakeFirst();
+  if (!currency)
+    throw new ValidationError({
+      message: "Use the company's active base currency."
+    });
+  return currency.decimalPlaces;
+}
+
+function checkBankAmount(amount: number, decimals: number) {
+  if (
+    round(amount, decimals) !== amount ||
+    Math.abs(amount) * 10 ** decimals > Number.MAX_SAFE_INTEGER
+  ) {
+    throw new ValidationError({
+      message: "The amount cannot be represented in this currency."
+    });
+  }
+}
+
+async function lockBankAccount(
+  ctx: ServiceContext,
+  id: string,
+  mode: "read" | "write" = "write"
+) {
+  const query = ctx.asSystem.pg
+    .selectFrom("bankAccount")
+    .select([
+      "id",
+      "active",
+      "currencyCode",
+      "accountNumberLast4",
+      "iban",
+      "glAccountId",
+      "openingStatementDate",
+      "openingStatementBalance"
+    ])
+    .where("companyId", "=", ctx.company.id)
+    .where("id", "=", id);
+  const account = await (
+    mode === "read" ? query.forShare() : query.forUpdate()
+  ).executeTakeFirst();
+  if (!account) throw new NotFoundError({ message: "Bank account not found." });
+  if (!account.active)
+    throw new RuleError({ message: "This bank account is inactive." });
+  return account;
+}
+
+async function requireEligibleBankOpening(
+  ctx: ServiceContext,
+  date: string | null
+) {
+  const message = await bankOpeningError(ctx.asSystem.pg, ctx.company.id, date);
+  if (message) throw new ValidationError({ message });
+}
+
+// The register and company cutover are locked. An expired opening can move
+// over permanent feed rows only when a replacement statement proves their sum.
+async function coverExpiredBankOpening(
+  ctx: ServiceContext,
+  bank: Awaited<ReturnType<typeof lockBankAccount>>,
+  statementDate: string,
+  statementBalance: number
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const blocked = await db
+    .selectFrom("bankAccount")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("id", "=", bank.id)
+    .where(({ or, exists, selectFrom }) =>
+      or([
+        exists(
+          selectFrom("bankReconciliation")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("bankAccountId", "=", bank.id)
+        ),
+        exists(
+          selectFrom("accountingCutoverBankItem")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("bankAccountId", "=", bank.id)
+        ),
+        exists(
+          selectFrom("bankFeed as f")
+            .leftJoin("bankFeedReview as r", (j) =>
+              j
+                .onRef("r.companyId", "=", "f.companyId")
+                .onRef("r.feedId", "=", "f.id")
+                .on("r.resolvedAt", "is", null)
+            )
+            .select("f.id")
+            .where("f.companyId", "=", companyId)
+            .where("f.bankAccountId", "=", bank.id)
+            .where((eb) =>
+              eb.or([eb("f.active", "=", true), eb("r.id", "is not", null)])
+            )
+        )
+      ])
+    )
+    .executeTakeFirst();
+  if (blocked)
+    throw new RuleError({
+      message:
+        "Resolve feed reviews, unlink the register and clear staged items first. A reconciliation locks the opening."
+    });
+  const coverage = await db
+    .selectFrom("bankStatementLine as l")
+    .innerJoin("bankStatement as s", (join) =>
+      join
+        .onRef("s.companyId", "=", "l.companyId")
+        .onRef("s.id", "=", "l.bankStatementId")
+        .onRef("s.bankAccountId", "=", "l.bankAccountId")
+    )
+    .leftJoin("bankReconciliationMatchStatementLine as m", (join) =>
+      join
+        .onRef("m.companyId", "=", "l.companyId")
+        .onRef("m.bankStatementLineId", "=", "l.id")
+    )
+    .select([
+      sql<boolean>`bool_and(
+        (s."statementSource" = 'Feed' OR l."feedConfirmedAt" IS NOT NULL)
+        AND l."currencyCode" = ${bank.currencyCode}
+        AND l."matchStatus" <> 'Matched' AND m."matchId" IS NULL
+      )`.as("eligible"),
+      sql<boolean>`${bank.openingStatementBalance}::numeric
+        + coalesce(sum(l.amount) FILTER (WHERE l."matchStatus" = 'Unmatched'), 0)
+        = ${statementBalance}::numeric`.as("balanced")
+    ])
+    .where("l.companyId", "=", companyId)
+    .where("l.bankAccountId", "=", bank.id)
+    .where("l.transactionDate", "<=", statementDate)
+    .executeTakeFirstOrThrow();
+  if (!coverage.eligible || !coverage.balanced)
+    throw new RuleError({
+      message:
+        "Cover only confirmed feed transactions. The new statement balance must equal the previous balance plus the signed transactions."
+    });
+  const coveredAt = datetime.timestamp();
+  await db
+    .updateTable("bankStatementLine")
+    .set({
+      matchStatus: "Excluded",
+      openingCoverage: {
+        previousDate: bank.openingStatementDate,
+        previousBalance: bank.openingStatementBalance,
+        statementDate,
+        statementBalance,
+        coveredBy: ctx.auditUserId,
+        coveredAt
+      },
+      updatedBy: ctx.auditUserId,
+      updatedAt: coveredAt
+    })
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bank.id)
+    .where("transactionDate", "<=", statementDate)
+    .where(
+      "matchStatus",
+      "in",
+      bankStatementLineMatchStatus.from("Excluded", ["Unmatched"])
+    )
+    .execute();
+}
+
+/**
+ * Create a register or update its settings in the caller's transaction.
+ * @throws If the register is invalid or activity has locked the opening details.
+ */
+export async function upsertBankAccount(
+  ctx: ServiceContext,
+  { id, ...input }: z.infer<typeof bankAccountInput>
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  await lockPeriodLifecycle(db, companyId);
+  const settings = await lockBankCutover(db, companyId);
+  // A new register has no row for a concurrent base change to lock yet.
+  const decimals = await bankCurrencyDecimals(ctx, input.currencyCode, true);
+  checkBankAmount(input.openingStatementBalance, decimals);
+  const timeZone = await getCompanyTimeZone(db, companyId);
+  if (input.openingStatementDate > datetime.today(timeZone).toString()) {
+    throw new ValidationError({
+      message: "The opening statement cannot cover future periods."
+    });
+  }
+  const leaf = await db
+    .selectFrom("account")
+    .select(["accountType", "class"])
+    .where("companyGroupId", "=", ctx.company.groupId)
+    .where("id", "=", input.glAccountId)
+    .where("isGroup", "=", false)
+    .where("active", "=", true)
+    .forShare()
+    .executeTakeFirst();
+  if (!leaf || !isBankRegisterAccount(leaf))
+    throw new ValidationError({
+      message:
+        "Select an active Bank, Cash or Credit Card account in this chart."
+    });
+  if (!id) {
+    return db
+      .insertInto("bankAccount")
+      .values({ ...input, companyId, createdBy: ctx.auditUserId })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+  }
+  const bank = await lockBankAccount(ctx, id);
+  if (
+    bank.glAccountId !== input.glAccountId ||
+    bank.currencyCode !== input.currencyCode ||
+    bank.openingStatementDate !== input.openingStatementDate ||
+    bank.openingStatementBalance !== input.openingStatementBalance
+  ) {
+    // Older feeds could freeze an ineligible date or conflicting month ends.
+    // A valid locked date can move only to another feed's date. Only an
+    // expired date can move across confirmed lines with verified coverage.
+    const canMoveOpening =
+      !settings.accountingCutoverDate &&
+      bank.glAccountId === input.glAccountId &&
+      bank.currencyCode === input.currencyCode &&
+      bank.openingStatementDate !== input.openingStatementDate &&
+      eligibleBankOpening(input.openingStatementDate, timeZone);
+    const openings = canMoveOpening
+      ? await bankFeedOpenings(db, companyId)
+      : [];
+    // Once one delayed register has recovered, the others must join it.
+    // Freezing a second month end could strand both sets of covered lines.
+    const eligibleDates = new Set(
+      openings
+        .filter((row) =>
+          eligibleBankOpening(row.openingStatementDate, timeZone)
+        )
+        .map((row) => row.openingStatementDate)
+    );
+    const repair =
+      canMoveOpening &&
+      ((!eligibleDates.size &&
+        !eligibleBankOpening(bank.openingStatementDate, timeZone)) ||
+        (openings.some((row) => row.id === id) &&
+          eligibleDates.has(input.openingStatementDate)));
+    const { hasActivity } = await bankRegisterActivity(
+      db,
+      [companyId],
+      repair ? input.openingStatementDate : undefined
+    )
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    if (
+      hasActivity &&
+      repair &&
+      bank.openingStatementDate &&
+      cutoverDateReason(
+        parseDate(bank.openingStatementDate).add({ days: 1 }).toString(),
+        timeZone
+      ) === "cutover-date-too-far-back"
+    ) {
+      const refused = ctx.lacks(
+        Permissions.all(
+          Permissions.Accounting.CompanyBankAccounts.Full,
+          Permissions.Accounting.BankReconciliation.Full
+        )
+      );
+      if (refused) return refused;
+      await coverExpiredBankOpening(
+        ctx,
+        bank,
+        input.openingStatementDate,
+        input.openingStatementBalance
+      );
+    } else if (hasActivity)
+      throw new RuleError({
+        message:
+          "Bank activity locks the ledger account, currency and opening statement."
+      });
+  }
+  return db
+    .updateTable("bankAccount")
+    .set({ ...input, updatedBy: ctx.auditUserId, updatedAt: sql`now()` })
+    .where("companyId", "=", companyId)
+    .where("id", "=", id)
+    .where("active", "=", true)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+}
+
+function readStatementFile(
+  file: z.infer<typeof bankStatementFileInput>,
+  bank: Awaited<ReturnType<typeof lockBankAccount>>,
+  currencyDecimals: number
+) {
+  let statement;
+  try {
+    statement = parseBankStatement({
+      format: file.format,
+      content: file.content,
+      csvMapping: file.csvMapping,
+      currencyCode: bank.currencyCode,
+      accountNumberLast4: bank.accountNumberLast4,
+      iban: bank.iban,
+      currencyDecimals
+    });
+  } catch (cause) {
+    throw new ValidationError({
+      message:
+        cause instanceof Error ? cause.message : "Invalid bank statement.",
+      cause
+    });
+  }
+  if (statement.warnings.length) {
+    throw new ValidationError({ message: statement.warnings[0]! });
+  }
+  if (!statement.lines.length || statement.lines.length > 5000) {
+    throw new ValidationError({
+      message: "Upload a statement with 1 to 5,000 transactions."
+    });
+  }
+  return statement;
+}
+
+/**
+ * Preview or commit the new transactions from one bank file or feed batch.
+ * @throws If a line conflicts with an earlier import or fails register checks.
+ */
+export async function importBankStatement(
+  ctx: ServiceContext,
+  input:
+    | z.infer<typeof bankStatementLinesInput>
+    | z.infer<typeof bankStatementFileInput>
+) {
+  const { bankAccountId, dryRun } = input;
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const createdBy = ctx.auditUserId;
+  const feed = !("content" in input);
+  const settings = feed ? await lockBankCutover(db, companyId) : null;
+  // Lock before reading hashes. Two overlapping imports then agree on what
+  // was skipped and the second cannot leave an empty statement behind.
+  const bank = await lockBankAccount(ctx, bankAccountId);
+  if (settings && !settings.accountingCutoverDate) {
+    // A replay can permanently confirm a previously removable file.
+    await requireEligibleBankOpening(ctx, bank.openingStatementDate);
+  }
+  const decimals = await bankCurrencyDecimals(ctx, bank.currencyCode);
+  const source =
+    "content" in input ? readStatementFile(input, bank, decimals) : input;
+  const file = "format" in source ? source : null;
+  // Compare only persisted fields. A file and a feed may describe the same line.
+  const rows = source.lines.map(bankStatementRow);
+  const stored = await db
+    .selectFrom("bankStatementLine")
+    .select([
+      "externalLineHash",
+      "transactionDate",
+      "valueDate",
+      "amount",
+      "currencyCode",
+      "memo",
+      "reference",
+      "checkNumber",
+      "counterpartyName"
+    ])
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bankAccountId)
+    .where(
+      "externalLineHash",
+      "in",
+      rows.map((row) => row.externalLineHash)
+    )
+    .execute();
+  const seen = indexBy(stored, (row) => row.externalLineHash);
+  const latest = await bankReconciliations(ctx, bankAccountId)
+    .select("statementDate")
+    .where("status", "=", "Completed")
+    .orderBy("statementDate", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  const through = latest?.statementDate ?? bank.openingStatementDate;
+  const pending: typeof stored = [];
+  for (const row of rows) {
+    const previous = seen.get(row.externalLineHash);
+    if (previous) {
+      if (canonicalJson(previous) !== canonicalJson(row)) {
+        throw new ConflictError({
+          message: "A transaction ID has conflicting bank details."
+        });
+      }
+      continue;
+    }
+    if (row.currencyCode !== bank.currencyCode || !row.amount)
+      throw new ValidationError({
+        message: "Use nonzero amounts in the bank account currency."
+      });
+    checkBankAmount(row.amount, decimals);
+    if (through && row.transactionDate <= through)
+      throw new RuleError({
+        message: "A statement already covers this transaction date."
+      });
+    seen.set(row.externalLineHash, row);
+    pending.push(row);
+  }
+  const summary = {
+    ...(file && { accountVerification: file.accountVerification }),
+    ...(file &&
+      dryRun && {
+        preview: pending.slice(0, 5).map(({ transactionDate, amount }) => ({
+          transactionDate,
+          amount
+        }))
+      }),
+    imported: pending.length,
+    skipped: rows.length - pending.length
+  };
+  // Even a replay with no new rows can be the first feed confirmation
+  // of a file transaction. A conflicting batch must never confirm a subset.
+  if (!dryRun && !file && stored.length) {
+    const now = datetime.timestamp();
+    await db
+      .updateTable("bankStatementLine")
+      .set({ feedConfirmedAt: now, updatedBy: createdBy, updatedAt: now })
+      .where("companyId", "=", companyId)
+      .where("bankAccountId", "=", bankAccountId)
+      .where(
+        "externalLineHash",
+        "in",
+        stored.map((line) => line.externalLineHash)
+      )
+      .where("feedConfirmedAt", "is", null)
+      .where(
+        "bankStatementId",
+        "in",
+        db
+          .selectFrom("bankStatement")
+          .select("id")
+          .where("companyId", "=", companyId)
+          .where("bankAccountId", "=", bankAccountId)
+          .where("statementSource", "=", "Import")
+      )
+      .returning("id")
+      .execute();
+  }
+  if (dryRun || !pending.length)
+    return {
+      status: dryRun ? "preview" : "committed",
+      ...summary,
+      bankStatementId: null
+    };
+  const dates = pending.map((row) => row.transactionDate).sort();
+  const statement = await db
+    .insertInto("bankStatement")
+    .values({
+      bankAccountId,
+      companyId,
+      createdBy,
+      statementSource: file ? "Import" : "Feed",
+      format: file?.format ?? "API",
+      openingBalance: file?.openingBalance,
+      closingBalance: file?.closingBalance,
+      startDate: file?.startDate ?? dates[0]!,
+      endDate: file?.endDate ?? dates[dates.length - 1]!,
+      importedLineCount: pending.length
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const bankStatementId = statement.id;
+  const inserted = await db
+    .insertInto("bankStatementLine")
+    .values(
+      pending.map((row) => ({
+        ...row,
+        companyId,
+        bankAccountId,
+        bankStatementId,
+        createdBy
+      }))
+    )
+    .returning("id")
+    .execute();
+  if (inserted.length !== pending.length)
+    throw new ConflictError({
+      message: "Some bank transactions could not be imported."
+    });
+  return { status: "committed", ...summary, bankStatementId };
+}
+
+function removableBankStatements(db: Db, companyId: string) {
+  return (
+    db
+      .selectFrom("bankStatement as s")
+      .innerJoin("bankStatementLine as l", (join) =>
+        join
+          .onRef("l.companyId", "=", "s.companyId")
+          .onRef("l.bankAccountId", "=", "s.bankAccountId")
+          .onRef("l.bankStatementId", "=", "s.id")
+      )
+      .where("s.companyId", "=", companyId)
+      .where("s.statementSource", "=", "Import")
+      .where("l.matchStatus", "=", "Unmatched")
+      .where("l.feedConfirmedAt", "is", null)
+      .where(({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom("accountingPeriod as p")
+              .select("p.id")
+              .whereRef("p.companyId", "=", "l.companyId")
+              .whereRef("p.startDate", "<=", "l.transactionDate")
+              .whereRef("p.endDate", ">=", "l.transactionDate")
+              .where((eb) =>
+                eb.or([
+                  eb("p.closeStatus", "=", "Closed"),
+                  eb("p.closedAt", "is not", null)
+                ])
+              )
+          )
+        )
+      )
+      .where(({ not, exists, selectFrom }) =>
+        not(
+          exists(
+            selectFrom("bankReconciliation as r")
+              .select("r.id")
+              .whereRef("r.companyId", "=", "l.companyId")
+              .whereRef("r.bankAccountId", "=", "l.bankAccountId")
+              .whereRef("r.statementDate", ">=", "l.transactionDate")
+              .where("r.status", "=", "Completed")
+          )
+        )
+      )
+      .groupBy(["s.companyId", "s.id", "l.currencyCode"])
+      // Reject the whole file if even one line is protected or missing.
+      .having(sql<boolean>`count(*) = s."importedLineCount"`)
+      .select([
+        "s.id",
+        "s.bankAccountId",
+        // The pg driver otherwise returns a Date, but DateTime expects ISO text.
+        sql<string>`to_json(s."createdAt")`.as("createdAt"),
+        "s.format",
+        "s.importedLineCount",
+        sql<string>`min(l."transactionDate")::text`.as("startDate"),
+        sql<string>`max(l."transactionDate")::text`.as("endDate"),
+        sql<number>`sum(l.amount)`.as("amount"),
+        "l.currencyCode"
+      ])
+  );
+}
+
+/** List uploads whose transactions are all still eligible for removal. */
+export function getRemovableBankStatementImports(db: Db, companyId: string) {
+  return removableBankStatements(db, companyId)
+    .orderBy("s.createdAt", "desc")
+    .orderBy("s.id")
+    .execute();
+}
+
+/**
+ * Undo a whole upload without removing transactions skipped as duplicates.
+ * @throws If any transaction is missing, matched, confirmed by a feed or closed.
+ */
+export async function deleteBankStatementImport(
+  ctx: ServiceContext,
+  { bankAccountId, bankStatementId }: z.infer<typeof bankStatementImportKey>
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  await lockPeriodLifecycle(db, companyId);
+  await lockBankAccount(ctx, bankAccountId);
+  const statement = await removableBankStatements(db, companyId)
+    .where("s.bankAccountId", "=", bankAccountId)
+    .where("s.id", "=", bankStatementId)
+    .executeTakeFirst();
+  if (!statement)
+    throw new RuleError({
+      message:
+        "Only unmatched file imports outside closed periods and completed reconciliations can be removed. A feed confirmation protects the entire file."
+    });
+  const deleted = await db
+    .deleteFrom("bankStatementLine")
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bankAccountId)
+    .where("bankStatementId", "=", bankStatementId)
+    .where("matchStatus", "=", "Unmatched")
+    .where("feedConfirmedAt", "is", null)
+    .returning("id")
+    .execute();
+  if (deleted.length !== statement.importedLineCount)
+    throw new ConflictError({
+      message: "The imported transactions have changed."
+    });
+  return db
+    .deleteFrom("bankStatement")
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bankAccountId)
+    .where("id", "=", bankStatementId)
+    .where("statementSource", "=", "Import")
+    .where("importedLineCount", "=", statement.importedLineCount)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+}
+
+type BankReconciliationKey = z.infer<typeof bankReconciliationInput>;
+
+function bankPostings(
+  db: Db,
+  companyId: string,
+  glAccountId: string,
+  through: string
+) {
+  return db
+    .selectFrom("journalLine as l")
+    .innerJoin("journal as j", (join) =>
+      join
+        .onRef("j.id", "=", "l.journalId")
+        .onRef("j.companyId", "=", "l.companyId")
+    )
+    .where("l.companyId", "=", companyId)
+    .where("l.accountId", "=", glAccountId)
+    .where("j.status", "in", [...GL_JOURNAL_STATUSES])
+    .where("j.postingDate", "<=", through);
+}
+
+async function bankLedgerClass(ctx: ServiceContext, glAccountId: string) {
+  const account = await ctx.asSystem.pg
+    .selectFrom("account")
+    .select("class")
+    .where("companyGroupId", "=", ctx.company.groupId)
+    .where("id", "=", glAccountId)
+    .executeTakeFirstOrThrow();
+  if (!isAccountClass(account.class))
+    throw new RuleError({ message: "The bank account needs a ledger class." });
+  return account.class;
+}
+
+// Activation keeps the external ID on its postings. Only a live selection
+// that no match has claimed can be removed.
+function editableOpeningItem(
+  eb: ExpressionBuilder<DB, "accountingCutoverBankItem">
+) {
+  return eb.and([
+    eb("externalId", "is", null),
+    eb("journalLineId", "is not", null),
+    eb.not(
+      eb.exists(
+        eb
+          .selectFrom("bankReconciliationMatchJournalLine as m")
+          .select("m.id")
+          .whereRef("m.companyId", "=", "accountingCutoverBankItem.companyId")
+          .whereRef(
+            "m.journalLineId",
+            "=",
+            "accountingCutoverBankItem.journalLineId"
+          )
+      )
+    )
+  ]);
+}
+
+/**
+ * Stage outstanding items before activation or link existing ledger lines after it.
+ * @throws If the items are ineligible or the selected postings do not explain the opening difference.
+ */
+export async function importOpeningUnclearedBankItems(
+  ctx: ServiceContext,
+  input: z.infer<typeof openingBankItemsInput>
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const {
+    bankAccountId,
+    dryRun,
+    items,
+    journalLineIds,
+    expectedJournalLineIds
+  } = input;
+  const settings = await lockBankCutover(db, companyId);
+  const bank = await lockBankAccount(ctx, bankAccountId);
+  const { openingStatementDate, glAccountId, currencyCode } = bank;
+  if (!openingStatementDate)
+    throw new RuleError({ message: "Set the opening statement date." });
+  const decimals = await bankCurrencyDecimals(ctx, currencyCode);
+  const existing = await db
+    .selectFrom("accountingCutoverBankItem")
+    .select([
+      "id",
+      "externalId",
+      "journalLineId",
+      "transactionDate",
+      "description",
+      "amount",
+      "reference",
+      "checkNumber"
+    ])
+    .select((eb) => editableOpeningItem(eb).as("editable"))
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bankAccountId)
+    .execute();
+  const pending: Array<{
+    transactionDate: string;
+    amount: number;
+    description: string;
+    externalId?: string;
+    journalLineId?: string;
+    reference?: string | null;
+    checkNumber?: string | null;
+  }> = [];
+  if (items && !settings.accountingCutoverDate) {
+    // Reset remains available for old imports whose cutover window has expired.
+    if (items.length) {
+      await requireEligibleBankOpening(ctx, openingStatementDate);
+    }
+    const byId = indexBy(
+      input.replaceStagedItems ? [] : existing,
+      (row) => row.externalId
+    );
+    if (new Set(items.map((row) => row.externalId)).size !== items.length)
+      throw new ValidationError({
+        message: "Each opening item needs a unique transaction ID."
+      });
+    for (const item of items) {
+      checkBankAmount(item.amount, decimals);
+      if (!item.amount || item.transactionDate > openingStatementDate)
+        throw new ValidationError({
+          message:
+            "Enter a nonzero item on or before the opening statement date."
+        });
+      const stored = byId.get(item.externalId);
+      if (!stored) pending.push(item);
+      else if (
+        stored.amount !== item.amount ||
+        stored.transactionDate !== item.transactionDate ||
+        stored.description !== item.description ||
+        stored.checkNumber !== (item.checkNumber ?? null) ||
+        stored.reference !== (item.reference ?? null)
+      )
+        throw new ConflictError({
+          message: "A bank opening item with this ID has different details."
+        });
+    }
+  } else if (journalLineIds && settings.accountingCutoverDate) {
+    const completed = await bankReconciliations(ctx, bankAccountId)
+      .select("id")
+      .where((eb) =>
+        expectedJournalLineIds
+          ? eb.or([
+              eb("status", "=", "Completed"),
+              eb("completedAt", "is not", null)
+            ])
+          : eb("status", "=", "Completed")
+      )
+      .executeTakeFirst();
+    if (completed)
+      throw new RuleError({
+        message: "This register has already been reconciled."
+      });
+    const glAccountClass = await bankLedgerClass(ctx, glAccountId);
+    const postings = bankPostings(
+      db,
+      companyId,
+      glAccountId,
+      openingStatementDate
+    );
+    const selected = await postings
+      .select([
+        "l.id as journalLineId",
+        "l.amount",
+        "j.postingDate as transactionDate",
+        "l.description",
+        "l.externalDocumentId as reference"
+      ])
+      .where("l.id", "=", sql<string>`ANY(${journalLineIds}::text[])`)
+      .where("l.amount", "!=", 0)
+      .execute();
+    if (selected.length !== journalLineIds.length)
+      throw new ValidationError({
+        message:
+          "Select only posted lines on this account through the opening date."
+      });
+    const prior = new Set(existing.map((row) => row.journalLineId));
+    const remove = new Set<string>();
+    if (expectedJournalLineIds) {
+      const editable = new Set(
+        existing.filter((row) => row.editable).map((row) => row.journalLineId)
+      );
+      if (
+        editable.size !== expectedJournalLineIds.length ||
+        expectedJournalLineIds.some((id) => !editable.has(id))
+      ) {
+        throw new ConflictError({
+          message:
+            "The outstanding opening items changed. Reload and review the selection."
+        });
+      }
+      const next = new Set(journalLineIds);
+      for (const id of expectedJournalLineIds) {
+        if (!next.has(id)) remove.add(id);
+      }
+      if (journalLineIds.some((id) => prior.has(id) && !editable.has(id)))
+        throw new RuleError({
+          message:
+            "Leave matched and imported opening items out of the selection."
+        });
+    }
+    for (const line of selected) {
+      if (!prior.has(line.journalLineId))
+        pending.push({
+          ...line,
+          description: line.description || "Opening bank item",
+          amount: debitSigned(glAccountClass, line.amount)
+        });
+    }
+    const totals = await postings
+      .select(
+        sql<number>`round(coalesce(sum(l.amount), 0), ${decimals})`.as("book")
+      )
+      .executeTakeFirstOrThrow();
+    const account = {
+      companyId,
+      bankAccountId,
+      glAccountId,
+      glAccountClass,
+      currencyCode
+    };
+    const kept = existing.filter(
+      (row) => !row.journalLineId || !remove.has(row.journalLineId)
+    );
+    const tie = validateBankOpeningTieOut(
+      {
+        ...account,
+        baseCurrencyCode: currencyCode,
+        cutoverDate: parseDate(openingStatementDate)
+          .add({ days: 1 })
+          .toString(),
+        openingStatementDate,
+        openingStatementBalance: bank.openingStatementBalance,
+        glBookBalance: debitSigned(glAccountClass, totals.book),
+        unclearedItems: [...kept, ...pending].map((row) => ({
+          ...account,
+          ...row,
+          id: row.journalLineId!
+        }))
+      },
+      decimals
+    );
+    if (!tie.balanced)
+      throw new RuleError({
+        message: `The adjusted opening statement differs from the ledger by ${tie.variance}. Select all outstanding checks and deposits.`
+      });
+    if (!dryRun && remove.size) {
+      const removed = await db
+        .deleteFrom("accountingCutoverBankItem")
+        .where("companyId", "=", companyId)
+        .where("bankAccountId", "=", bankAccountId)
+        .where("journalLineId", "=", sql<string>`ANY(${[...remove]}::text[])`)
+        .where(editableOpeningItem)
+        .returning("id")
+        .execute();
+      if (removed.length !== remove.size)
+        throw new ConflictError({
+          message: "Some opening items could not be replaced."
+        });
+    }
+  } else {
+    throw new RuleError({
+      message:
+        "Use existing ledger lines after activation and imported items before activation."
+    });
+  }
+  const skipped = (items?.length ?? journalLineIds!.length) - pending.length;
+  // The settings and register locks serialize this with activation and imports.
+  // A staged reset must never remove items that activation has posted.
+  if (!dryRun && input.replaceStagedItems && existing.length) {
+    const removed = await db
+      .deleteFrom("accountingCutoverBankItem")
+      .where("companyId", "=", companyId)
+      .where("bankAccountId", "=", bankAccountId)
+      .where("journalLineId", "is", null)
+      .returning("id")
+      .execute();
+    if (removed.length !== existing.length)
+      throw new ConflictError({
+        message: "Only unposted opening items can be replaced."
+      });
+  }
+  for (const batch of chunkArray(dryRun ? [] : pending, ROWS_PER_STATEMENT)) {
+    const inserted = await db
+      .insertInto("accountingCutoverBankItem")
+      .values(
+        batch.map((row) => ({
+          ...row,
+          companyId,
+          bankAccountId,
+          createdBy: ctx.auditUserId
+        }))
+      )
+      .returning("id")
+      .execute();
+    if (inserted.length !== batch.length)
+      throw new ConflictError({
+        message: "Some opening items could not be imported."
+      });
+  }
+  return {
+    status: dryRun ? "preview" : "committed",
+    imported: pending.length,
+    skipped
+  };
+}
+
+function bankReconciliations(ctx: ServiceContext, bankAccountId: string) {
+  return ctx.asSystem.pg
+    .selectFrom("bankReconciliation")
+    .where("companyId", "=", ctx.company.id)
+    .where("bankAccountId", "=", bankAccountId);
+}
+
+/** List the company's reconciliations with the latest statements first. */
+export function getBankReconciliations(db: Kysely<DB>, companyId: string) {
+  return db
+    .selectFrom("bankReconciliation")
+    .select([
+      "id",
+      "bankAccountId",
+      "reconciliationId",
+      "statementDate",
+      "status",
+      "beginningBalance",
+      "endingStatementBalance"
+    ])
+    .where("companyId", "=", companyId)
+    .orderBy("statementDate", "desc")
+    .orderBy("reconciliationId", "desc")
+    .execute();
+}
+
+/**
+ * Discard a draft without deleting the register's transactions.
+ * @throws If the reconciliation has matches or was ever completed.
+ */
+export async function deleteBankReconciliation(
+  ctx: ServiceContext,
+  key: BankReconciliationKey
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  await lockPeriodLifecycle(db, companyId);
+  await lockBankAccount(ctx, key.bankAccountId);
+  const deleted = await db
+    .deleteFrom("bankReconciliation")
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", key.bankAccountId)
+    .where("id", "=", key.id)
+    .where("status", "=", "In Progress")
+    .where("completedAt", "is", null)
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("bankReconciliationMatch")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("bankReconciliationId", "=", key.id)
+        )
+      )
+    )
+    .returning("id")
+    .executeTakeFirst();
+  if (!deleted)
+    throw new RuleError({
+      message:
+        "Only an unmatched reconciliation that has never been completed can be deleted."
+    });
+  return deleted;
+}
+
+/**
+ * Start a reconciliation from the last covered statement balance.
+ * @throws If a draft is open or the statement date or balance is invalid.
+ */
+export async function createBankReconciliation(
+  ctx: ServiceContext,
+  input: z.infer<typeof newBankReconciliationInput>
+) {
+  const { bankAccountId, statementDate, endingStatementBalance } = input;
+  const { id: companyId } = ctx.company;
+  const db = ctx.asSystem.pg;
+  await lockPeriodLifecycle(db, companyId);
+  const bank = await lockBankAccount(ctx, bankAccountId);
+  const previous = await bankReconciliations(ctx, bankAccountId)
+    .select(["status", "statementDate", "endingStatementBalance"])
+    .orderBy("statementDate", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  const through = previous?.statementDate ?? bank.openingStatementDate;
+  if (
+    !through ||
+    statementDate <= through ||
+    previous?.status === "In Progress"
+  ) {
+    throw new RuleError({
+      message:
+        "Finish the previous reconciliation and choose a later statement date."
+    });
+  }
+  const settings = await db
+    .selectFrom("companySettings")
+    .select("accountingCutoverDate")
+    .where("id", "=", companyId)
+    .executeTakeFirstOrThrow();
+  if (
+    !settings.accountingCutoverDate ||
+    statementDate < settings.accountingCutoverDate ||
+    statementDate >
+      datetime.today(await getCompanyTimeZone(db, companyId)).toString()
+  ) {
+    throw new RuleError({
+      message:
+        "Choose a statement date between accounting activation and today."
+    });
+  }
+  // A Locked period is awaiting its final checks, including this reconciliation.
+  const period = await db
+    .selectFrom("accountingPeriod")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("startDate", "<=", statementDate)
+    .where("endDate", ">=", statementDate)
+    .where("closeStatus", "!=", "Closed")
+    .where("closedAt", "is", null)
+    .forShare()
+    .executeTakeFirst();
+  if (!period)
+    throw new RuleError({
+      message: "Select a statement date in an open or locked period."
+    });
+  checkBankAmount(
+    endingStatementBalance,
+    await bankCurrencyDecimals(ctx, bank.currencyCode)
+  );
+  const beginningBalance =
+    previous?.endingStatementBalance ?? bank.openingStatementBalance;
+  const reconciliationId = await withTransaction(db, (trx) =>
+    getNextSequenceInTransaction(trx, "bankReconciliation", companyId)
+  );
+  return db
+    .insertInto("bankReconciliation")
+    .values({
+      ...input,
+      companyId,
+      reconciliationId,
+      accountingPeriodId: period.id,
+      beginningBalance,
+      clearedBalance: beginningBalance,
+      createdBy: ctx.auditUserId
+    })
+    .returning(["id", "reconciliationId"])
+    .executeTakeFirstOrThrow();
+}
+
+// Use the same lock order as close and register edits. The bank row also
+// serializes statement imports, including transactions that arrive during close.
+async function lockReconciliation(
+  ctx: ServiceContext,
+  key: BankReconciliationKey,
+  mode: "read" | "write" = "write"
+) {
+  const { id, bankAccountId } = key;
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const bank = await lockBankAccount(ctx, bankAccountId, mode);
+  const reconciliation = await bankReconciliations(ctx, bankAccountId)
+    .select([
+      "id",
+      "statementDate",
+      "status",
+      "completedAt",
+      "beginningBalance",
+      "endingStatementBalance",
+      "reconciliationId"
+    ])
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (!reconciliation)
+    throw new NotFoundError({ message: "Bank reconciliation not found." });
+  const accountClass = await bankLedgerClass(ctx, bank.glAccountId);
+  const currencyDecimals = await bankCurrencyDecimals(ctx, bank.currencyCode);
+  const previous = await bankReconciliations(ctx, bankAccountId)
+    .select("statementDate")
+    .where("statementDate", "<", reconciliation.statementDate)
+    .orderBy("statementDate", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  const through = previous?.statementDate ?? bank.openingStatementDate;
+  if (!through || !bank.openingStatementDate)
+    throw new RuleError({ message: "Set the opening statement date." });
+  const statements = db
+    .selectFrom("bankStatementLine as s")
+    .leftJoin("bankReconciliationMatchStatementLine as m", (join) =>
+      join
+        .onRef("s.companyId", "=", "m.companyId")
+        .onRef("s.id", "=", "m.bankStatementLineId")
+    )
+    .where("s.companyId", "=", companyId)
+    .where("s.bankAccountId", "=", bankAccountId)
+    .where("s.matchStatus", "!=", "Excluded")
+    .where("s.transactionDate", ">", through)
+    .where("s.transactionDate", "<=", reconciliation.statementDate);
+  return {
+    bank,
+    accountClass,
+    currencyDecimals,
+    reconciliation,
+    through,
+    openingDate: bank.openingStatementDate,
+    isFirst: !previous,
+    statements
+  };
+}
+
+async function reconciliationLines(
+  ctx: ServiceContext,
+  key:
+    | z.infer<typeof bankReconciliationDetailInput>
+    | z.infer<typeof bankMatchInput>,
+  mode: "read" | "write"
+) {
+  const { id, bankAccountId } = key;
+  const selection = "statementLineIds" in key ? key : null;
+  const openingPage = "openingPage" in key ? key.openingPage : undefined;
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const {
+    bank,
+    accountClass,
+    currencyDecimals,
+    reconciliation,
+    openingDate,
+    isFirst,
+    statements
+  } = await lockReconciliation(ctx, key, mode);
+  if (selection) requireInProgress(reconciliation.status);
+  const statementLines = await (
+    selection
+      ? statements
+          .where("s.id", "in", selection.statementLineIds)
+          .where("m.matchId", "is", null)
+      : statements
+  )
+    .select([
+      "s.id",
+      "s.transactionDate",
+      "s.amount",
+      "s.currencyCode",
+      "s.memo",
+      "s.reference",
+      "s.checkNumber",
+      "s.counterpartyName",
+      "s.matchStatus as status",
+      "m.matchId"
+    ])
+    .orderBy("s.transactionDate")
+    .orderBy("s.id")
+    .execute();
+  const postings = bankPostings(
+    db,
+    companyId,
+    bank.glAccountId,
+    reconciliation.statementDate
+  );
+  const registerLines = postings
+    .leftJoin("accountingCutoverBankItem as i", (join) =>
+      join
+        .onRef("i.companyId", "=", "l.companyId")
+        .onRef("i.journalLineId", "=", "l.id")
+        .on("i.bankAccountId", "=", bankAccountId)
+    )
+    .leftJoin("bankReconciliationMatchJournalLine as m", (join) =>
+      join
+        .onRef("m.companyId", "=", "l.companyId")
+        .onRef("m.journalLineId", "=", "l.id")
+    )
+    .leftJoin("bankReconciliationMatch as g", (join) =>
+      join
+        .onRef("g.companyId", "=", "m.companyId")
+        .onRef("g.id", "=", "m.matchId")
+    )
+    .leftJoin("bankReconciliation as r", (join) =>
+      join
+        .onRef("r.companyId", "=", "g.companyId")
+        .onRef("r.id", "=", "g.bankReconciliationId")
+    )
+    .leftJoin("payment as p", (join) =>
+      join
+        .onRef("p.companyId", "=", "l.companyId")
+        .onRef("p.id", "=", "l.documentId")
+        .on("l.documentType", "=", "Payment")
+    )
+    .select([
+      "l.id",
+      "l.journalId",
+      "j.postingDate",
+      "l.amount",
+      "l.description",
+      sql<string | null>`coalesce(i.reference, l."externalDocumentId")`.as(
+        "reference"
+      ),
+      sql<string | null>`coalesce(i."checkNumber", p."checkNumber")`.as(
+        "checkNumber"
+      ),
+      sql<boolean>`i.id IS NOT NULL AND i."externalId" IS NULL`.as(
+        "directOpening"
+      ),
+      "m.matchId",
+      "g.bankReconciliationId"
+    ]);
+  const candidates = await (
+    selection
+      ? registerLines
+          .where("l.id", "in", selection.journalLineIds)
+          .where("m.matchId", "is", null)
+      : registerLines
+  )
+    .where((eb) =>
+      eb.or([eb("j.postingDate", ">", openingDate), eb("i.id", "is not", null)])
+    )
+    .where((eb) =>
+      eb.or([
+        eb("m.id", "is", null),
+        eb("r.statementDate", ">=", reconciliation.statementDate)
+      ])
+    )
+    .orderBy("j.postingDate")
+    .orderBy("l.id")
+    .execute();
+  const canSelectOpening = isFirst && reconciliation.status === "In Progress";
+  const pageSize = 100;
+  const opening =
+    openingPage && canSelectOpening
+      ? await registerLines
+          .where("j.postingDate", "<=", openingDate)
+          .where("i.id", "is", null)
+          .where("m.id", "is", null)
+          .where("l.amount", "!=", 0)
+          .orderBy("j.postingDate", "desc")
+          .orderBy("l.id")
+          .offset((openingPage - 1) * pageSize)
+          .limit(pageSize + 1)
+          .execute()
+      : [];
+  // A payment that clears next month is still outstanding on this statement.
+  const asLines = (rows: typeof candidates) =>
+    rows.map(({ bankReconciliationId, matchId, directOpening, ...line }) => ({
+      ...line,
+      accountClass,
+      currencyCode: bank.currencyCode,
+      canReplaceOpening:
+        directOpening &&
+        !matchId &&
+        canSelectOpening &&
+        !reconciliation.completedAt,
+      matchId: bankReconciliationId === id ? matchId : null
+    }));
+  return {
+    reconciliation,
+    currencyDecimals,
+    accountClass,
+    bank,
+    statementLines,
+    journalLines: asLines(candidates),
+    canSelectOpening,
+    openingLines: asLines(opening.slice(0, pageSize)),
+    hasMoreOpeningLines: opening.length > pageSize
+  };
+}
+
+async function reconciliationContext(
+  ctx: ServiceContext,
+  key: z.infer<typeof bankReconciliationDetailInput>,
+  mode: "read" | "write"
+) {
+  const data = await reconciliationLines(ctx, key, mode);
+  // Matching needs only the selected rows. The workspace and completion need the full book.
+  const { book } = await bankPostings(
+    ctx.asSystem.pg,
+    ctx.company.id,
+    data.bank.glAccountId,
+    data.reconciliation.statementDate
+  )
+    .select(
+      sql<number>`round(coalesce(sum(l.amount), 0), ${data.currencyDecimals})`.as(
+        "book"
+      )
+    )
+    .executeTakeFirstOrThrow();
+  return {
+    ...data,
+    outstanding: data.journalLines.filter((line) => !line.matchId),
+    glBookBalanceAtStatementDate: debitSigned(data.accountClass, book)
+  };
+}
+
+function reconciliationSummary(
+  data: Awaited<ReturnType<typeof reconciliationContext>>
+) {
+  const {
+    reconciliation,
+    currencyDecimals,
+    statementLines,
+    outstanding,
+    glBookBalanceAtStatementDate
+  } = data;
+  return computeReconciliationSummary({
+    currencyDecimals,
+    beginningBalance: reconciliation.beginningBalance,
+    endingStatementBalance: reconciliation.endingStatementBalance,
+    clearedStatementLines: statementLines.filter(
+      (line) => line.status === "Matched" && line.matchId
+    ),
+    unmatchedStatementLineCount: statementLines.filter(
+      (line) =>
+        line.status === "Unmatched" ||
+        (line.status === "Matched" && !line.matchId)
+    ).length,
+    unreconciledJournalLinesAtOrBeforeStatementDate: outstanding,
+    glBookBalanceAtStatementDate
+  });
+}
+
+/**
+ * Read the statement and ledger as of the statement date, including later clearings as outstanding.
+ * @throws If the register is unavailable or its opening date or currency is invalid.
+ */
+export async function getBankReconciliation(
+  ctx: ServiceContext,
+  key: z.infer<typeof bankReconciliationDetailInput>
+) {
+  const data = await reconciliationContext(ctx, key, "read");
+  const { reconciliation, currencyDecimals, statementLines, journalLines } =
+    data;
+  return {
+    ...reconciliation,
+    canSelectOpening: data.canSelectOpening,
+    openingLines: data.openingLines,
+    hasMoreOpeningLines: data.hasMoreOpeningLines,
+    statementLines,
+    journalLines,
+    summary: reconciliationSummary(data),
+    suggestions:
+      key.includeSuggestions === false
+        ? []
+        : suggestExactMatches(statementLines, data.outstanding, {
+            currencyDecimals
+          })
+  };
+}
+
+function requireInProgress(
+  status: Database["public"]["Enums"]["bankReconciliationStatus"]
+) {
+  if (status !== "In Progress")
+    throw new RuleError({
+      message: "Reopen the completed reconciliation before changing it."
+    });
+}
+
+// Check NUMERIC before committing. Separate sums avoid multiplying M:N lines,
+// and checking each group catches errors that cancel in the statement total.
+async function assertBankMatches(
+  ctx: ServiceContext,
+  data: Awaited<ReturnType<typeof reconciliationLines>>,
+  matchId?: string
+) {
+  const { bank, reconciliation, currencyDecimals, accountClass } = data;
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const postings = bankPostings(
+    db,
+    companyId,
+    bank.glAccountId,
+    reconciliation.statementDate
+  ).select(["l.id", "l.amount"]);
+  const { rows } = await sql`
+    SELECT g.id FROM "bankReconciliationMatch" g
+    CROSS JOIN LATERAL (
+      SELECT round(sum(s.amount), ${currencyDecimals}) AS total,
+             bool_and(s."currencyCode" = ${bank.currencyCode}) AS valid
+      FROM "bankReconciliationMatchStatementLine" m
+      JOIN "bankStatementLine" s ON s."companyId" = m."companyId" AND s.id = m."bankStatementLineId"
+      WHERE m."companyId" = g."companyId" AND m."matchId" = g.id
+    ) statement
+    CROSS JOIN LATERAL (
+      SELECT round(sum(p.amount), ${currencyDecimals}) * ${debitSigned(accountClass, 1)} AS total,
+             count(p.id) = count(*) AS valid
+      FROM "bankReconciliationMatchJournalLine" m
+      LEFT JOIN (${postings}) p ON p.id = m."journalLineId"
+      WHERE m."companyId" = g."companyId" AND m."matchId" = g.id
+    ) ledger
+    WHERE g."companyId" = ${companyId} AND g."bankAccountId" = ${bank.id}
+      AND g."bankReconciliationId" = ${reconciliation.id}
+      ${matchId ? sql`AND g.id = ${matchId}` : sql``}
+      AND (NOT ledger.valid OR ledger.total IS NULL OR NOT statement.valid
+        OR (statement.total IS NULL AND g."matchSource" <> 'PreCleared')
+        OR statement.total <> ledger.total)
+    LIMIT 1
+  `.execute(db);
+  if (rows.length)
+    throw new RuleError({
+      message:
+        "Review the bank match group. Its statement and posted ledger amounts must agree."
+    });
+}
+
+async function setStatementMatchStatus(
+  ctx: ServiceContext,
+  bankAccountId: string,
+  statementLineIds: string[],
+  status: "Matched" | "Unmatched"
+) {
+  const changed = await ctx.asSystem.pg
+    .updateTable("bankStatementLine")
+    .set({
+      matchStatus: status,
+      updatedBy: ctx.auditUserId,
+      updatedAt: sql`now()`
+    })
+    .where("id", "in", statementLineIds)
+    .where("companyId", "=", ctx.company.id)
+    .where("bankAccountId", "=", bankAccountId)
+    .where(
+      "matchStatus",
+      "in",
+      bankStatementLineMatchStatus.from(status, [
+        status === "Matched" ? "Unmatched" : "Matched"
+      ])
+    )
+    .returning("id")
+    .execute();
+  if (changed.length !== statementLineIds.length)
+    throw new ConflictError({
+      message: "The statement changed. Refresh the reconciliation."
+    });
+}
+
+/**
+ * Clear a group of statement and ledger lines in the same register.
+ * @throws If a selected line is no longer eligible or the posted totals differ.
+ */
+export async function matchBankReconciliationLines(
+  ctx: ServiceContext,
+  input: z.infer<typeof bankMatchInput>
+) {
+  const db = ctx.asSystem.pg;
+  const { bankAccountId, id, statementLineIds, journalLineIds } = input;
+  const companyId = ctx.company.id;
+  const createdBy = ctx.auditUserId;
+  const data = await reconciliationLines(ctx, input, "write");
+  const { statementLines, journalLines } = data;
+  if (
+    statementLines.length !== statementLineIds.length ||
+    journalLines.length !== journalLineIds.length
+  ) {
+    throw new ConflictError({
+      message: "Select only uncleared lines on this reconciliation."
+    });
+  }
+  const validation = validateMatchGroup({
+    statementLines,
+    journalLines,
+    matchSource: "Manual",
+    currencyDecimals: data.currencyDecimals
+  });
+  if (!validation.valid) throw new RuleError({ message: validation.reason });
+  const match = await db
+    .insertInto("bankReconciliationMatch")
+    .values({ companyId, bankAccountId, bankReconciliationId: id, createdBy })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const group = { companyId, createdBy, matchId: match.id };
+  await db
+    .insertInto("bankReconciliationMatchStatementLine")
+    .values(
+      statementLineIds.map((bankStatementLineId) => ({
+        ...group,
+        bankAccountId,
+        bankStatementLineId
+      }))
+    )
+    .execute();
+  await db
+    .insertInto("bankReconciliationMatchJournalLine")
+    .values(
+      journalLineIds.map((journalLineId) => ({ ...group, journalLineId }))
+    )
+    .execute();
+  await assertBankMatches(ctx, data, match.id);
+  await setStatementMatchStatus(
+    ctx,
+    bankAccountId,
+    statementLineIds,
+    "Matched"
+  );
+  return match;
+}
+
+/**
+ * Release both sides of a match so they can be selected again.
+ * @throws If the group is missing or the reconciliation is locked.
+ */
+export async function unmatchBankReconciliationGroup(
+  ctx: ServiceContext,
+  input: BankReconciliationKey & { matchId: string }
+) {
+  const db = ctx.asSystem.pg;
+  const { bankAccountId, id, matchId } = input;
+  const companyId = ctx.company.id;
+  const { reconciliation, statements } = await lockReconciliation(ctx, input);
+  requireInProgress(reconciliation.status);
+  const lines = await statements
+    .select("s.id")
+    .where("m.matchId", "=", matchId)
+    .execute();
+  if (!lines.length) throw new NotFoundError({ message: "Match not found." });
+  await setStatementMatchStatus(
+    ctx,
+    bankAccountId,
+    lines.map((line) => line.id),
+    "Unmatched"
+  );
+  return db
+    .deleteFrom("bankReconciliationMatch")
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", bankAccountId)
+    .where("bankReconciliationId", "=", id)
+    .where("id", "=", matchId)
+    .returning("id")
+    .executeTakeFirstOrThrow();
+}
+
+/**
+ * Lock a reconciliation after checking every group and both balances.
+ * @throws If a match is invalid, a statement line remains open or the balances differ.
+ */
+export async function completeBankReconciliation(
+  ctx: ServiceContext,
+  key: BankReconciliationKey
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  await lockPeriodLifecycle(db, companyId);
+  const data = await reconciliationContext(ctx, key, "write");
+  requireInProgress(data.reconciliation.status);
+  await assertBankMatches(ctx, data);
+  const summary = reconciliationSummary(data);
+  if (!summary.isBalanced)
+    throw new RuleError({
+      message:
+        "Resolve unmatched transactions and both the statement and ledger differences."
+    });
+  return db
+    .updateTable("bankReconciliation")
+    .set({
+      status: "Completed",
+      completedBy: ctx.auditUserId,
+      completedAt: sql`now()`,
+      clearedBalance: summary.clearedBalance
+    })
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", key.bankAccountId)
+    .where("id", "=", key.id)
+    .where(
+      "status",
+      "in",
+      bankReconciliationStatus.from("Completed", ["In Progress"])
+    )
+    .returning(["id", "status"])
+    .executeTakeFirstOrThrow();
+}
+
+async function lockLatestReconciliation(
+  ctx: ServiceContext,
+  key: BankReconciliationKey
+) {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  await lockPeriodLifecycle(db, companyId);
+  const { reconciliation, through, currencyDecimals } =
+    await lockReconciliation(ctx, key);
+  // A cutover reconciliation ends on the opening date itself. It has no
+  // later coverage for the closed-period overlap check to inspect.
+  if (reconciliation.statementDate <= through)
+    throw new RuleError({
+      message: "The opening reconciliation is fixed at accounting activation."
+    });
+  const later = await bankReconciliations(ctx, key.bankAccountId)
+    .select("id")
+    .where("statementDate", ">", reconciliation.statementDate)
+    .executeTakeFirst();
+  if (later)
+    throw new RuleError({
+      message: "Only the latest reconciliation can be changed."
+    });
+  const closed = await db
+    .selectFrom("accountingPeriod")
+    .select("id")
+    .where("companyId", "=", companyId)
+    .where("startDate", "<=", reconciliation.statementDate)
+    .where("endDate", ">", through)
+    .where((eb) =>
+      eb.or([eb("closeStatus", "=", "Closed"), eb("closedAt", "is not", null)])
+    )
+    .executeTakeFirst();
+  if (closed)
+    throw new RuleError({
+      message: "This reconciliation covers a closed accounting period."
+    });
+  return { reconciliation, currencyDecimals };
+}
+
+/**
+ * Correct the ending balance without changing the statement's coverage or matches.
+ * @throws If the reconciliation is stale, is not reopened or covers a closed period.
+ */
+export async function correctBankReconciliationBalance(
+  ctx: ServiceContext,
+  input: z.infer<typeof bankBalanceCorrectionInput>
+) {
+  const { reconciliation, currencyDecimals } = await lockLatestReconciliation(
+    ctx,
+    input
+  );
+  if (reconciliation.status !== "In Progress" || !reconciliation.completedAt)
+    throw new RuleError({
+      message: "Only a reopened reconciliation can be corrected."
+    });
+  const {
+    expectedEndingStatementBalance: previousBalance,
+    endingStatementBalance: newBalance
+  } = input;
+  checkBankAmount(newBalance, currencyDecimals);
+  if (previousBalance === newBalance)
+    throw new ValidationError({ message: "Enter a different ending balance." });
+
+  const correctedAt = datetime.timestamp();
+  const entry = JSON.stringify({
+    previousBalance,
+    newBalance,
+    statementReference: input.statementReference,
+    reason: input.reason,
+    correctedBy: ctx.auditUserId,
+    correctedAt
+  });
+  const updated = await ctx.asSystem.pg
+    .updateTable("bankReconciliation")
+    .set({
+      endingStatementBalance: newBalance,
+      // Append one escaped record per correction, preserving any prior notes.
+      notes: sql<string>`concat_ws(chr(10), nullif("notes", ''), ${entry}::text)`,
+      updatedBy: ctx.auditUserId,
+      updatedAt: correctedAt
+    })
+    .where("companyId", "=", ctx.company.id)
+    .where("bankAccountId", "=", input.bankAccountId)
+    .where("id", "=", input.id)
+    .where("status", "=", "In Progress")
+    .where("completedAt", "is not", null)
+    .where("reopenedAt", "is not", null)
+    .where("endingStatementBalance", "=", previousBalance)
+    .returning(["id", "endingStatementBalance"])
+    .executeTakeFirst();
+  if (!updated)
+    throw new ConflictError({
+      message: "The statement changed. Refresh the reconciliation."
+    });
+  return updated;
+}
+
+/**
+ * Allow edits to the latest completed reconciliation without discarding its matches.
+ * @throws If a later reconciliation exists or a covered period is closed.
+ */
+export async function reopenBankReconciliation(
+  ctx: ServiceContext,
+  key: BankReconciliationKey
+) {
+  const { reconciliation } = await lockLatestReconciliation(ctx, key);
+  if (reconciliation.status !== "Completed")
+    throw new RuleError({
+      message: "Only the latest completed reconciliation can be reopened."
+    });
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  return db
+    .updateTable("bankReconciliation")
+    .set({
+      status: "In Progress",
+      reopenedBy: ctx.auditUserId,
+      reopenedAt: sql`now()`
+    })
+    .where("companyId", "=", companyId)
+    .where("bankAccountId", "=", key.bankAccountId)
+    .where("id", "=", key.id)
+    .where(
+      "status",
+      "in",
+      bankReconciliationStatus.from("In Progress", ["Completed"])
+    )
+    .returning(["id", "status"])
+    .executeTakeFirstOrThrow();
 }
 
 // -- Tax codes, authorities and registrations --
@@ -28569,4 +35898,1611 @@ export async function loadProductionReportExceptions(
     row.workCenter
   ]);
   return { all, rows };
+}
+
+// ─── Historical Comparative GL & Opening Fixed Assets Bulk Migration ────────
+
+const historicalMigrationLogger = getLogger(
+  "erp",
+  "accounting",
+  "historical-migration"
+);
+
+type ResolvedHistoricalJournalLine = {
+  accountId: string;
+  accountClass: "Asset" | "Liability" | "Equity" | "Revenue" | "Expense";
+  debit: number;
+  credit: number;
+  naturalAmount: number;
+  description: string | null;
+  externalDocumentId: string | null;
+  quantity: number;
+  dimensions: Array<{ dimensionId: string; valueId: string }>;
+};
+
+type NormalizedHistoricalJournalRow = {
+  index: number;
+  raw: ImportHistoricalJournalsInput["rows"][number];
+  externalId: string;
+  sourceObjectType: string;
+  parentExternalId: string | null;
+  sourceRevision: string;
+  allowDuplicateExternalId: boolean;
+  crosswalkKey: string | null;
+  payloadDigest: string;
+  suppliedPayloadDigest: string | null;
+};
+
+async function loadAndPlanHistoricalJournals(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    companyGroupId: string;
+    integration: string;
+    cutoverDate?: string;
+    normalizedRows: readonly NormalizedHistoricalJournalRow[];
+    payloadBytes: number;
+  }
+) {
+  const {
+    companyId,
+    companyGroupId,
+    integration,
+    cutoverDate,
+    normalizedRows,
+    payloadBytes
+  } = args;
+
+  const accountIds = new Set<string>();
+  const accountNumbers = new Set<string>();
+  const suppliedEntryIds = new Set<string>();
+  let hasAnyDimensions = false;
+  let hasDimensionKeys = false;
+
+  for (const row of normalizedRows) {
+    if (row.raw.journalEntryId) suppliedEntryIds.add(row.raw.journalEntryId);
+    for (const line of row.raw.lines) {
+      if (line.accountId) accountIds.add(line.accountId);
+      if (line.accountNumber) accountNumbers.add(line.accountNumber);
+      if (line.dimensions && line.dimensions.length > 0) {
+        hasAnyDimensions = true;
+        for (const dim of line.dimensions) {
+          if (dim.dimensionKey || dim.valueKey) hasDimensionKeys = true;
+        }
+      }
+    }
+  }
+
+  const [
+    accounts,
+    fiscalSettings,
+    defaults,
+    existingJournalsByNumber,
+    dimensionsRows,
+    dimensionValuesRows,
+    dimMappingRows,
+    existingByExternalId
+  ] = await Promise.all([
+    // A sibling company can edit this chart. Lock both lookup paths in
+    // chart-import order and resolve every line from the same snapshot.
+    db
+      .selectFrom("account")
+      .select([
+        "id",
+        "number",
+        "name",
+        "class",
+        "incomeBalance",
+        "isGroup",
+        "updatedAt"
+      ])
+      .where("companyGroupId", "=", companyGroupId)
+      .where((eb) =>
+        eb.or([
+          eb("id", "=", sql<string>`ANY(${[...accountIds]}::text[])`),
+          eb("number", "=", sql<string>`ANY(${[...accountNumbers]}::text[])`)
+        ])
+      )
+      .orderBy("id")
+      .$if(db.isTransaction, (query) => query.forShare())
+      .execute(),
+    db
+      .selectFrom("fiscalYearSettings")
+      .select("startMonth")
+      .where("companyId", "=", companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("accountDefault")
+      .select("retainedEarningsAccount")
+      .where("companyId", "=", companyId)
+      .executeTakeFirst(),
+    suppliedEntryIds.size > 0
+      ? readByIds([...suppliedEntryIds], (ids) =>
+          db
+            .selectFrom("journal")
+            .select(["id", "journalEntryId"])
+            .where("companyId", "=", companyId)
+            .where("journalEntryId", "in", ids)
+            .execute()
+        )
+      : Promise.resolve([]),
+    hasAnyDimensions
+      ? db
+          .selectFrom("dimension")
+          .select(["id", "name", "updatedAt"])
+          .where("companyGroupId", "=", companyGroupId)
+          // This importer resolves dimensionValue IDs. Other dimension types
+          // require an entity ID, even if an old custom value still exists.
+          .where("entityType", "=", "Custom")
+          .orderBy("id")
+          .$if(db.isTransaction, (query) => query.forShare())
+          .execute()
+      : Promise.resolve([]),
+    hasAnyDimensions
+      ? db
+          .selectFrom("dimensionValue")
+          .select(["id", "dimensionId", "name", "updatedAt"])
+          .where("companyGroupId", "=", companyGroupId)
+          .orderBy("id")
+          .$if(db.isTransaction, (query) => query.forShare())
+          .execute()
+      : Promise.resolve([]),
+    hasDimensionKeys
+      ? db
+          .selectFrom("externalIntegrationMapping")
+          .select(["entityType", "entityId", "externalId"])
+          .where("companyId", "=", companyId)
+          .where("integration", "=", integration)
+          .where("entityType", "in", ["dimension", "dimensionValue"])
+          .orderBy("id")
+          .$if(db.isTransaction, (query) => query.forShare())
+          .execute()
+      : Promise.resolve([]),
+    loadMigrationMappingsByExternalIds(db, {
+      companyId,
+      integration,
+      entityType: "journal",
+      externalIds: normalizedRows.map((r) => r.externalId),
+      checkLiveEntityIds: async (entityIds) => {
+        if (entityIds.length === 0) return new Set();
+        const live = await readByIds(entityIds, (ids) =>
+          db
+            .selectFrom("journal")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", ids)
+            .execute()
+        );
+        return new Set(live.map((row) => row.id));
+      }
+    })
+  ]);
+
+  const accountById = indexBy(accounts, (account) => account.id);
+  const accountByNumber = new Map<string, (typeof accounts)[number]>();
+  for (const acc of accounts) {
+    if (acc.number) accountByNumber.set(acc.number, acc);
+  }
+
+  const dimensionById = new Map(dimensionsRows.map((d) => [d.id, d]));
+  const dimensionByLowerName = new Map(
+    dimensionsRows.map((d) => [d.name.trim().toLowerCase(), d])
+  );
+  const valueById = new Map(dimensionValuesRows.map((v) => [v.id, v]));
+  const valueByDimAndLowerName = new Map(
+    dimensionValuesRows.map((v) => [
+      `${v.dimensionId}\0${v.name.trim().toLowerCase()}`,
+      v
+    ])
+  );
+  // A split source key cannot fall back to an arbitrary target or a name.
+  // Distinguish that case (null) from a key with no live mapping (undefined).
+  const mappedDimIdByExternal = new Map<string, string | null>();
+  const mappedValIdByExternal = new Map<string, string | null>();
+  const addTarget = (
+    map: Map<string, string | null>,
+    key: string,
+    id: string
+  ) => {
+    const prior = map.get(key);
+    map.set(key, prior === undefined || prior === id ? id : null);
+  };
+  for (const m of dimMappingRows) {
+    if (!m.externalId) continue;
+    if (m.entityType === "dimension" && dimensionById.has(m.entityId)) {
+      addTarget(mappedDimIdByExternal, m.externalId, m.entityId);
+    } else if (m.entityType === "dimensionValue") {
+      const value = valueById.get(m.entityId);
+      if (value)
+        addTarget(
+          mappedValIdByExternal,
+          `${value.dimensionId}\0${m.externalId}`,
+          m.entityId
+        );
+    }
+  }
+
+  const existingEntryIdByReadable = new Map(
+    existingJournalsByNumber.map((j) => [j.journalEntryId, j.id])
+  );
+  const mappedLiveEntityIds = new Set<string>();
+  for (const list of existingByExternalId.values()) {
+    for (const m of list) {
+      if (m.entityExists) mappedLiveEntityIds.add(m.entityId);
+    }
+  }
+
+  const resolvedLinesByIndex = new Map<
+    number,
+    ResolvedHistoricalJournalLine[]
+  >();
+  const plannerInputs: MigrationPlannerRowInput[] = [];
+  const warningCandidates: Array<{
+    externalId: string;
+    postingDate: string;
+    lines: Array<{ accountId: string; debit: number; credit: number }>;
+  }> = [];
+  const seenBatchEntryIds = new Set<string>();
+
+  for (const row of normalizedRows) {
+    let domainIssue: MigrationPlannerRowInput["domainIssue"] = null;
+    let naturalKeyConflict: MigrationPlannerRowInput["naturalKeyConflict"] =
+      null;
+
+    const postingDate = row.raw.postingDate;
+    if (!isValidIsoCalendarDate(postingDate)) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Journal "${row.externalId}" has invalid postingDate "${postingDate}".`
+      };
+    } else {
+      const yearRefusal = postingYearRefusal(postingDate);
+      if (yearRefusal) {
+        domainIssue = { code: "MigrationBatchInvalid", reason: yearRefusal };
+      } else if (cutoverDate && postingDate >= cutoverDate) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Historical journal "${row.externalId}" postingDate ${postingDate} must predate cutoverDate ${cutoverDate}.`
+        };
+      }
+    }
+
+    if (!domainIssue && row.raw.journalEntryId) {
+      if (seenBatchEntryIds.has(row.raw.journalEntryId)) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Duplicate journalEntryId "${row.raw.journalEntryId}" within batch.`
+        };
+      }
+      seenBatchEntryIds.add(row.raw.journalEntryId);
+      const existingId = existingEntryIdByReadable.get(row.raw.journalEntryId);
+      if (existingId && !mappedLiveEntityIds.has(existingId)) {
+        naturalKeyConflict = {
+          existingEntityId: existingId,
+          reason: `Journal entry number "${row.raw.journalEntryId}" already exists on an unmapped journal.`
+        };
+      }
+    }
+
+    const resolvedLines: ResolvedHistoricalJournalLine[] = [];
+    if (!domainIssue) {
+      const debitAmounts: number[] = [];
+      const creditAmounts: number[] = [];
+
+      for (let lineIdx = 0; lineIdx < row.raw.lines.length; lineIdx++) {
+        const line = row.raw.lines[lineIdx]!;
+        const account = line.accountId
+          ? accountById.get(line.accountId)
+          : line.accountNumber
+            ? accountByNumber.get(line.accountNumber)
+            : undefined;
+        if (!account) {
+          domainIssue = {
+            code: "MigrationDependencyMissing",
+            reason: `Journal "${row.externalId}" line ${lineIdx + 1} references unknown account "${line.accountId ?? line.accountNumber ?? ""}".`
+          };
+          break;
+        }
+        if (account.isGroup || !isAccountClass(account.class)) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Journal "${row.externalId}" line ${lineIdx + 1} targets group or unclassified account "${account.name}".`
+          };
+          break;
+        }
+        const debitVal = Number(line.debit ?? 0);
+        const creditVal = Number(line.credit ?? 0);
+        if (debitVal < 0 || creditVal < 0 || (debitVal > 0 && creditVal > 0)) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Journal "${row.externalId}" line ${lineIdx + 1} must specify a non-negative debit or credit, not both.`
+          };
+          break;
+        }
+        debitAmounts.push(debitVal);
+        creditAmounts.push(creditVal);
+
+        const resolvedDims: Array<{ dimensionId: string; valueId: string }> =
+          [];
+        const seenDimIds = new Set<string>();
+        for (const dim of line.dimensions ?? []) {
+          const mappedDim = dim.dimensionKey
+            ? mappedDimIdByExternal.get(dim.dimensionKey)
+            : undefined;
+          if (!dim.dimensionId && mappedDim === null) {
+            domainIssue = {
+              code: "MigrationDependencyMissing",
+              reason: `Journal "${row.externalId}" line ${lineIdx + 1} has an ambiguous dimension "${dim.dimensionKey}". Supply dimensionId.`
+            };
+            break;
+          }
+          const resolvedDim = dim.dimensionId
+            ? dimensionById.get(dim.dimensionId)
+            : dim.dimensionKey
+              ? (dimensionById.get(mappedDim ?? dim.dimensionKey) ??
+                dimensionByLowerName.get(dim.dimensionKey.trim().toLowerCase()))
+              : undefined;
+          if (!resolvedDim) {
+            domainIssue = {
+              code: "MigrationDependencyMissing",
+              reason: `Journal "${row.externalId}" line ${lineIdx + 1} references unknown dimension "${dim.dimensionId ?? dim.dimensionKey ?? ""}".`
+            };
+            break;
+          }
+          if (seenDimIds.has(resolvedDim.id)) {
+            domainIssue = {
+              code: "MigrationBatchInvalid",
+              reason: `Journal "${row.externalId}" line ${lineIdx + 1} repeats dimension "${resolvedDim.name}".`
+            };
+            break;
+          }
+          seenDimIds.add(resolvedDim.id);
+
+          const mappedValue = dim.valueKey
+            ? mappedValIdByExternal.get(`${resolvedDim.id}\0${dim.valueKey}`)
+            : undefined;
+          if (!dim.valueId && mappedValue === null) {
+            domainIssue = {
+              code: "MigrationDependencyMissing",
+              reason: `Journal "${row.externalId}" line ${lineIdx + 1} has an ambiguous value "${dim.valueKey}" for dimension "${resolvedDim.name}". Supply valueId.`
+            };
+            break;
+          }
+          const candidateVal = dim.valueId
+            ? valueById.get(dim.valueId)
+            : dim.valueKey
+              ? (valueById.get(mappedValue ?? dim.valueKey) ??
+                valueByDimAndLowerName.get(
+                  `${resolvedDim.id}\0${dim.valueKey.trim().toLowerCase()}`
+                ))
+              : undefined;
+          if (!candidateVal || candidateVal.dimensionId !== resolvedDim.id) {
+            domainIssue = {
+              code: "MigrationDependencyMissing",
+              reason: `Journal "${row.externalId}" line ${lineIdx + 1} references unknown value "${dim.valueId ?? dim.valueKey ?? ""}" for dimension "${resolvedDim.name}".`
+            };
+            break;
+          }
+          resolvedDims.push({
+            dimensionId: resolvedDim.id,
+            valueId: candidateVal.id
+          });
+        }
+        if (domainIssue) break;
+
+        resolvedLines.push({
+          accountId: account.id,
+          accountClass: account.class,
+          debit: round(debitVal),
+          credit: round(creditVal),
+          naturalAmount: round(
+            toStoredAmount(debitVal, creditVal, account.class)
+          ),
+          description: line.description ?? null,
+          externalDocumentId: line.externalDocumentId ?? null,
+          quantity: Number(line.quantity ?? 0),
+          dimensions: resolvedDims
+        });
+      }
+
+      if (!domainIssue) {
+        const totalDebit = sumAtScale(debitAmounts, SCALE);
+        const totalCredit = sumAtScale(creditAmounts, SCALE);
+        if (Math.abs(totalDebit - totalCredit) > JOURNAL_BALANCE_TOLERANCE) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Journal "${row.externalId}" is unbalanced: debits ${totalDebit} != credits ${totalCredit}.`
+          };
+        } else if (totalDebit <= EPSILON && totalCredit <= EPSILON) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Journal "${row.externalId}" has zero total debits and credits.`
+          };
+        }
+      }
+    }
+
+    if (!domainIssue) {
+      resolvedLinesByIndex.set(row.index, resolvedLines);
+      warningCandidates.push({
+        externalId: row.externalId,
+        postingDate,
+        lines: resolvedLines.map((l) => ({
+          accountId: l.accountId,
+          debit: l.debit,
+          credit: l.credit
+        }))
+      });
+    }
+
+    plannerInputs.push({
+      index: row.index,
+      externalId: row.externalId,
+      sourceRevision: row.sourceRevision,
+      payloadDigest: row.payloadDigest,
+      suppliedPayloadDigest: row.suppliedPayloadDigest,
+      allowDuplicateExternalId: row.allowDuplicateExternalId,
+      crosswalkKey: row.crosswalkKey,
+      domainIssue,
+      naturalKeyConflict
+    });
+  }
+
+  const plan = planMigrationBatchRows({
+    rows: plannerInputs,
+    existingByExternalId,
+    payloadBytes,
+    updateOnNewRevision: false
+  });
+
+  const fiscalStartMonth = fiscalSettings?.startMonth
+    ? (MONTH_NUMBER[fiscalSettings.startMonth] ?? 1)
+    : 1;
+  const incomeBalanceByAccountId = new Map<
+    string,
+    "Balance Sheet" | "Income Statement" | null
+  >();
+  for (const [id, acc] of accountById) {
+    incomeBalanceByAccountId.set(id, acc.incomeBalance);
+  }
+  const warnings: FiscalYearEndCloseWarning[] =
+    detectFiscalYearEndCloseWarnings({
+      journals: warningCandidates,
+      retainedEarningsAccountId: defaults?.retainedEarningsAccount ?? null,
+      fiscalStartMonth,
+      incomeBalanceByAccountId
+    });
+
+  const allExistingMappings = [...existingByExternalId.values()].flat();
+  const digests: MigrationConfirmationDigests = {
+    before: computeMigrationBeforeDigest({
+      existingMappings: allExistingMappings,
+      dependencies: {
+        accounts,
+        // Unchanged source keys may now resolve to different records.
+        resolvedLines: [...resolvedLinesByIndex.values()].map((lines) =>
+          lines.map(({ accountId, dimensions }) => ({
+            accountId,
+            dimensions: dimensions.map(({ dimensionId, valueId }) => ({
+              dimension: dimensionById.get(dimensionId),
+              value: valueById.get(valueId)
+            }))
+          }))
+        ),
+        fiscalStartMonth,
+        retainedEarningsAccount: defaults?.retainedEarningsAccount ?? null
+      },
+      naturalKeys: [...existingEntryIdByReadable.entries()].sort(([a], [b]) =>
+        a.localeCompare(b)
+      )
+    }),
+    result: computeMigrationResultDigest(plan.rows),
+    plan: computeMigrationPlanDigest(plan.rows)
+  };
+
+  return {
+    plan,
+    warnings,
+    resolvedLinesByIndex,
+    existingByExternalId,
+    digests
+  };
+}
+
+/**
+ * Bulk pre-cutover loader for comparative `'Historical'` journals (`1..500`
+ * journals per batch). Supports side-effect-free `dryRun: true` previews with
+ * fiscal year-end closing journal warnings, HMAC confirmation tokens, and
+ * idempotent atomic chunked Kysely commits (`status = 'Provisional'`,
+ * `sourceType = 'Historical'`, `accountingPeriodId = NULL`).
+ */
+export async function importHistoricalJournals(
+  ctx: ServiceContext,
+  input: ImportHistoricalJournalsInput
+) {
+  const payloadBytes = measureMigrationBatchBytes(input);
+  const limitCheck = validateMigrationBatchLimits(
+    input.rows.length,
+    payloadBytes
+  );
+  if (!limitCheck.ok) {
+    return new MigrationBatchInvalid({
+      entityType: "journal",
+      message: limitCheck.message
+    });
+  }
+
+  let integration: string;
+  try {
+    integration = migrationIntegrationKey(
+      input.sourceSystem,
+      input.sourceCompanyId
+    );
+  } catch (cause) {
+    return new MigrationBatchInvalid({
+      entityType: "journal",
+      message:
+        cause instanceof Error ? cause.message : "Invalid migration source."
+    });
+  }
+
+  const batchRevision = input.sourceRevision ?? "1";
+  const normalizedRows: NormalizedHistoricalJournalRow[] = input.rows.map(
+    (raw, index) => {
+      const sourceRevision = raw.sourceRevision ?? batchRevision;
+      const payloadDigest = computeMigrationRowDigest({
+        entityType: "journal",
+        parentExternalId: raw.parentExternalId ?? null,
+        crosswalkKey: raw.crosswalkKey ?? null,
+        originalDate: raw.originalDate ?? null,
+        postingDate: raw.postingDate,
+        period: raw.period ?? null,
+        currencyCode: raw.currencyCode ?? null,
+        exchangeRate: raw.exchangeRate ?? null,
+        supportingReferences: raw.supportingReferences ?? null,
+        data: {
+          description: raw.description,
+          journalEntryId: raw.journalEntryId ?? null,
+          lines: raw.lines.map((line) => ({
+            accountId: line.accountId ?? null,
+            accountNumber: line.accountNumber ?? null,
+            debit: round(Number(line.debit ?? 0)),
+            credit: round(Number(line.credit ?? 0)),
+            description: line.description ?? null,
+            externalDocumentId: line.externalDocumentId ?? null,
+            quantity: Number(line.quantity ?? 0),
+            dimensions: line.dimensions ?? []
+          }))
+        }
+      });
+      return {
+        index,
+        raw,
+        externalId: raw.externalId,
+        sourceObjectType: raw.sourceObjectType ?? "historical_journal",
+        parentExternalId: raw.parentExternalId ?? null,
+        sourceRevision,
+        allowDuplicateExternalId: raw.allowDuplicateExternalId ?? false,
+        crosswalkKey: raw.crosswalkKey ?? null,
+        payloadDigest,
+        suppliedPayloadDigest: raw.payloadDigest ?? null
+      };
+    }
+  );
+
+  const scope: MigrationConfirmationScope = {
+    operation: "accounting_importHistoricalJournals",
+    companyId: ctx.company.id,
+    companyGroupId: ctx.company.groupId,
+    actorType: ctx.actor.type,
+    auditUserId: ctx.auditUserId,
+    integration,
+    entityType: "journal",
+    snapshotId: input.snapshotId
+  };
+
+  const prepare = (pg: Kysely<KyselyDatabase>) =>
+    prepareMigrationBatch(
+      pg,
+      scope,
+      input,
+      () =>
+        loadAndPlanHistoricalJournals(pg, {
+          companyId: ctx.company.id,
+          companyGroupId: ctx.company.groupId,
+          integration,
+          cutoverDate: input.cutoverDate,
+          normalizedRows,
+          payloadBytes
+        }),
+      () => new AlreadyActivated({ message: ACCOUNTING_ALREADY_SET_UP })
+    );
+
+  if (input.dryRun) {
+    const { planned, batchId, confirmationToken } = await prepare(
+      ctx.asSystem.pg
+    );
+
+    return {
+      status: "preview" as const,
+      integration,
+      entityType: "journal" as const,
+      snapshotId: input.snapshotId,
+      batchId,
+      canCommit: planned.plan.canCommit,
+      summary: planned.plan.summary,
+      projectedTotals: {
+        totalRows: planned.plan.summary.totalRows,
+        toCreate: planned.plan.summary.createCount,
+        toUpdate: planned.plan.summary.updateCount,
+        toSkip: planned.plan.summary.skipCount,
+        conflicts: planned.plan.summary.conflictCount,
+        errors: planned.plan.summary.errorCount
+      },
+      warnings: planned.warnings,
+      rows: planned.plan.rows,
+      errors: [...planned.plan.conflicts, ...planned.plan.errors],
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      confirmationToken
+    };
+  }
+
+  const settled = await ctx.transaction(async (tx) => {
+    const trx = tx.asSystem.pg;
+    const { planned, batchId } = await prepare(trx);
+
+    if (planned.plan.allSkipped) {
+      const { entityIdByExternalId } = migrationWrittenIds(planned.plan.rows);
+      return {
+        status: "unchanged" as const,
+        integration,
+        entityType: "journal" as const,
+        snapshotId: input.snapshotId,
+        batchId,
+        createdIds: [] as string[],
+        skippedExternalIds: planned.plan.skippedExternalIds,
+        entityIdByExternalId,
+        summary: planned.plan.summary,
+        warnings: planned.warnings,
+        rows: planned.plan.rows
+      };
+    }
+
+    const now = datetime.timestamp();
+    const rowByIndex = new Map(normalizedRows.map((r) => [r.index, r]));
+    const rowsToCreate = planned.plan.rows.filter(
+      (r) => r.disposition === "create"
+    );
+
+    const finalRows = await withMigrationSyncSuppression(trx, async () => {
+      const companyId = tx.company.id;
+      const userId = tx.auditUserId;
+      const needSequences = rowsToCreate.filter(
+        (r) => !rowByIndex.get(r.index)!.raw.journalEntryId
+      ).length;
+      const allocatedEntryIds =
+        needSequences > 0
+          ? await getNextSequences(
+              trx,
+              "journalEntry",
+              companyId,
+              needSequences
+            )
+          : [];
+      let seqCursor = 0;
+
+      const journalInsertSpecs = rowsToCreate.map((planRow) => {
+        const norm = rowByIndex.get(planRow.index)!;
+        const journalEntryId =
+          norm.raw.journalEntryId ?? allocatedEntryIds[seqCursor++]!;
+        return {
+          index: planRow.index,
+          journalEntryId,
+          postingDate: norm.raw.postingDate,
+          description: norm.raw.description
+        };
+      });
+
+      const writtenIds = new Map<number, string>();
+      for (const chunk of chunkArray(journalInsertSpecs, ROWS_PER_STATEMENT)) {
+        const inserted = await trx
+          .insertInto("journal")
+          .values(
+            chunk.map((spec) => ({
+              journalEntryId: spec.journalEntryId,
+              accountingPeriodId: null,
+              description: spec.description,
+              postingDate: spec.postingDate,
+              sourceType: "Historical" as const,
+              status: "Provisional" as const,
+              companyId,
+              createdBy: userId
+            }))
+          )
+          .returning(["id", "journalEntryId"])
+          .execute();
+        const byReadable = new Map(
+          inserted.map((row) => [row.journalEntryId, row.id])
+        );
+        for (const spec of chunk) {
+          const id = byReadable.get(spec.journalEntryId);
+          if (!id) {
+            throw new InternalError({
+              message: `Failed to retrieve inserted journal ID for "${spec.journalEntryId}".`
+            });
+          }
+          writtenIds.set(spec.index, id);
+        }
+      }
+
+      const lineSpecs: Array<{
+        journalId: string;
+        accountId: string;
+        amount: number;
+        description: string | null;
+        externalDocumentId: string | null;
+        quantity: number;
+        journalLineReference: string;
+        dimensions: Array<{ dimensionId: string; valueId: string }>;
+      }> = [];
+      for (const spec of journalInsertSpecs) {
+        const journalId = writtenIds.get(spec.index)!;
+        const resolvedLines =
+          planned.resolvedLinesByIndex.get(spec.index) ?? [];
+        for (const line of resolvedLines) {
+          lineSpecs.push({
+            journalId,
+            accountId: line.accountId,
+            amount: line.naturalAmount,
+            description: line.description,
+            externalDocumentId: line.externalDocumentId,
+            quantity: line.quantity,
+            journalLineReference: nanoid(),
+            dimensions: line.dimensions
+          });
+        }
+      }
+
+      const dimsByLineRef = new Map<
+        string,
+        Array<{ dimensionId: string; valueId: string }>
+      >();
+      for (const line of lineSpecs) {
+        if (line.dimensions.length > 0) {
+          dimsByLineRef.set(line.journalLineReference, line.dimensions);
+        }
+      }
+
+      const dimensionInserts: Array<{
+        journalLineId: string;
+        dimensionId: string;
+        valueId: string;
+        companyId: string;
+      }> = [];
+
+      for (const chunk of chunkArray(lineSpecs, ROWS_PER_STATEMENT)) {
+        const insertedLines = await trx
+          .insertInto("journalLine")
+          .values(
+            chunk.map((line) => ({
+              journalId: line.journalId,
+              accountId: line.accountId,
+              amount: line.amount,
+              description: line.description,
+              externalDocumentId: line.externalDocumentId,
+              quantity: line.quantity,
+              journalLineReference: line.journalLineReference,
+              companyId,
+              createdBy: userId
+            }))
+          )
+          .returning(["id", "journalLineReference"])
+          .execute();
+        for (const insertedLine of insertedLines) {
+          const dims = dimsByLineRef.get(insertedLine.journalLineReference);
+          if (!dims) continue;
+          for (const dim of dims) {
+            dimensionInserts.push({
+              journalLineId: insertedLine.id,
+              dimensionId: dim.dimensionId,
+              valueId: dim.valueId,
+              companyId
+            });
+          }
+        }
+      }
+
+      for (const chunk of chunkArray(dimensionInserts, ROWS_PER_STATEMENT)) {
+        await trx.insertInto("journalLineDimension").values(chunk).execute();
+      }
+
+      const mappingEntries: MigrationMappingWriteEntry[] = rowsToCreate.map(
+        (p) => {
+          const norm = rowByIndex.get(p.index)!;
+          return {
+            mode: "create",
+            entityId: writtenIds.get(p.index)!,
+            externalId: norm.externalId,
+            allowDuplicateExternalId: norm.allowDuplicateExternalId,
+            metadata: buildMigrationMappingMetadata({
+              sourceSystem: input.sourceSystem.trim().toLowerCase(),
+              sourceCompanyId: input.sourceCompanyId.trim(),
+              snapshotId: input.snapshotId,
+              batchId,
+              sourceObjectType: norm.sourceObjectType,
+              sourceRevision: norm.sourceRevision,
+              parentExternalId: norm.parentExternalId,
+              crosswalkKey: norm.crosswalkKey,
+              payloadDigest: norm.payloadDigest,
+              importedAt: now,
+              importedBy: userId,
+              envelope: {
+                postingDate: norm.raw.postingDate,
+                period: norm.raw.period ?? null
+              }
+            })
+          };
+        }
+      );
+
+      const finalRows = await finishMigrationBatch(trx, scope, input, planned, {
+        batchId,
+        now,
+        mappingEntries,
+        writtenIds
+      });
+
+      return finalRows;
+    });
+
+    const { createdIds, entityIdByExternalId } = migrationWrittenIds(finalRows);
+
+    historicalMigrationLogger.info("Imported historical journals batch", {
+      companyId: tx.company.id,
+      integration,
+      snapshotId: input.snapshotId,
+      batchId,
+      created: createdIds.length,
+      skipped: planned.plan.summary.skipCount,
+      warnings: planned.warnings.length
+    });
+
+    return {
+      status: "applied" as const,
+      integration,
+      entityType: "journal" as const,
+      snapshotId: input.snapshotId,
+      batchId,
+      createdIds,
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      entityIdByExternalId,
+      summary: planned.plan.summary,
+      warnings: planned.warnings,
+      rows: finalRows
+    };
+  });
+
+  if (settled.isErr()) return settled.error;
+  return settled.value;
+}
+
+// ─── Opening Fixed Assets Bulk Import (Group D) ─────────────────────────────
+
+function normalizeOpeningAsset(
+  raw: ImportOpeningFixedAssetsInput["rows"][number]
+) {
+  return {
+    fixedAssetId: raw.fixedAssetId ?? null,
+    name: raw.name,
+    description: raw.description ?? null,
+    serialNumber: raw.serialNumber ?? null,
+    fixedAssetClassId: raw.fixedAssetClassId ?? null,
+    fixedAssetClassName: raw.fixedAssetClassName ?? null,
+    status: raw.status ?? "Active",
+    acquisitionDate: raw.acquisitionDate,
+    inServiceDate: raw.inServiceDate ?? null,
+    depreciationStartDate: raw.depreciationStartDate ?? null,
+    acquisitionCost: round(raw.acquisitionCost),
+    accumulatedDepreciation: round(raw.accumulatedDepreciation ?? 0),
+    depreciationMethod: raw.depreciationMethod ?? null,
+    usefulLifeMonths: raw.usefulLifeMonths ?? null,
+    residualValuePercent: raw.residualValuePercent ?? null,
+    assetLifetimeUsage: raw.assetLifetimeUsage ?? null,
+    locationId: raw.locationId ?? null,
+    workCenterId: raw.workCenterId ?? null,
+    accumulatedTaxDepreciation: round(raw.accumulatedTaxDepreciation ?? 0),
+    // Omitted tax settings inherit class defaults. Explicit null clears them.
+    taxDepreciationMethod: raw.taxDepreciationMethod,
+    taxUsefulLifeMonths: raw.taxUsefulLifeMonths,
+    taxResidualValuePercent: raw.taxResidualValuePercent,
+    macrsPropertyClass: raw.macrsPropertyClass,
+    macrsConvention: raw.macrsConvention,
+    bonusDepreciationPercent: raw.bonusDepreciationPercent
+  };
+}
+
+type NormalizedOpeningFixedAssetRow = {
+  index: number;
+  asset: ReturnType<typeof normalizeOpeningAsset>;
+  externalId: string;
+  sourceObjectType: string;
+  parentExternalId: string | null;
+  sourceRevision: string;
+  allowDuplicateExternalId: boolean;
+  crosswalkKey: string | null;
+  payloadDigest: string;
+  suppliedPayloadDigest: string | null;
+};
+
+type ResolvedOpeningFixedAsset = {
+  fixedAssetClassId: string;
+  fixedAssetId: string | null;
+  name: string;
+  description: string | null;
+  serialNumber: string | null;
+  status: "Active" | "Under Construction";
+  acquisitionDate: string;
+  depreciationStartDate: string | null;
+  acquisitionCost: number;
+  accumulatedDepreciation: number;
+  accumulatedTaxDepreciation: number;
+  depreciationMethod: Database["public"]["Enums"]["depreciationMethod"];
+  usefulLifeMonths: number;
+  residualValuePercent: number;
+  assetLifetimeUsage: number | null;
+  locationId: string | null;
+  workCenterId: string | null;
+  taxDepreciationMethod:
+    | Database["public"]["Enums"]["taxDepreciationMethod"]
+    | null;
+  taxUsefulLifeMonths: number | null;
+  taxResidualValuePercent: number | null;
+  macrsPropertyClass: Database["public"]["Enums"]["macrsPropertyClass"] | null;
+  macrsConvention: Database["public"]["Enums"]["macrsConvention"] | null;
+  bonusDepreciationPercent: number | null;
+};
+
+async function loadAndPlanOpeningFixedAssets(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    integration: string;
+    cutoverDate?: string;
+    normalizedRows: readonly NormalizedOpeningFixedAssetRow[];
+    payloadBytes: number;
+  }
+) {
+  const { companyId, integration, cutoverDate, normalizedRows, payloadBytes } =
+    args;
+
+  const suppliedAssetNumbers = new Set<string>();
+  const locationIds = new Set<string>();
+  const workCenterIds = new Set<string>();
+
+  for (const row of normalizedRows) {
+    if (row.asset.fixedAssetId)
+      suppliedAssetNumbers.add(row.asset.fixedAssetId);
+    if (row.asset.locationId) locationIds.add(row.asset.locationId);
+    if (row.asset.workCenterId) workCenterIds.add(row.asset.workCenterId);
+  }
+
+  const [
+    assetClasses,
+    locations,
+    workCenters,
+    existingByNumber,
+    existingByExternalId
+  ] = await Promise.all([
+    db
+      .selectFrom("fixedAssetClass")
+      .select([
+        "id",
+        "name",
+        "isConstructionInProgress",
+        "depreciationMethod",
+        "usefulLifeMonths",
+        "residualValuePercent",
+        "taxDepreciationMethod",
+        "taxUsefulLifeMonths",
+        "taxResidualValuePercent",
+        "macrsPropertyClass",
+        "macrsConvention",
+        "bonusDepreciationPercent"
+      ])
+      .where("companyId", "=", companyId)
+      .execute(),
+    locationIds.size > 0
+      ? readByIds([...locationIds], (ids) =>
+          db
+            .selectFrom("location")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", ids)
+            .execute()
+        )
+      : Promise.resolve([]),
+    workCenterIds.size > 0
+      ? readByIds([...workCenterIds], (ids) =>
+          db
+            .selectFrom("workCenter")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", ids)
+            .execute()
+        )
+      : Promise.resolve([]),
+    suppliedAssetNumbers.size > 0
+      ? readByIds([...suppliedAssetNumbers], (nums) =>
+          db
+            .selectFrom("fixedAsset")
+            .select(["id", "fixedAssetId"])
+            .where("companyId", "=", companyId)
+            .where("fixedAssetId", "in", nums)
+            .execute()
+        )
+      : Promise.resolve([]),
+    loadMigrationMappingsByExternalIds(db, {
+      companyId,
+      integration,
+      entityType: "fixedAsset",
+      externalIds: normalizedRows.map((r) => r.externalId),
+      checkLiveEntityIds: async (entityIds) => {
+        if (entityIds.length === 0) return new Set();
+        const live = await readByIds(entityIds, (ids) =>
+          db
+            .selectFrom("fixedAsset")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", ids)
+            .execute()
+        );
+        return new Set(live.map((row) => row.id));
+      }
+    })
+  ]);
+
+  const classById = new Map(assetClasses.map((c) => [c.id, c]));
+  const classByLowerName = new Map(
+    assetClasses.map((c) => [c.name.trim().toLowerCase(), c])
+  );
+  const validLocationIds = new Set(locations.map((l) => l.id));
+  const validWorkCenterIds = new Set(workCenters.map((w) => w.id));
+  const existingAssetIdByReadable = new Map(
+    existingByNumber.map((a) => [a.fixedAssetId, a.id])
+  );
+  const mappedLiveEntityIds = new Set<string>();
+  for (const list of existingByExternalId.values()) {
+    for (const m of list) {
+      if (m.entityExists) mappedLiveEntityIds.add(m.entityId);
+    }
+  }
+
+  const resolvedByIndex = new Map<number, ResolvedOpeningFixedAsset>();
+  const plannerInputs: MigrationPlannerRowInput[] = [];
+  const seenBatchNumbers = new Set<string>();
+
+  for (const row of normalizedRows) {
+    let domainIssue: MigrationPlannerRowInput["domainIssue"] = null;
+    let naturalKeyConflict: MigrationPlannerRowInput["naturalKeyConflict"] =
+      null;
+
+    const assetClass = row.asset.fixedAssetClassId
+      ? classById.get(row.asset.fixedAssetClassId)
+      : row.asset.fixedAssetClassName
+        ? classByLowerName.get(
+            row.asset.fixedAssetClassName.trim().toLowerCase()
+          )
+        : undefined;
+
+    if (!assetClass) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Fixed asset "${row.externalId}" references unknown asset class "${row.asset.fixedAssetClassId ?? row.asset.fixedAssetClassName ?? ""}".`
+      };
+    }
+
+    const {
+      status,
+      acquisitionDate,
+      acquisitionCost,
+      accumulatedDepreciation,
+      accumulatedTaxDepreciation
+    } = row.asset;
+
+    if (!domainIssue) {
+      if (!isValidIsoCalendarDate(acquisitionDate)) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Fixed asset "${row.externalId}" has invalid acquisitionDate "${acquisitionDate}".`
+        };
+      } else {
+        const yearRefusal = postingYearRefusal(acquisitionDate);
+        if (yearRefusal) {
+          domainIssue = { code: "MigrationBatchInvalid", reason: yearRefusal };
+        } else if (cutoverDate && acquisitionDate >= cutoverDate) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Opening fixed asset "${row.externalId}" acquisitionDate ${acquisitionDate} must predate cutoverDate ${cutoverDate}.`
+          };
+        }
+      }
+    }
+
+    let depreciationStartDate: string | null = null;
+    if (!domainIssue && assetClass) {
+      if (status === "Active") {
+        if (assetClass.isConstructionInProgress) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Fixed asset "${row.externalId}" uses construction-in-progress class "${assetClass.name}" and must have status "Under Construction".`
+          };
+        } else if (accumulatedDepreciation > acquisitionCost + EPSILON) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Fixed asset "${row.externalId}" accumulatedDepreciation (${accumulatedDepreciation}) exceeds acquisitionCost (${acquisitionCost}).`
+          };
+        } else {
+          depreciationStartDate =
+            row.asset.depreciationStartDate ??
+            row.asset.inServiceDate ??
+            acquisitionDate;
+          if (!isValidIsoCalendarDate(depreciationStartDate)) {
+            domainIssue = {
+              code: "MigrationBatchInvalid",
+              reason: `Fixed asset "${row.externalId}" has invalid depreciationStartDate "${depreciationStartDate}".`
+            };
+          } else if (cutoverDate && depreciationStartDate >= cutoverDate) {
+            domainIssue = {
+              code: "MigrationBatchInvalid",
+              reason: `Opening fixed asset "${row.externalId}" depreciationStartDate ${depreciationStartDate} must predate cutoverDate ${cutoverDate}.`
+            };
+          }
+        }
+      } else {
+        if (accumulatedDepreciation > EPSILON) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Under Construction fixed asset "${row.externalId}" must have accumulatedDepreciation = 0.`
+          };
+        }
+        depreciationStartDate = null;
+      }
+    }
+
+    if (
+      !domainIssue &&
+      row.asset.locationId &&
+      !validLocationIds.has(row.asset.locationId)
+    ) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Fixed asset "${row.externalId}" references unknown locationId "${row.asset.locationId}".`
+      };
+    }
+    if (
+      !domainIssue &&
+      row.asset.workCenterId &&
+      !validWorkCenterIds.has(row.asset.workCenterId)
+    ) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Fixed asset "${row.externalId}" references unknown workCenterId "${row.asset.workCenterId}".`
+      };
+    }
+
+    if (!domainIssue && row.asset.fixedAssetId) {
+      if (seenBatchNumbers.has(row.asset.fixedAssetId)) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Duplicate fixedAssetId "${row.asset.fixedAssetId}" within batch.`
+        };
+      }
+      seenBatchNumbers.add(row.asset.fixedAssetId);
+      const existingId = existingAssetIdByReadable.get(row.asset.fixedAssetId);
+      if (existingId && !mappedLiveEntityIds.has(existingId)) {
+        naturalKeyConflict = {
+          existingEntityId: existingId,
+          reason: `Fixed asset number "${row.asset.fixedAssetId}" already exists on an unmapped fixed asset.`
+        };
+      }
+    }
+
+    if (!domainIssue && assetClass) {
+      resolvedByIndex.set(row.index, {
+        fixedAssetClassId: assetClass.id,
+        fixedAssetId: row.asset.fixedAssetId ?? null,
+        name: row.asset.name,
+        description: row.asset.description ?? null,
+        serialNumber: row.asset.serialNumber ?? null,
+        status,
+        acquisitionDate,
+        depreciationStartDate,
+        acquisitionCost,
+        accumulatedDepreciation,
+        accumulatedTaxDepreciation,
+        depreciationMethod:
+          row.asset.depreciationMethod ?? assetClass.depreciationMethod,
+        usefulLifeMonths:
+          row.asset.usefulLifeMonths ?? assetClass.usefulLifeMonths,
+        residualValuePercent:
+          row.asset.residualValuePercent ?? assetClass.residualValuePercent,
+        assetLifetimeUsage: row.asset.assetLifetimeUsage ?? null,
+        locationId: row.asset.locationId ?? null,
+        workCenterId: row.asset.workCenterId ?? null,
+        taxDepreciationMethod:
+          row.asset.taxDepreciationMethod !== undefined
+            ? row.asset.taxDepreciationMethod
+            : assetClass.taxDepreciationMethod,
+        taxUsefulLifeMonths:
+          row.asset.taxUsefulLifeMonths !== undefined
+            ? row.asset.taxUsefulLifeMonths
+            : assetClass.taxUsefulLifeMonths,
+        taxResidualValuePercent:
+          row.asset.taxResidualValuePercent !== undefined
+            ? row.asset.taxResidualValuePercent
+            : assetClass.taxResidualValuePercent,
+        macrsPropertyClass:
+          row.asset.macrsPropertyClass !== undefined
+            ? row.asset.macrsPropertyClass
+            : assetClass.macrsPropertyClass,
+        macrsConvention:
+          row.asset.macrsConvention !== undefined
+            ? row.asset.macrsConvention
+            : assetClass.macrsConvention,
+        bonusDepreciationPercent:
+          row.asset.bonusDepreciationPercent !== undefined
+            ? row.asset.bonusDepreciationPercent
+            : assetClass.bonusDepreciationPercent
+      });
+    }
+
+    plannerInputs.push({
+      index: row.index,
+      externalId: row.externalId,
+      sourceRevision: row.sourceRevision,
+      payloadDigest: row.payloadDigest,
+      suppliedPayloadDigest: row.suppliedPayloadDigest,
+      allowDuplicateExternalId: row.allowDuplicateExternalId,
+      crosswalkKey: row.crosswalkKey,
+      domainIssue,
+      naturalKeyConflict
+    });
+  }
+
+  const plan = planMigrationBatchRows({
+    rows: plannerInputs,
+    existingByExternalId,
+    payloadBytes,
+    updateOnNewRevision: false
+  });
+
+  const allExistingMappings = [...existingByExternalId.values()].flat();
+  const digests: MigrationConfirmationDigests = {
+    before: computeMigrationBeforeDigest({
+      existingMappings: allExistingMappings,
+      dependencies: {
+        assets: [...resolvedByIndex.values()],
+        locations: [...validLocationIds].sort(),
+        workCenters: [...validWorkCenterIds].sort()
+      },
+      naturalKeys: [...existingAssetIdByReadable.entries()].sort(([a], [b]) =>
+        a.localeCompare(b)
+      )
+    }),
+    result: computeMigrationResultDigest(plan.rows),
+    plan: computeMigrationPlanDigest(plan.rows)
+  };
+
+  return { plan, resolvedByIndex, existingByExternalId, digests };
+}
+
+/**
+ * Bulk pre-cutover loader registering `Active` or `Under Construction` fixed
+ * assets (`1..500` assets per batch) with `acquisitionDate < D`,
+ * `acquisitionCost`, and `accumulatedDepreciation` as of `D - 1`.
+ */
+export async function importOpeningFixedAssets(
+  ctx: ServiceContext,
+  input: ImportOpeningFixedAssetsInput
+) {
+  const payloadBytes = measureMigrationBatchBytes(input);
+  const limitCheck = validateMigrationBatchLimits(
+    input.rows.length,
+    payloadBytes
+  );
+  if (!limitCheck.ok) {
+    return new MigrationBatchInvalid({
+      entityType: "fixedAsset",
+      message: limitCheck.message
+    });
+  }
+
+  let integration: string;
+  try {
+    integration = migrationIntegrationKey(
+      input.sourceSystem,
+      input.sourceCompanyId
+    );
+  } catch (cause) {
+    return new MigrationBatchInvalid({
+      entityType: "fixedAsset",
+      message:
+        cause instanceof Error ? cause.message : "Invalid migration source."
+    });
+  }
+
+  const batchRevision = input.sourceRevision ?? "1";
+  const normalizedRows: NormalizedOpeningFixedAssetRow[] = input.rows.map(
+    (raw, index) => {
+      const sourceRevision = raw.sourceRevision ?? batchRevision;
+      const asset = normalizeOpeningAsset(raw);
+      const payloadDigest = computeMigrationRowDigest({
+        entityType: "fixedAsset",
+        parentExternalId: raw.parentExternalId ?? null,
+        crosswalkKey: raw.crosswalkKey ?? null,
+        originalDate: raw.originalDate ?? null,
+        postingDate: raw.acquisitionDate,
+        period: raw.period ?? null,
+        currencyCode: raw.currencyCode ?? null,
+        exchangeRate: raw.exchangeRate ?? null,
+        amount: asset.acquisitionCost,
+        supportingReferences: raw.supportingReferences ?? null,
+        data: asset
+      });
+      return {
+        index,
+        asset,
+        externalId: raw.externalId,
+        sourceObjectType: raw.sourceObjectType ?? "opening_fixed_asset",
+        parentExternalId: raw.parentExternalId ?? null,
+        sourceRevision,
+        allowDuplicateExternalId: raw.allowDuplicateExternalId ?? false,
+        crosswalkKey: raw.crosswalkKey ?? null,
+        payloadDigest,
+        suppliedPayloadDigest: raw.payloadDigest ?? null
+      };
+    }
+  );
+
+  const scope: MigrationConfirmationScope = {
+    operation: "accounting_importOpeningFixedAssets",
+    companyId: ctx.company.id,
+    companyGroupId: ctx.company.groupId,
+    actorType: ctx.actor.type,
+    auditUserId: ctx.auditUserId,
+    integration,
+    entityType: "fixedAsset",
+    snapshotId: input.snapshotId
+  };
+
+  const prepare = (pg: Kysely<KyselyDatabase>) =>
+    prepareMigrationBatch(
+      pg,
+      scope,
+      input,
+      () =>
+        loadAndPlanOpeningFixedAssets(pg, {
+          companyId: ctx.company.id,
+          integration,
+          cutoverDate: input.cutoverDate,
+          normalizedRows,
+          payloadBytes
+        }),
+      () => new AlreadyActivated({ message: ACCOUNTING_ALREADY_SET_UP })
+    );
+
+  if (input.dryRun) {
+    const { planned, batchId, confirmationToken } = await prepare(
+      ctx.asSystem.pg
+    );
+
+    return {
+      status: "preview" as const,
+      integration,
+      entityType: "fixedAsset" as const,
+      snapshotId: input.snapshotId,
+      batchId,
+      canCommit: planned.plan.canCommit,
+      summary: planned.plan.summary,
+      projectedTotals: {
+        totalRows: planned.plan.summary.totalRows,
+        toCreate: planned.plan.summary.createCount,
+        toUpdate: planned.plan.summary.updateCount,
+        toSkip: planned.plan.summary.skipCount,
+        conflicts: planned.plan.summary.conflictCount,
+        errors: planned.plan.summary.errorCount
+      },
+      rows: planned.plan.rows,
+      errors: [...planned.plan.conflicts, ...planned.plan.errors],
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      confirmationToken
+    };
+  }
+
+  const settled = await ctx.transaction(async (tx) => {
+    const trx = tx.asSystem.pg;
+    const { planned, batchId } = await prepare(trx);
+
+    if (planned.plan.allSkipped) {
+      const { entityIdByExternalId } = migrationWrittenIds(planned.plan.rows);
+      return {
+        status: "unchanged" as const,
+        integration,
+        entityType: "fixedAsset" as const,
+        snapshotId: input.snapshotId,
+        batchId,
+        createdIds: [] as string[],
+        skippedExternalIds: planned.plan.skippedExternalIds,
+        entityIdByExternalId,
+        summary: planned.plan.summary,
+        rows: planned.plan.rows
+      };
+    }
+
+    const now = datetime.timestamp();
+    const rowByIndex = new Map(normalizedRows.map((r) => [r.index, r]));
+    const rowsToCreate = planned.plan.rows.filter(
+      (r) => r.disposition === "create"
+    );
+
+    const finalRows = await withMigrationSyncSuppression(trx, async () => {
+      const companyId = tx.company.id;
+      const userId = tx.auditUserId;
+      const needSequences = rowsToCreate.filter(
+        (r) => !planned.resolvedByIndex.get(r.index)!.fixedAssetId
+      ).length;
+      if (needSequences > 0) {
+        await trx
+          .insertInto("sequence")
+          .values({
+            table: "fixedAsset",
+            name: "Fixed Asset",
+            prefix: "FA-",
+            suffix: null,
+            next: 0,
+            size: 6,
+            step: 1,
+            companyId,
+            updatedBy: userId
+          })
+          .onConflict((oc) => oc.columns(["table", "companyId"]).doNothing())
+          .execute();
+      }
+      const allocatedNumbers =
+        needSequences > 0
+          ? await getNextSequences(trx, "fixedAsset", companyId, needSequences)
+          : [];
+      let seqCursor = 0;
+
+      const assetSpecs = rowsToCreate.map((planRow) => {
+        const resolved = planned.resolvedByIndex.get(planRow.index)!;
+        const fixedAssetId =
+          resolved.fixedAssetId ?? allocatedNumbers[seqCursor++]!;
+        return { index: planRow.index, fixedAssetId, resolved };
+      });
+
+      const writtenIds = new Map<number, string>();
+      const cipCostRows: Array<{
+        fixedAssetId: string;
+        sourceType: string;
+        amount: number;
+        costDate: string;
+        journalId: null;
+        companyId: string;
+        createdBy: string;
+      }> = [];
+
+      for (const chunk of chunkArray(assetSpecs, ROWS_PER_STATEMENT)) {
+        const inserted = await trx
+          .insertInto("fixedAsset")
+          .values(
+            chunk.map(({ fixedAssetId, resolved }) => ({
+              ...resolved,
+              fixedAssetId,
+              companyId,
+              createdBy: userId,
+              updatedBy: userId
+            }))
+          )
+          .returning(["id", "fixedAssetId"])
+          .execute();
+        const byReadable = new Map(
+          inserted.map((row) => [row.fixedAssetId, row.id])
+        );
+        for (const spec of chunk) {
+          const id = byReadable.get(spec.fixedAssetId);
+          if (!id) {
+            throw new InternalError({
+              message: `Failed to retrieve inserted fixed asset ID for "${spec.fixedAssetId}".`
+            });
+          }
+          writtenIds.set(spec.index, id);
+          if (
+            spec.resolved.status === "Under Construction" &&
+            spec.resolved.acquisitionCost > 0
+          ) {
+            cipCostRows.push({
+              fixedAssetId: id,
+              sourceType: "Manual",
+              amount: spec.resolved.acquisitionCost,
+              costDate: spec.resolved.acquisitionDate,
+              journalId: null,
+              companyId,
+              createdBy: userId
+            });
+          }
+        }
+      }
+
+      for (const chunk of chunkArray(cipCostRows, ROWS_PER_STATEMENT)) {
+        await trx.insertInto("fixedAssetCipCost").values(chunk).execute();
+      }
+
+      const mappingEntries: MigrationMappingWriteEntry[] = rowsToCreate.map(
+        (p) => {
+          const norm = rowByIndex.get(p.index)!;
+          return {
+            mode: "create",
+            entityId: writtenIds.get(p.index)!,
+            externalId: norm.externalId,
+            allowDuplicateExternalId: norm.allowDuplicateExternalId,
+            metadata: buildMigrationMappingMetadata({
+              sourceSystem: input.sourceSystem.trim().toLowerCase(),
+              sourceCompanyId: input.sourceCompanyId.trim(),
+              snapshotId: input.snapshotId,
+              batchId,
+              sourceObjectType: norm.sourceObjectType,
+              sourceRevision: norm.sourceRevision,
+              parentExternalId: norm.parentExternalId,
+              crosswalkKey: norm.crosswalkKey,
+              payloadDigest: norm.payloadDigest,
+              importedAt: now,
+              importedBy: userId,
+              envelope: {
+                acquisitionDate: norm.asset.acquisitionDate,
+                acquisitionCost: norm.asset.acquisitionCost,
+                accumulatedDepreciation: norm.asset.accumulatedDepreciation
+              }
+            })
+          };
+        }
+      );
+
+      const finalRows = await finishMigrationBatch(trx, scope, input, planned, {
+        batchId,
+        now,
+        mappingEntries,
+        writtenIds
+      });
+
+      return finalRows;
+    });
+
+    const { createdIds, entityIdByExternalId } = migrationWrittenIds(finalRows);
+
+    historicalMigrationLogger.info("Imported opening fixed assets batch", {
+      companyId: tx.company.id,
+      integration,
+      snapshotId: input.snapshotId,
+      batchId,
+      created: createdIds.length,
+      skipped: planned.plan.summary.skipCount
+    });
+
+    return {
+      status: "applied" as const,
+      integration,
+      entityType: "fixedAsset" as const,
+      snapshotId: input.snapshotId,
+      batchId,
+      createdIds,
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      entityIdByExternalId,
+      summary: planned.plan.summary,
+      rows: finalRows
+    };
+  });
+
+  if (settled.isErr()) return settled.error;
+  return settled.value;
 }

@@ -20,6 +20,55 @@ import type { KyselyDatabase } from "./client.ts";
 
 type Db = Kysely<KyselyDatabase> | Transaction<KyselyDatabase>;
 
+/** A chart merge and a register edit must respect the same opening and activity locks. */
+export function bankRegisterActivity(
+  db: Db,
+  companyIds: string[],
+  repairOpeningThrough?: string
+) {
+  return db
+    .selectFrom("bankAccount")
+    .select(["companyId", "glAccountId", "active"])
+    .select(({ or, exists, selectFrom }) =>
+      or([
+        repairOpeningThrough
+          ? exists(
+              selectFrom("bankStatementLine as s")
+                .select("s.id")
+                .whereRef("s.companyId", "=", "bankAccount.companyId")
+                .whereRef("s.bankAccountId", "=", "bankAccount.id")
+                // A subsequent correction cannot backdate the opening past
+                // a transaction already retired into a verified balance.
+                .where((eb) =>
+                  eb.or([
+                    eb("s.transactionDate", "<=", repairOpeningThrough),
+                    eb("s.openingCoverage", "is not", null)
+                  ])
+                )
+            )
+          : exists(
+              selectFrom("bankStatement as s")
+                .select("s.id")
+                .whereRef("s.companyId", "=", "bankAccount.companyId")
+                .whereRef("s.bankAccountId", "=", "bankAccount.id")
+            ),
+        exists(
+          selectFrom("bankReconciliation as r")
+            .select("r.id")
+            .whereRef("r.companyId", "=", "bankAccount.companyId")
+            .whereRef("r.bankAccountId", "=", "bankAccount.id")
+        ),
+        exists(
+          selectFrom("accountingCutoverBankItem as i")
+            .select("i.id")
+            .whereRef("i.companyId", "=", "bankAccount.companyId")
+            .whereRef("i.bankAccountId", "=", "bankAccount.id")
+        )
+      ]).as("hasActivity")
+    )
+    .where("companyId", "in", companyIds);
+}
+
 /**
  * One SELECT per REFERENCE_POLICY entry, each yielding (accountId, companyId,
  * movable). `movable` is true when a merge would move the row.
@@ -41,13 +90,20 @@ function referenceBranch(
       return sql`SELECT ${col} AS "accountId", t."companyId",
           (t."status"::text IN (${sql.join(ref.statuses.map((s) => sql.lit(s)))})) AS movable
         FROM ${t} AS t WHERE ${where}`;
-    case "repoint-if-parent-status":
+    case "repoint-if-parent-status": {
+      // Staged comparative journals already carry the source ledger's
+      // natural signs. Only operational provisional lines can move.
+      const movable =
+        ref.parentTable === "journal"
+          ? sql`p."sourceType" <> 'Historical'`
+          : sql`true`;
       return sql`SELECT ${col} AS "accountId", t."companyId",
-          COALESCE(p."status"::text IN (${sql.join(ref.statuses.map((s) => sql.lit(s)))}), false) AS movable
+          COALESCE(${movable} AND p."status"::text IN (${sql.join(ref.statuses.map((s) => sql.lit(s)))}), false) AS movable
         FROM ${t} AS t
         LEFT JOIN ${sql.table(ref.parentTable)} AS p
           ON p."id" = ${sql.ref(`t.${ref.parentColumn}`)} AND p."companyId" = t."companyId"
         WHERE ${where}`;
+    }
   }
 }
 
@@ -84,6 +140,7 @@ export async function loadAccountImportContext(
       "name",
       "class",
       "accountType",
+      "cashFlowCategory",
       "incomeBalance",
       "parentId",
       "isGroup",
@@ -106,6 +163,7 @@ export async function loadAccountImportContext(
     ])
     .where("company.companyGroupId", "=", companyGroupId)
     .orderBy("company.name")
+    .orderBy("company.id")
     .execute();
   const companies = companyRows.map((c) => ({
     id: c.id,
@@ -139,6 +197,8 @@ export async function loadAccountImportContext(
       .select(["id", "companyId", "name", ...FIXED_ASSET_CLASS_COLUMNS])
       .where("companyId", "in", companyIds)
       .orderBy("name")
+      .orderBy("companyId")
+      .orderBy("id")
       .execute()
   ).map(({ id, companyId, name, ...accounts }) => ({
     id,
@@ -162,17 +222,32 @@ export async function loadAccountImportContext(
     FROM (${sql.join(branches, sql` UNION ALL `)}) AS r
     GROUP BY r."accountId", r."companyId", r.movable`.execute(db);
   const usage: Record<string, AccountUsage> = {};
-  for (const row of references.rows) {
-    const entry = (usage[row.accountId] ??= {
+  const usageOf = (id: string): AccountUsage =>
+    (usage[id] ??= {
       movableReferencesByCompany: {},
       historyReferences: 0
     });
+  for (const row of references.rows) {
+    const entry = usageOf(row.accountId);
     if (row.movable) {
       entry.movableReferencesByCompany[row.companyId] =
         (entry.movableReferencesByCompany[row.companyId] ?? 0) + row.count;
     } else {
       entry.historyReferences += row.count;
     }
+  }
+
+  // Stable order binds the same group-wide register state to preview and apply.
+  const registers = await bankRegisterActivity(db, companyIds)
+    .orderBy("companyId")
+    .orderBy("id")
+    .execute();
+  for (const { glAccountId, companyId, active, hasActivity } of registers) {
+    (usageOf(glAccountId).bankRegisters ??= []).push({
+      companyId,
+      active,
+      hasActivity: Boolean(hasActivity)
+    });
   }
 
   return {

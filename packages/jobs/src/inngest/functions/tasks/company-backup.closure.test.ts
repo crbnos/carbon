@@ -6,6 +6,7 @@ import type { Database } from "@carbon/database";
 import { Constants } from "@carbon/database";
 import { describe, expect, it } from "vitest";
 import {
+  assertWipeSafe,
   type Catalog,
   type ColumnInfo,
   type CompanyBackup,
@@ -14,6 +15,7 @@ import {
   isUserScopedIdentityTable,
   READABLE_ID_TABLES,
   RESEED_SKIPPED_TABLES,
+  selectExportableTables,
   STORAGE_PATH_COLUMNS,
   selectWipeableTables,
   type TableInfo
@@ -234,6 +236,30 @@ describe("buildRowTransforms", () => {
     const out = apply(t, { id: "old", companyId: "src-co" }, ctx({ idMaps }));
     expect(out).toEqual({ id: "new", companyId: "target-co" });
   });
+
+  const account = fk("bankAccountId", "bankAccount");
+  const statement = {
+    column: "bankAccountId",
+    refTable: "bankStatement",
+    refColumn: "bankAccountId"
+  };
+  it.each([
+    { first: account, second: statement },
+    { first: statement, second: account }
+  ])(
+    "remaps a statement line's bank account when $first.refTable comes first",
+    ({ first, second }) => {
+      const t = table(
+        "bankStatementLine",
+        [col("bankAccountId")],
+        [first, second]
+      );
+      const idMaps = new Map([["bankAccount", new Map([["old", "new"]])]]);
+      expect(apply(t, { bankAccountId: "old" }, ctx({ idMaps }))).toEqual({
+        bankAccountId: "new"
+      });
+    }
+  );
 
   it("collapses a user/employee FK to the importing user", () => {
     const t = table(
@@ -754,6 +780,41 @@ describe("cross-company restore invariants", () => {
       (c) => !STORAGE_PATH_COLUMNS.has(c)
     );
     expect(missing).toEqual([]);
+  });
+});
+
+describe("direct bank feeds on restore", () => {
+  const accounts = catalog([
+    table("bankAccount", [col("id"), col("companyId")]),
+    table("bankFeedConnection", [col("id"), col("companyId")]),
+    table(
+      "bankFeed",
+      [col("id"), col("bankAccountId"), col("connectionId")],
+      [
+        fk("bankAccountId", "bankAccount"),
+        fk("connectionId", "bankFeedConnection")
+      ]
+    ),
+    table(
+      "bankFeedReview",
+      [col("id"), col("feedId")],
+      [fk("feedId", "bankFeed")]
+    )
+  ]);
+
+  it("exports the register without consent, cursors or reviews", () => {
+    expect(
+      selectExportableTables(accounts).exportable.map((t) => t.name)
+    ).toEqual(["bankAccount"]);
+  });
+
+  it("keeps consent and wipes feed state with the register", () => {
+    expect(assertWipeSafe(accounts)).toEqual({ ok: true });
+    expect(selectWipeableTables(accounts).map((t) => t.name)).toEqual([
+      "bankAccount",
+      "bankFeed",
+      "bankFeedReview"
+    ]);
   });
 });
 

@@ -68,6 +68,27 @@ describe("cutoverInventoryValue", () => {
     expect(cutoverInventoryValue({ quantity: 0, unitCost: 10 })).toBe(0);
     expect(cutoverInventoryValue({ quantity: -2, unitCost: 10 })).toBe(0);
   });
+
+  it("preserves exact surviving layer extended cost on repeating decimals unless overridden", () => {
+    // 7 units costing $10.00 total: round(10/7) = 1.42857 -> 7 * 1.42857 = 9.99999,
+    // whereas exact layerValue keeps $10.00 without a 0.00001 rounding drift.
+    expect(
+      cutoverInventoryValue({
+        quantity: 7,
+        unitCost: 1.42857,
+        costOverridden: false,
+        layerValue: 10
+      })
+    ).toBe(10);
+    expect(
+      cutoverInventoryValue({
+        quantity: 7,
+        unitCost: 2,
+        costOverridden: true,
+        layerValue: 10
+      })
+    ).toBe(14);
+  });
 });
 
 describe("inventoryValueByAccount", () => {

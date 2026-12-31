@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { CashFlowStatementResult } from "@carbon/database/cash-flow";
 import { downloadCsv } from "@carbon/files/csv";
 import type { ReportPeriodBucket } from "@carbon/utils/accounting";
 import {
@@ -12,6 +13,11 @@ import {
   type TrialBalanceRow
 } from "~/modules/accounting/accounting.utils";
 import type { ChartPeriodSeries } from "~/modules/accounting/types";
+import {
+  buildCashFlowTree,
+  type CashFlowLabels,
+  cashFlowRowTotal
+} from "./cashFlowReport";
 import { computeExecutivePnl, type ExecutivePnlRowKey } from "./executivePnl";
 import { accountsToFlatTree, filterAccounts } from "./reportTree";
 
@@ -83,6 +89,7 @@ export function exportExecutivePnl(args: {
  */
 export function exportTrialBalance(args: {
   accounts: TrialBalanceAccount[];
+  translatedOnly?: boolean;
   showTranslated?: boolean;
   parentCurrency?: string | null;
   search: string;
@@ -96,6 +103,12 @@ export function exportTrialBalance(args: {
     name: string,
     values: Omit<TrialBalanceRow, "id" | "number" | "name">
   ) => {
+    if (args.translatedOnly && args.showTranslated)
+      return {
+        Number: number,
+        Account: name,
+        [translatedHeader]: values.translatedEnding ?? ""
+      };
     const row: Record<string, unknown> = {
       Number: number,
       Account: name,
@@ -117,4 +130,37 @@ export function exportTrialBalance(args: {
     ],
     args.filename
   );
+}
+
+/**
+ * Export the Statement of Cash Flows in full GAAP section order (honoring the
+ * active search filter), with one column per period plus a trailing Total
+ * column when multiple periods are shown.
+ */
+export function exportCashFlowStatement(args: {
+  statement: CashFlowStatementResult;
+  periods: Array<ReportPeriodBucket & { label: string }>;
+  labels: CashFlowLabels;
+  totalLabel: string;
+  search: string;
+  filename: string;
+}) {
+  const bucketKeys = args.periods.map((bucket) => bucket.key);
+  const tree = buildCashFlowTree(args.statement, args.labels, args.search);
+  const rows = tree.map(({ data: item }) => {
+    const isGroup =
+      item.presentation === "section" || item.presentation === "subsection";
+    const row: Record<string, unknown> = {
+      Number: item.presentation === "account" ? (item.number ?? "") : "",
+      Account: item.name
+    };
+    for (const bucket of args.periods) {
+      row[bucket.label] = isGroup ? "" : (item.values[bucket.key] ?? 0);
+    }
+    if (args.periods.length > 1) {
+      row[args.totalLabel] = isGroup ? "" : cashFlowRowTotal(item, bucketKeys);
+    }
+    return row;
+  });
+  downloadCsv(rows, args.filename);
 }

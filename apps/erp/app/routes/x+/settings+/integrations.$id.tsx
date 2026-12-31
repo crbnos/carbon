@@ -18,6 +18,9 @@ import {
   Gmail,
   getIntegrationConfigById,
   type IntegrationID,
+  type ProviderRole,
+  getIntegrationIdsByRole,
+  takesRoleSlot,
   picksCredentialFreeEmail,
   picksServerMail,
   resolveIntegrationTopology
@@ -37,7 +40,6 @@ import {
   getUnmappedPostingAccounts,
   getUnmappedSlottedDimensionValues,
   isAccountingSyncEnabled,
-  JOURNAL_ENTRY_SOURCE_TYPES,
   loadAccountDefaultAccountIds,
   loadTaxCodeUsage,
   matchAccountsByCode,
@@ -46,6 +48,7 @@ import {
   NO_TAX_CODE_FALLBACK_PROVIDERS,
   NO_TAX_CODE_MAPPING_ID,
   POSTING_POLICY,
+  POSTING_SYNC_SETTINGS_SOURCES,
   ProviderID,
   type QboProvider,
   // Aliased: the PostingSyncSettings component is imported below.
@@ -53,6 +56,7 @@ import {
   type RilletProvider,
   resolveDimensionValueLabels,
   resolvePostingSyncSettings,
+  supportsDailyJournalSummaries,
   type SyncOperation,
   type SyncOperationStatus,
   SyncOperationStatusSchema,
@@ -155,6 +159,10 @@ import { AccountMapping } from "~/modules/settings/ui/Integrations/AccountMappin
 import { ConnectionsTab } from "~/modules/settings/ui/Integrations/ConnectionsTab";
 import { DimensionMapping } from "~/modules/settings/ui/Integrations/DimensionMapping";
 import type { IntegrationFormTab } from "~/modules/settings/ui/Integrations/IntegrationForm";
+import {
+  dimensionValueRowChanges,
+  taxCodeRowChanges
+} from "~/modules/settings/ui/Integrations/mapping-changes";
 import {
   MountNcSyncAction,
   MountNonConformances
@@ -682,9 +690,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   // The DECLARED role, not the display category and not an id literal.
-  const providerRole = (
-    integration as { providerRole?: "accounting" | "spend" | "oee" }
-  ).providerRole;
+  const providerRole = (integration as { providerRole?: ProviderRole })
+    .providerRole;
 
   const isAccountingInstalled =
     providerRole === "accounting" && integrationData.data.active;
@@ -696,15 +703,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ? getOeeDevicesTabData(client, companyId, integrationId)
       : Promise.resolve(null);
 
-  // Any provider-role integration writes accountingSyncOperation rows — a spend
-  // provider records its own inbound/outbound dispositions there — so it gets
-  // the same Sync Activity inbox. The accounting-only tie-out/reconciliation
-  // surfaces stay gated on isAccountingInstalled below.
-  // OEE providers record their sync state on each device, not here.
   const producesSyncOperations =
-    providerRole !== undefined &&
-    providerRole !== "oee" &&
-    integrationData.data.active;
+    takesRoleSlot(providerRole) && integrationData.data.active;
 
   // Sync-operation inbox (RLS SELECT covers employees, so the user-scoped
   // client is enough). The status param is prefixed (syncStatus) to avoid
@@ -1046,7 +1046,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     : null;
 
   const resolvedPostingSettings = isAccountingInstalled
-    ? resolvePostingSyncSettings(metadata)
+    ? resolvePostingSyncSettings(metadata, integrationId)
     : null;
 
   /**
@@ -1090,20 +1090,23 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     0;
   const postingSync = resolvedPostingSettings
     ? {
+        allowDaily: supportsDailyJournalSummaries(integrationId),
         delegatedFamilies,
         settings: {
           families: resolvedPostingSettings.families,
-          sourceTypes: resolvedPostingSettings.sourceTypes,
+          sourceTypes: Object.fromEntries(
+            POSTING_SYNC_SETTINGS_SOURCES.map((sourceType) => [
+              sourceType,
+              resolvedPostingSettings.sourceTypes[sourceType]
+            ])
+          ),
           periodLockPolicy: resolvedPostingSettings.periodLockPolicy,
           lockDate: resolvedPostingSettings.lockDate
         },
-        // Manual never syncs (POSTING_POLICY syncable: false) and is never
-        // rendered as a configurable row.
-        policy: JOURNAL_ENTRY_SOURCE_TYPES.filter(
-          (sourceType) => sourceType !== "Manual"
-        ).map((sourceType) => ({
+        policy: POSTING_SYNC_SETTINGS_SOURCES.map((sourceType) => ({
           sourceType,
           representation: POSTING_POLICY[sourceType].representation,
+          optIn: !POSTING_POLICY[sourceType].defaultEnabled,
           family: POSTING_POLICY[sourceType].family ?? null
         })),
         mappingReadiness: accountMapping
@@ -1237,7 +1240,8 @@ export async function action(args: ActionFunctionArgs) {
       const { api } = await authorize(args.request);
       return api.settings.saveAccountMappings({
         integrationId: input.params.id,
-        mappings: input.data.mappings
+        mappings: input.data.mappings,
+        clear: input.data.clear
       });
     }
     case "update-dimension-slots": {
@@ -1257,11 +1261,10 @@ export async function action(args: ActionFunctionArgs) {
         dimensionValueMappingUpsertValidator
       ).request(args, params);
       if ("invalid" in input) return input.invalid;
-      const { intent: _, ...mapping } = input.data;
       const { api } = await authorize(args.request);
       return api.settings.saveDimensionValueMappings({
         integrationId: input.params.id,
-        mappings: [mapping]
+        ...dimensionValueRowChanges(input.data)
       });
     }
     case "bulk-upsert-dimension-value-mappings": {
@@ -1281,26 +1284,10 @@ export async function action(args: ActionFunctionArgs) {
         params
       );
       if ("invalid" in input) return input.invalid;
-      const { taxCodeId } = input.data;
-      const mappings = [];
-      if (input.data.salesExternalId) {
-        mappings.push({
-          taxCodeId,
-          direction: "sales" as const,
-          externalId: input.data.salesExternalId
-        });
-      }
-      if (input.data.purchaseExternalId) {
-        mappings.push({
-          taxCodeId,
-          direction: "purchase" as const,
-          externalId: input.data.purchaseExternalId
-        });
-      }
       const { api } = await authorize(args.request);
       return api.settings.saveTaxCodeMappings({
         integrationId: input.params.id,
-        mappings
+        ...taxCodeRowChanges(input.data)
       });
     }
     case "bulk-upsert-tax-code-mappings": {
@@ -1357,6 +1344,7 @@ export async function action(args: ActionFunctionArgs) {
       const { api } = await authorize(args.request);
       return api.settings.updatePostingSync({
         ...input.data,
+        lockDate: input.data.lockDate ?? null,
         integrationId: input.params.id
       });
     }
@@ -1535,8 +1523,8 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
   // OAuth providers make the same decision in their callbacks.
   if (
     !wasInstalled &&
-    (integration as { providerRole?: "accounting" | "spend" | "oee" })
-      .providerRole === "accounting"
+    (integration as { providerRole?: ProviderRole }).providerRole ===
+      "accounting"
   ) {
     metadata.settings = {
       ...((metadata.settings as Record<string, unknown> | undefined) ?? {}),
@@ -1829,6 +1817,9 @@ export default function IntegrationRoute() {
   const [searchParams] = useSearchParams();
   const { id: integrationId } = useParams();
 
+  const isBankingInstalled =
+    installed &&
+    getIntegrationIdsByRole("banking").some((id) => id === integrationId);
   const isMountInstalled = integrationId === "mount" && installed;
   const mountActions = useMountActionStates(metadata);
 
@@ -1885,6 +1876,7 @@ export default function IntegrationRoute() {
       content: (tabBar) => (
         <PostingSyncSettings
           tabs={tabBar}
+          allowDaily={postingSync.allowDaily}
           settings={postingSync.settings}
           policy={postingSync.policy}
           mappingReadiness={postingSync.mappingReadiness}
@@ -1990,7 +1982,11 @@ export default function IntegrationRoute() {
       tabs={tabs.length > 0 ? tabs : undefined}
       defaultTab={defaultTab}
       headerExtra={
-        accountingSync ? (
+        isBankingInstalled ? (
+          <Link to={path.to.bankFeeds} className="text-sm hover:underline">
+            <Trans>Manage bank feeds</Trans>
+          </Link>
+        ) : accountingSync ? (
           <div className="flex items-center gap-3">
             {!accountingSetUp && (
               <Link

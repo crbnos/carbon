@@ -26,6 +26,7 @@ import {
   remoteCreateKey,
   resolvePostingSyncSettings,
   runJournalEntryPreflight,
+  skipOperation,
   type SyncContext,
   SyncFactory,
   type SyncOperation,
@@ -247,22 +248,19 @@ export async function consolidateIntegration(args: {
   const { client, companyId, providerId, database, provider, createdBy } = args;
   const summary = emptySummary();
 
-  // Re-check the gate inside the step: settings may have changed between
-  // enumeration and execution. The cron runs for pure-daily configs
-  // (transitional v2 shims) AND for any config with daily-summary source
-  // types (v3 per-source-type granularity).
+  if (
+    providerId !== ProviderID.XERO ||
+    !isAccountingSyncEnabled(args.integrationMetadata)
+  ) {
+    return { ...summary, skippedReason: "daily journal sync is unavailable" };
+  }
   const settings: PostingSyncSettings = resolvePostingSyncSettings(
     args.integrationMetadata
   );
-  if (
-    settings.consolidation !== "daily" &&
-    !hasDailySummarySourceTypes(settings)
-  ) {
-    return {
-      ...summary,
-      skippedReason: "posting sync has no daily-summary work"
-    };
-  }
+  // A settings change governs new work. Finish older summaries, including
+  // markers whose provider response was lost, even after the last switch is off.
+  const dailySummaryOnly =
+    settings.consolidation !== "daily" && !hasDailySummarySourceTypes(settings);
 
   const today = getUtcDateString();
   const now = new Date();
@@ -273,6 +271,7 @@ export async function consolidateIntegration(args: {
     integration: providerId,
     status: ["Pending", "In Flight"],
     entityType: "journalEntry",
+    dailySummaryOnly,
     limit: PRESCAN_LIMIT
   });
   if (prescan.error) {
@@ -345,6 +344,7 @@ export async function consolidateIntegration(args: {
       createdBy,
       metadata: {
         consolidation: true,
+        granularity: "daily-summary",
         postingDate: group.postingDate,
         ...(group.sourceType ? { sourceType: group.sourceType } : {})
       }
@@ -431,11 +431,18 @@ export async function consolidateIntegration(args: {
   }
 
   // ── 3. Claim (include-only journalEntry) ─────────────────────────────────
+  const dailySummaryBatches = new Map(
+    candidateGroups.flatMap(({ batchKey, operations }) =>
+      operations.map(({ id }) => [id, batchKey] as const)
+    )
+  );
   const claimedOperations: SyncOperation[] = [];
   for (let iteration = 0; iteration < MAX_CLAIM_ITERATIONS; iteration++) {
     const claimed = await claimPendingOperations(client, {
       companyId,
       integration: providerId,
+      dailySummaryOnly,
+      dailySummaryBatches,
       entityTypes: ["journalEntry"]
     });
     if (claimed.error) {
@@ -823,11 +830,13 @@ export async function consolidateIntegration(args: {
           reason: skipReason
         });
         summary.membersSkipped++;
-        await completeOperation(client, {
+        const skipped = await skipOperation(client, {
           id: operation.id,
           companyId: operation.companyId,
-          attemptCount: operation.attemptCount
+          attemptCount: operation.attemptCount,
+          reason: skipReason
         });
+        if (skipped.error) throw new Error(skipped.error);
         continue;
       }
 
@@ -1125,6 +1134,35 @@ export async function consolidateIntegration(args: {
   return summary;
 }
 
+/** An active Xero connection can have held journals after its settings change. */
+export async function dailyConsolidationTargets(
+  database: SyncContext["database"]
+) {
+  const integrations = await database
+    .selectFrom("companyIntegration as i")
+    .select(["i.companyId", "i.metadata", "i.updatedBy"])
+    .where("i.id", "=", ProviderID.XERO)
+    .where("i.active", "=", true)
+    .where(({ exists, selectFrom }) =>
+      exists(
+        selectFrom("accountingSyncOperation as op")
+          .select("op.id")
+          .whereRef("op.companyId", "=", "i.companyId")
+          .whereRef("op.integration", "=", "i.id")
+          .where("op.entityType", "=", "journalEntry")
+          .where("op.status", "in", ["Pending", "In Flight"])
+      )
+    )
+    .execute();
+  return integrations
+    .filter((row) => isAccountingSyncEnabled(row.metadata))
+    .map(({ companyId, updatedBy }) => ({
+      companyId,
+      providerId: ProviderID.XERO,
+      updatedBy
+    }));
+}
+
 export const accountingConsolidationFunction = inngest.createFunction(
   {
     id: "accounting-consolidation",
@@ -1135,42 +1173,8 @@ export const accountingConsolidationFunction = inngest.createFunction(
   async ({ step }) => {
     const client = getCarbonServiceRole();
 
-    // Companies with an ACTIVE accounting integration whose posting-sync
-    // settings resolve to enabled + daily consolidation
-    const targets = await step.run(
-      "find-daily-consolidation-targets",
-      async () => {
-        // Xero-only: the consolidation path calls Xero-specific provider
-        // methods (createManualJournal). QBO/Rillet posting sync supports
-        // "individual" mode only; widening this filter requires a
-        // per-provider consolidation push.
-        const integrations = await client
-          .from("companyIntegration")
-          .select("id, companyId, metadata, updatedBy")
-          .eq("id", ProviderID.XERO)
-          .eq("active", true);
-
-        if (integrations.error) {
-          throw new Error(
-            `Failed to list accounting integrations: ${integrations.error.message}`
-          );
-        }
-
-        return (integrations.data ?? [])
-          .filter((row) => {
-            if (!isAccountingSyncEnabled(row.metadata)) return false;
-            const settings = resolvePostingSyncSettings(row.metadata);
-            return (
-              settings.consolidation === "daily" ||
-              hasDailySummarySourceTypes(settings)
-            );
-          })
-          .map((row) => ({
-            companyId: row.companyId,
-            providerId: row.id,
-            updatedBy: row.updatedBy
-          }));
-      }
+    const targets = await step.run("find-daily-consolidation-targets", () =>
+      dailyConsolidationTargets(getJobDatabaseClient())
     );
 
     if (targets.length === 0) {

@@ -449,10 +449,11 @@ async function currencyDecimalsOf(db: Db, companyId: string) {
     .select(["cu.decimalPlaces", "co.baseCurrencyCode"])
     .where("co.id", "=", companyId)
     .executeTakeFirst();
-  return {
-    decimals: row?.decimalPlaces ?? 2,
-    currencyCode: row?.baseCurrencyCode ?? "USD"
-  };
+  if (!row)
+    throw new FinancingError(
+      "Set up the company's base currency before financing a contract"
+    );
+  return { decimals: row.decimalPlaces, currencyCode: row.baseCurrencyCode };
 }
 
 /** Everything the contract's Financing section shows. A reader: no entitlement. */

@@ -6,6 +6,8 @@
 // kept in memory (CI runs none); everything else is the real export and restore.
 
 import { CHANGE_LOGGED_TABLES } from "@carbon/database/realtime-tables";
+import { getNextSequence } from "@carbon/database/sequence";
+import { createMappingService } from "@carbon/ee/accounting";
 import { rebuildDerivedGroups } from "@carbon/jobs/backups";
 import {
   buildScopeFilter,
@@ -24,7 +26,13 @@ import {
 import { loadSubstrateIds } from "@packages/jobs/src/inngest/functions/tasks/company-backup.transforms";
 import { buildCompanyBackup } from "@packages/jobs/src/inngest/functions/tasks/company-export";
 import { wipeAndLoad } from "@packages/jobs/src/inngest/functions/tasks/company-restore";
-import { type Company, createJob, seed, USER } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  seed,
+  stampCutover,
+  USER
+} from "@tests/helpers/company";
 import {
   payInvoice,
   postServiceInvoice,
@@ -32,6 +40,7 @@ import {
   shipSalesOrder,
   stockPart
 } from "@tests/helpers/documents";
+import { completeJob } from "@tests/helpers/outside-processing";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { afterAll, beforeAll, vi } from "vitest";
@@ -76,6 +85,29 @@ async function addGroups(f: Company) {
 /** Buys, makes, sells and is paid. */
 async function trade(f: Company) {
   await addGroups(f);
+  // Today's backup includes the company's own numbering and close preferences.
+  await f.db
+    .insertInto("sequence")
+    .values({
+      companyId: f.companyId,
+      table: "bankReconciliation",
+      name: "Reconciliation",
+      prefix: "REC-",
+      next: 73
+    })
+    .execute();
+  await f.db
+    .insertInto("periodCloseTaskDefinition")
+    .values({
+      companyId: f.companyId,
+      name: "Check the bank",
+      taskType: "Auto",
+      autoCheckKey: "bank-reconciliation-complete",
+      isSystem: true,
+      active: false,
+      createdBy: USER
+    })
+    .execute();
   await stockPart(f, 20);
   await receiveFromPurchaseOrder(f);
   await shipSalesOrder(f);
@@ -152,6 +184,240 @@ const restorable = (catalog: Catalog) =>
   selectWipeableTables(catalog, { includeGroup: true }).filter(
     ({ name }) => name !== CHANGE_LOG
   );
+
+test("restore puts an untouched zero-cost job back in FIFO at its original receipt time", async ({
+  company,
+  client
+}) => {
+  const { db, companyId, assemblyId } = company;
+  await stampCutover(company);
+  await db
+    .updateTable("itemCost")
+    .set({ costingMethod: "FIFO", unitCost: 25 })
+    .where("companyId", "=", companyId)
+    .where("itemId", "=", assemblyId)
+    .execute();
+  const { jobId } = await createJob(company, "free", 5);
+  await db
+    .deleteFrom("jobMaterial")
+    .where("companyId", "=", companyId)
+    .where("jobId", "=", jobId)
+    .execute();
+  await completeJob(company, jobId, 5);
+  const catalog = await getCompanyTableCatalog(db);
+  const backup = await backUp(company, client);
+  // Older backups contain the physical output but no entry for a zero-cost layer.
+  backup.manifest.schemaVersion = "20261230142255";
+  backup.data.costLedger = (backup.data.costLedger ?? []).filter(
+    (row) => row.documentId !== jobId || row.documentType !== "Job Receipt"
+  );
+  await restoreOwn(company, catalog, backup);
+  // A backup taken after the first repair must keep a single receipt layer.
+  await restoreOwn(company, catalog, await backUp(company, client));
+  const layers = await db
+    .selectFrom("costLedger as cl")
+    .innerJoin("itemLedger as il", (join) =>
+      join
+        .onRef("il.companyId", "=", "cl.companyId")
+        .onRef("il.id", "=", "cl.externalDocumentId")
+        .onRef("il.createdAt", "=", "cl.createdAt")
+        .onRef("il.postingDate", "=", "cl.postingDate")
+    )
+    .select([
+      "cl.itemLedgerType",
+      "cl.cost",
+      "cl.quantity",
+      "cl.remainingQuantity"
+    ])
+    .where("cl.companyId", "=", companyId)
+    .where("cl.documentId", "=", jobId)
+    .where("cl.documentType", "=", "Job Receipt")
+    .execute();
+  expect(layers).toEqual([
+    {
+      itemLedgerType: "Positive Adjmt.",
+      cost: 0,
+      quantity: 5,
+      remainingQuantity: 5
+    }
+  ]);
+});
+
+test("restoring a backup from before banking adds reconciliation numbering and the close blocker alongside manual checks", async ({
+  company,
+  client
+}) => {
+  const { db, companyId } = company;
+  await db
+    .insertInto("periodCloseTaskDefinition")
+    .values({ companyId, name: "Reconcile bank accounts", createdBy: USER })
+    .execute();
+  const catalog = await getCompanyTableCatalog(db);
+  const backup = await backUp(company, client);
+  backup.manifest.schemaVersion = "20261224000000";
+  await restoreOwn(company, catalog, backup);
+
+  const tasks = await db
+    .selectFrom("periodCloseTaskDefinition")
+    .selectAll()
+    .where("companyId", "=", companyId)
+    .execute();
+  expect(tasks).toHaveLength(2);
+  expect(tasks).toContainEqual(
+    expect.objectContaining({
+      name: "Reconcile bank accounts",
+      taskType: "Manual"
+    })
+  );
+  expect(tasks).toContainEqual(
+    expect.objectContaining({
+      taskType: "Auto",
+      autoCheckKey: "bank-reconciliation-complete",
+      required: true,
+      severity: "Blocker",
+      active: true,
+      isSystem: true
+    })
+  );
+  expect(
+    await db
+      .transaction()
+      .execute((trx) => getNextSequence(trx, "bankReconciliation", companyId))
+  ).toBe("BR-000001");
+});
+
+async function addRegister(source: Company) {
+  const { db } = source;
+  await db
+    .updateTable("account")
+    .set({ accountType: "Bank" })
+    .where("companyGroupId", "=", source.groupId)
+    .where("id", "=", source.account("bank"))
+    .execute();
+  return db
+    .insertInto("bankAccount")
+    .values({
+      companyId: source.companyId,
+      name: "Checking",
+      glAccountId: source.account("bank"),
+      openingStatementBalance: 50,
+      currencyCode: "USD",
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+}
+
+test("an own restore keeps bank consent but removes feed mappings, checkpoints and reviews", async ({
+  company,
+  client
+}) => {
+  const { db, companyId } = company;
+  const { id: bankAccountId } = await addRegister(company);
+  const integration = "plaid";
+  const { id: connectionId } = await db
+    .insertInto("bankFeedConnection")
+    .values({ companyId, integration, createdBy: USER })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const feed = await db
+    .insertInto("bankFeed")
+    .values({
+      companyId,
+      bankAccountId,
+      connectionId,
+      accountRefHash: "account-hash",
+      checkpoint: "cursor",
+      startDate: "2026-06-01",
+      createdBy: USER
+    })
+    .returningAll()
+    .executeTakeFirstOrThrow();
+  const review = await db
+    .insertInto("bankFeedReview")
+    .values({
+      companyId,
+      feedId: feed.id,
+      externalLineHash: "line-hash",
+      fingerprint: "change",
+      reason: "removed",
+      createdBy: USER
+    })
+    .returningAll()
+    .executeTakeFirstOrThrow();
+  await createMappingService(db, companyId).linkBatch([
+    {
+      entityType: "bankFeedConnection",
+      entityId: connectionId,
+      integration,
+      externalId: "item"
+    },
+    {
+      entityType: "bankFeed",
+      entityId: feed.id,
+      integration,
+      externalId: "account"
+    }
+  ]);
+  const catalog = await getCompanyTableCatalog(db);
+  const backup = await backUp(company, client);
+  expect(backup.manifest.excludedTables).toEqual(
+    expect.arrayContaining(["bankFeedConnection", "bankFeed", "bankFeedReview"])
+  );
+  expect(backup.data.externalIntegrationMapping ?? []).not.toContainEqual(
+    expect.objectContaining({ integration })
+  );
+
+  // Even an older archive that contains a binding cannot restart the feed.
+  backup.data.bankFeed = [feed];
+  backup.data.bankFeedReview = [review];
+  await restoreOwn(company, catalog, backup);
+  const restored = await contentsOf(company, catalog);
+  expect(restored.bankAccount?.n).toBe(1);
+  expect(restored.bankFeedConnection?.n).toBe(1);
+  expect(restored.bankFeed).toBeUndefined();
+  expect(restored.bankFeedReview).toBeUndefined();
+  expect(
+    await db
+      .selectFrom("externalIntegrationMapping")
+      .select(["entityType", "entityId"])
+      .where("companyId", "=", companyId)
+      .where("integration", "=", integration)
+      .execute()
+  ).toEqual([{ entityType: "bankFeedConnection", entityId: connectionId }]);
+});
+
+test("a foreign restore refuses bank registers in another base currency before the wipe starts", async ({
+  company: source,
+  otherCompany: target,
+  client
+}) => {
+  const { db } = source;
+  await addRegister(source);
+  await seed(target, async (trx) => {
+    await sql`SET LOCAL app.base_currency_change = 'true'`.execute(trx);
+    await trx
+      .updateTable("company")
+      .set({ baseCurrencyCode: "CAD" })
+      .where("id", "=", target.companyId)
+      .execute();
+  });
+  const catalog = await getCompanyTableCatalog(db);
+  const backup = await backUp(source, client);
+  const onProgress = vi.fn();
+  await expect(
+    wipeAndLoad(db, catalog, backup, {
+      companyId: target.companyId,
+      userId: USER,
+      remap: true,
+      includeGroup: true,
+      targetGroupId: target.groupId,
+      substrateIds: await loadSubstrateIds(db, catalog, backup.data),
+      onProgress
+    })
+  ).rejects.toThrow(/bank.*base currency/i);
+  expect(onProgress).not.toHaveBeenCalled();
+});
 
 test("a restore puts back exactly the company's rows, and leaves its people's access and every other company alone", async ({
   company,

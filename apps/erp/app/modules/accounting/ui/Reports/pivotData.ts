@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { sumDecimals } from "@carbon/database/precision";
 import type { FlatTreeItem } from "~/components/TreeView";
 import type { PivotMeasure } from "~/modules/accounting/accounting.models";
 
@@ -45,17 +46,31 @@ export const LABEL_SORT_KEY = "__label__";
 
 export type PivotSort = { key: string; direction: "asc" | "desc" };
 
-function zeroCell(): PivotCellValue {
-  return { amount: 0, quantity: 0, lineCount: 0 };
+function sumCell(groups: PivotGroupRow[]): PivotCellValue {
+  if (groups.length === 1) {
+    const { amount, quantity, lineCount } = groups[0]!;
+    return { amount, quantity, lineCount };
+  }
+  return {
+    amount: sumDecimals(groups.map((group) => group.amount)),
+    quantity: sumDecimals(groups.map((group) => group.quantity)),
+    lineCount: groups.reduce((count, group) => count + group.lineCount, 0)
+  };
 }
 
-function addTo(
-  target: PivotCellValue,
-  source: { amount: number; quantity: number; lineCount: number }
-): void {
-  target.amount += source.amount;
-  target.quantity += source.quantity;
-  target.lineCount += source.lineCount;
+function sumColumns(
+  groups: PivotGroupRow[],
+  visible?: Set<string>
+): Record<string, PivotCellValue> {
+  const cells: Record<string, PivotCellValue> = {};
+  const byColumn = Map.groupBy(
+    groups,
+    (group) => group.columnKey ?? UNASSIGNED_COLUMN_KEY
+  );
+  for (const [key, column] of byColumn) {
+    if (!visible || visible.has(key)) cells[key] = sumCell(column);
+  }
+  return cells;
 }
 
 /** Read the measure's numeric value off a cell; a missing cell reads as 0. */
@@ -74,24 +89,8 @@ export function getPivotMeasureValue(
 type RowAgg = {
   cells: Record<string, PivotCellValue>;
   total: PivotCellValue;
-  children: Map<string | null, RowAgg>;
+  groups: PivotGroupRow[];
 };
-
-function newAgg(): RowAgg {
-  return { cells: {}, total: zeroCell(), children: new Map() };
-}
-
-function getOrCreate(
-  map: Map<string | null, RowAgg>,
-  key: string | null
-): RowAgg {
-  let agg = map.get(key);
-  if (!agg) {
-    agg = newAgg();
-    map.set(key, agg);
-  }
-  return agg;
-}
 
 export function buildPivotTree(args: {
   groups: PivotGroupRow[];
@@ -117,16 +116,10 @@ export function buildPivotTree(args: {
   const sort = args.sort ?? null;
 
   // Column totals + grand total over ALL data (hidden columns included).
-  const columnTotals: Record<string, PivotCellValue> = {};
-  const grandTotal = zeroCell();
-  for (const group of groups) {
-    const columnKey = group.columnKey ?? UNASSIGNED_COLUMN_KEY;
-    const columnTotal = (columnTotals[columnKey] ??= zeroCell());
-    addTo(columnTotal, group);
-    addTo(grandTotal, group);
-  }
+  const columnTotals = sumColumns(groups);
+  const grandTotal = sumCell(groups);
   for (const key of args.columnKeys) {
-    columnTotals[key] ??= zeroCell();
+    columnTotals[key] ??= { amount: 0, quantity: 0, lineCount: 0 };
   }
 
   // Column truncation: keep the top maxColumns by ABS(column total of the
@@ -150,15 +143,6 @@ export function buildPivotTree(args: {
     visibleColumnKeys = args.columnKeys.filter((key) => kept.has(key));
   }
   const visibleColumnSet = new Set(visibleColumnKeys);
-
-  const accumulate = (agg: RowAgg, columnKey: string, group: PivotGroupRow) => {
-    addTo(agg.total, group);
-    // Dropped columns are excluded from visible cells; row totals keep them.
-    if (visibleColumnSet.has(columnKey)) {
-      const cell = (agg.cells[columnKey] ??= zeroCell());
-      addTo(cell, group);
-    }
-  };
 
   const labelFor = (id: string | null): string =>
     id === null ? unassignedLabel : (valueNames[id] ?? id);
@@ -200,14 +184,28 @@ export function buildPivotTree(args: {
       return labelFor(aId).localeCompare(labelFor(bId));
     });
 
+  const buildRows = (
+    rows: PivotGroupRow[],
+    dimension: "rowValue1Id" | "rowValue2Id"
+  ) => {
+    const entries: [string | null, RowAgg][] = [];
+    for (const [id, group] of Map.groupBy(rows, (row) => row[dimension])) {
+      entries.push([
+        id,
+        {
+          cells: sumColumns(group, visibleColumnSet),
+          total: sumCell(group),
+          groups: group
+        }
+      ]);
+    }
+    return sortRowEntries(entries);
+  };
+
   const flatTree: FlatTreeItem<PivotRowNode>[] = [];
 
   if (rowCount === 0) {
     // No row grouping: a single level-1 node holding every group.
-    const totalAgg = newAgg();
-    for (const group of groups) {
-      accumulate(totalAgg, group.columnKey ?? UNASSIGNED_COLUMN_KEY, group);
-    }
     flatTree.push({
       id: "total",
       parentId: undefined,
@@ -220,28 +218,17 @@ export function buildPivotTree(args: {
         rowValue2Id: null,
         label: totalLabel,
         isUnassigned: false,
-        cells: totalAgg.cells,
-        total: totalAgg.total
+        cells: sumColumns(groups, visibleColumnSet),
+        total: grandTotal
       }
     });
   } else {
-    const level1 = new Map<string | null, RowAgg>();
-    for (const group of groups) {
-      const columnKey = group.columnKey ?? UNASSIGNED_COLUMN_KEY;
-      const parentAgg = getOrCreate(level1, group.rowValue1Id);
-      accumulate(parentAgg, columnKey, group);
-      if (rowCount === 2) {
-        const childAgg = getOrCreate(parentAgg.children, group.rowValue2Id);
-        accumulate(childAgg, columnKey, group);
-      }
-    }
-
     const rowKeyPart = (id: string | null): string => id ?? "__unassigned__";
 
-    for (const [rowValue1Id, parentAgg] of sortRowEntries([...level1])) {
+    for (const [rowValue1Id, parentAgg] of buildRows(groups, "rowValue1Id")) {
       const parentKey = rowKeyPart(rowValue1Id);
       const childEntries =
-        rowCount === 2 ? sortRowEntries([...parentAgg.children]) : [];
+        rowCount === 2 ? buildRows(parentAgg.groups, "rowValue2Id") : [];
       const childIds = childEntries.map(
         ([rowValue2Id]) => `${parentKey}|${rowKeyPart(rowValue2Id)}`
       );

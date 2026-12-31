@@ -95,10 +95,12 @@ describe("planIntegrationConnect", () => {
     });
   });
 
-  it("gives OEE providers no slot to take", () => {
+  it("reserves exclusive slots only for accounting and spend", () => {
     expect(
-      (["accounting", "spend", "oee", undefined] as const).map(takesRoleSlot)
-    ).toEqual([true, true, false, false]);
+      (["accounting", "spend", "oee", "banking", undefined] as const).map(
+        takesRoleSlot
+      )
+    ).toEqual([true, true, false, false, false]);
   });
 });
 

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Permissions } from "@carbon/database/access";
-import { ValidatedForm } from "@carbon/form";
+import { useControlField, ValidatedForm } from "@carbon/form";
 import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -17,9 +17,11 @@ import {
   CustomFormFields,
   DatePicker,
   Employee,
+  FormFold,
   Hidden,
   Input,
   Number,
+  Select,
   SelectControlled,
   SequenceOrCustomId,
   Submit,
@@ -37,6 +39,8 @@ import {
   CARD_ACCOUNT_TYPE,
   type DepositDocument,
   isPaymentLocked,
+  paymentMethods,
+  paymentUpdateValidator,
   paymentValidator
 } from "~/modules/invoicing/invoicing.models";
 import { path } from "~/utils/path";
@@ -89,6 +93,41 @@ export function getApplyCreditHref(args: {
 
 type PaymentFormValues = z.infer<typeof paymentValidator>;
 
+function PaymentMethodFields() {
+  const { t } = useLingui();
+  const [method] =
+    useControlField<PaymentFormValues["paymentMethod"]>("paymentMethod");
+  const labels = {
+    ACH: t`ACH`,
+    Wire: t`Wire`,
+    Check: t`Check`,
+    SEPA: t`SEPA`,
+    Card: t`Card`,
+    Cash: t`Cash`,
+    Other: t`Other`
+  };
+  return (
+    <>
+      <Select
+        name="paymentMethod"
+        label={t`Payment Method`}
+        options={paymentMethods.map((value) => ({
+          value,
+          label: labels[value]
+        }))}
+        isOptional
+      />
+      <div hidden={method !== "Check"}>
+        <Input
+          name="checkNumber"
+          label={t`Check Number`}
+          isDisabled={method !== "Check"}
+        />
+      </div>
+    </>
+  );
+}
+
 // The picker's single value: the ids travel as separate hidden fields
 // (`salesOrderId` / `rentalAgreementId` / `customerContractId` /
 // `purchaseOrderId`, at most one set — the validator and
@@ -132,7 +171,7 @@ type PaymentFormProps = {
 };
 
 /**
- * The payment's own fields, laid flat. On the detail page they sit under the
+ * The payment's own fields. On the detail page they sit under the
  * payment's header; the new-payment page frames them itself. Posting locks
  * them.
  */
@@ -151,6 +190,9 @@ const PaymentForm = ({
       company?.baseCurrencyCode
     )
   );
+  const [exchangeRate, setExchangeRate] = useState(initialValues.exchangeRate);
+  const changedCurrency = currencyCode !== initialValues.currencyCode;
+  const isForeign = currencyCode !== company.baseCurrencyCode;
   const currencyDecimals = useCurrencyDecimals(currencyCode);
   const currencyFormatter = useCurrencyFormatter({ currency: currencyCode });
   const permissions = usePermissions();
@@ -211,6 +253,7 @@ const PaymentForm = ({
   const takesDeposit = isCustomer
     ? currentType === "Receipt"
     : currentType === "Disbursement";
+  const keepsDocument = isEditing && currentType === initialValues.paymentType;
   const depositOptions = useMemo(() => {
     if (!showDepositPicker) return [];
     return (depositDocuments ?? [])
@@ -218,11 +261,11 @@ const PaymentForm = ({
         (doc) =>
           doc.partyId === partyId &&
           (doc.kind === "purchaseOrder") === isSupplier &&
-          (takesDeposit
-            ? doc.open || (isEditing && depositValue(doc) === initialDeposit)
-            : !doc.refundableCurrencyCodes ||
-              doc.refundableCurrencyCodes.includes(currencyCode) ||
-              (isEditing && depositValue(doc) === initialDeposit))
+          ((keepsDocument && depositValue(doc) === initialDeposit) ||
+            (takesDeposit
+              ? doc.open
+              : !doc.refundableCurrencyCodes ||
+                doc.refundableCurrencyCodes.includes(currencyCode)))
       )
       .map((doc) => ({
         value: depositValue(doc),
@@ -243,7 +286,7 @@ const PaymentForm = ({
     partyId,
     isSupplier,
     takesDeposit,
-    isEditing,
+    keepsDocument,
     currencyCode,
     initialDeposit,
     t
@@ -277,7 +320,7 @@ const PaymentForm = ({
     <ValidatedForm
       data-testid={getTestId("form", "payment")}
       method="post"
-      validator={paymentValidator}
+      validator={isEditing ? paymentUpdateValidator : paymentValidator}
       defaultValues={defaultValues}
       isDisabled={isEditing && isLocked}
       className="flex flex-col gap-4 w-full pt-2 pb-4"
@@ -381,12 +424,21 @@ const PaymentForm = ({
           name="currencyCode"
           label={t`Currency`}
           onChange={(option) => {
-            if (option) setCurrencyCode(option.value);
+            if (!option || option.value === currencyCode) return;
+            setCurrencyCode(option.value);
+            // A rate belongs to its currency. React Aria renders NaN as blank.
+            setExchangeRate(
+              option.value === company.baseCurrencyCode ? 1 : NaN
+            );
           }}
         />
         <Number
           name="exchangeRate"
           label={t`Exchange Rate`}
+          value={exchangeRate}
+          onChange={setExchangeRate}
+          isReadOnly={changedCurrency && !isForeign}
+          isRequired={isEditing && changedCurrency && isForeign}
           step={INPUT_STEP.exchangeRate}
           formatOptions={INPUT_FORMAT.exchangeRate}
         />
@@ -413,6 +465,17 @@ const PaymentForm = ({
         <Input name="reference" label={t`Reference`} />
         <CustomFormFields table="payment" />
       </div>
+      <FormFold
+        title={t`Payment method and check number`}
+        defaultOpen={Boolean(
+          initialValues.paymentMethod || initialValues.checkNumber
+        )}
+        fieldNames={["paymentMethod", "checkNumber"]}
+      >
+        <div className="grid w-full gap-x-8 gap-y-4 grid-cols-1 @xl:grid-cols-2">
+          <PaymentMethodFields />
+        </div>
+      </FormFold>
       <TextArea name="memo" label={t`Memo`} />
       <div className="flex gap-2">
         <Submit

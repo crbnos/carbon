@@ -630,6 +630,25 @@ export const path = {
     balanceSheet: `${x}/reports/balance-sheet`,
     balanceSheetLedger: (id: string) =>
       generatePath(`${x}/reports/balance-sheet/${id}`),
+    bankFeeds: `${x}/accounting/bank-accounts/feeds`,
+    bankReconciliation: (
+      id: string,
+      bankAccountId: string,
+      openingPage?: number
+    ) =>
+      `${generatePath(`${x}/bank-reconciliation/${id}`)}?${new URLSearchParams({ bankAccountId, ...(openingPage ? { openingPage: String(openingPage) } : {}) })}`,
+    bankReconciliationAction: (
+      id: string,
+      action:
+        | "match"
+        | "unmatch"
+        | "complete"
+        | "reopen"
+        | "delete"
+        | "opening"
+        | "correct-balance"
+    ) => generatePath(`${x}/bank-reconciliation/${id}/${action}`),
+    bankReconciliations: `${x}/accounting/bank-reconciliations`,
     batchProperty: (itemId: string) =>
       generatePath(`${x}/inventory/batch-property/${itemId}/property`),
     batchPropertyOrder: (itemId: string) =>
@@ -663,6 +682,9 @@ export const path = {
     callback: "/callback",
     cancelPurchasingRfq: (id: string) =>
       generatePath(`${x}/purchasing-rfq/${id}/cancel`),
+    cashFlowStatement: `${x}/reports/cash-flow-statement`,
+    cashFlowStatementAccount: (id: string) =>
+      generatePath(`${x}/reports/cash-flow-statement/${id}`),
     // The `?app=` hint lets the docs' Subscribe popover link to this instance.
     changelog: withDocsHost("https://docs.carbon.ms/changelog"),
     changelogEntry: (slug: string) =>
@@ -737,6 +759,9 @@ export const path = {
     closeIssue: (id: string) => generatePath(`${x}/issue/${id}/close`),
     companies: `${x}/settings/companies`,
     company: `${x}/settings/company`,
+    companyBankAccount: (id: string) =>
+      generatePath(`${x}/accounting/bank-accounts/${id}`),
+    companyBankAccounts: `${x}/accounting/bank-accounts`,
     companySwitch: (companyId: string) =>
       generatePath(`${x}/settings/company/switch/${companyId}`),
     completeTrainingAssignment: (id: string) =>
@@ -1610,6 +1635,7 @@ export const path = {
     holiday: (id: string) => generatePath(`${x}/people/holidays/${id}`),
     holidays: `${x}/people/holidays`,
     import: (tableId: string) => generatePath(`${x}/shared/import/${tableId}`),
+    importBankStatement: `${x}/accounting/bank-accounts/import`,
     incomeStatement: `${x}/reports/income-statement`,
     incomeStatementLedger: (id: string) =>
       generatePath(`${x}/reports/income-statement/${id}`),
@@ -1975,6 +2001,7 @@ export const path = {
     newAttributeCategory: `${x}/people/attributes/new`,
     newAttributeForCategory: (id: string) =>
       generatePath(`${x}/people/attributes/list/${id}/new`),
+    newBankReconciliation: `${x}/accounting/bank-reconciliations/new`,
     newBatch: `${x}/inventory/batches/new`,
     newBulkJob: `${x}/job/bulk/new`,
     // Create form lives at its own top-level route (like /x/part/new and
@@ -1990,6 +2017,7 @@ export const path = {
     newChartOfAccount: `${x}/accounting/charts/new`,
     newChartOfAccountGroup: `${x}/accounting/charts/new-group`,
     newCompany: `${x}/settings/company/new`,
+    newCompanyBankAccount: `${x}/accounting/bank-accounts/new`,
     newCompanyInGroup: `${x}/settings/companies/new`,
     newConsumable: `${x}/consumable/new`,
     newConsumableSupplier: (id: string) =>

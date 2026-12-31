@@ -12,7 +12,12 @@ import {
   getCompanyTimeZone
 } from "@carbon/database";
 import { Permissions } from "@carbon/database/access";
-import { setCutoverItemCost as saveCutoverItemCost } from "@carbon/database/accounting-cutover-reads";
+import {
+  ACCOUNTING_ALREADY_SET_UP,
+  saveOpeningTrialBalance as persistOpeningTrialBalance,
+  setCutoverItemCost as saveCutoverItemCost
+} from "@carbon/database/accounting-cutover-reads";
+import { classify } from "@carbon/database/database-error";
 import { fixedAssetStatus, MoveRefusedError } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
@@ -36,7 +41,7 @@ import {
 } from "@carbon/errors";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
-import { postingYearRefusal } from "@carbon/utils/accounting";
+import { isReportDate, postingYearRefusal } from "@carbon/utils/accounting";
 import { datetime } from "@carbon/utils/datetime";
 import { z } from "zod";
 import {
@@ -51,8 +56,26 @@ import { customFieldValues } from "~/modules/shared/shared.models";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import { getUserDefaults } from "~/modules/users/users.service";
 import {
-  accountClassMatchesIncomeBalance,
+  accountWriteInput,
   accountingActivationGate,
+  bankAccountInput,
+  bankBalanceCorrectionInput,
+  bankMatchInput,
+  bankReconciliationDetailInput,
+  openingBankItemsInput,
+  bankReconciliationInput,
+  newBankReconciliationInput,
+  bankStatementLinesInput,
+  bankStatementFileInput,
+  bankStatementImportKey,
+  cutoverMigrationClearingInput,
+  cutoverReadinessInput,
+  enableAccountingCutoverInput,
+  importHistoricalJournalsInput,
+  importOpeningFixedAssetsInput,
+  saveOpeningTrialBalanceInput,
+  undoBankStatementGate,
+  defaultAccountValidator,
   distinctIntercompanyAccounts,
   fixedAssetClassValidator,
   isRunJournalSource,
@@ -91,6 +114,317 @@ import {
 const runTypes = ["Revenue Recognition", "Lease"] as const satisfies RunType[];
 
 const periodCloseLogger = getLogger("erp", "accounting-period-close");
+
+/**
+ * List the company's reconciliations, newest statement first.
+ *
+ * @mcp read
+ */
+export const getBankReconciliations = defineServiceFn({
+  input: z.object({}),
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.View,
+    Permissions.Accounting.CompanyBankAccounts.View
+  ),
+  async run(ctx) {
+    const refused = ctx.lacks(
+      Permissions.all(
+        Permissions.Accounting.BankReconciliation.View,
+        Permissions.Accounting.CompanyBankAccounts.View
+      )
+    );
+    if (refused) return refused;
+    return service.getBankReconciliations(ctx.asSystem.pg, ctx.company.id);
+  }
+});
+
+/**
+ * Discard an unmatched reconciliation that has never been completed.
+ *
+ * @mcp destructive
+ */
+export const deleteBankReconciliation = defineServiceFn({
+  input: bankReconciliationInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Full,
+    Permissions.Accounting.CompanyBankAccounts.View
+  ),
+  async run(ctx, input) {
+    return ctx.transaction((tx) => service.deleteBankReconciliation(tx, input));
+  }
+});
+
+/**
+ * Open the next statement for a bank register using the prior cleared balance.
+ *
+ * @mcp
+ */
+export const createBankReconciliation = defineServiceFn({
+  input: newBankReconciliationInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Create,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    return ctx.transaction((tx) => service.createBankReconciliation(tx, input));
+  }
+});
+
+/**
+ * Get the statement, eligible postings, match groups and both balance checks.
+ *
+ * @mcp read
+ */
+export const getBankReconciliation = defineServiceFn({
+  input: bankReconciliationDetailInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.View,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    const refused = ctx.lacks(
+      Permissions.all(
+        Permissions.Accounting.BankReconciliation.View,
+        Permissions.Accounting.CompanyBankAccounts.View,
+        Permissions.Accounting.JournalEntries.View
+      )
+    );
+    if (refused) return refused;
+    return ctx.transaction((tx) => service.getBankReconciliation(tx, input));
+  }
+});
+
+/**
+ * Clear a balanced selection of statement lines and ledger postings.
+ *
+ * @mcp
+ */
+export const matchBankReconciliationLines = defineServiceFn({
+  input: bankMatchInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Edit,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    return ctx.transaction((tx) =>
+      service.matchBankReconciliationLines(tx, input)
+    );
+  }
+});
+
+/**
+ * Remove one match from an in-progress bank reconciliation.
+ *
+ * @mcp
+ */
+export const unmatchBankReconciliationGroup = defineServiceFn({
+  input: bankReconciliationInput.extend({ matchId: z.string().min(1) }),
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Edit,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    return ctx.transaction((tx) =>
+      service.unmatchBankReconciliationGroup(tx, input)
+    );
+  }
+});
+
+/**
+ * Complete a bank reconciliation after checking the statement and ledger balances.
+ *
+ * @mcp
+ */
+export const completeBankReconciliation = defineServiceFn({
+  input: bankReconciliationInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Edit,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    return ctx.transaction((tx) =>
+      service.completeBankReconciliation(tx, input)
+    );
+  }
+});
+
+/**
+ * Reopen the latest completed reconciliation outside closed periods.
+ *
+ * @mcp destructive
+ */
+export const reopenBankReconciliation = defineServiceFn({
+  input: bankReconciliationInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Full,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    return ctx.transaction((tx) => service.reopenBankReconciliation(tx, input));
+  }
+});
+
+/**
+ * Correct the ending balance of the latest reopened reconciliation.
+ *
+ * @remarks Supply the current ending balance, the corrected bank statement's
+ * reference and the reason for the change. Matches stay in place. Complete
+ * the reconciliation separately once the statement and ledger agree.
+ * @mcp destructive
+ */
+export const correctBankReconciliationBalance = defineServiceFn({
+  input: bankBalanceCorrectionInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Full,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    return ctx.transaction((tx) =>
+      service.correctBankReconciliationBalance(tx, input)
+    );
+  }
+});
+
+/**
+ * List the company's bank and credit card registers.
+ *
+ * @mcp read
+ */
+export const getBankAccounts = defineServiceFn({
+  input: z.object({}),
+  permission: Permissions.Accounting.CompanyBankAccounts.View,
+  async run(ctx) {
+    const refused = ctx.lacks(Permissions.Accounting.CompanyBankAccounts.View);
+    if (refused) return refused;
+    return service.getBankAccounts(ctx.asSystem.pg, ctx.company.id);
+  }
+});
+
+/**
+ * Link a company bank register to an active bank, cash or credit card ledger account.
+ *
+ * @remarks
+ * Supply an id to edit. Opening balances are signed deposits less withdrawals
+ * in the company's base currency. The opening date is the last covered day.
+ *
+ * @mcp
+ */
+export const upsertBankAccount = defineServiceFn({
+  input: bankAccountInput,
+  permission: Permissions.Accounting.CompanyBankAccounts.Create,
+  async run(ctx, input) {
+    if (input.id) {
+      const refused = ctx.lacks(
+        Permissions.Accounting.CompanyBankAccounts.Edit
+      );
+      if (refused) return refused;
+    }
+    if (input.reconciliationRequired === false) {
+      const refused = ctx.lacks(
+        Permissions.Accounting.CompanyBankAccounts.Full
+      );
+      if (refused) return refused;
+    }
+    return ctx.transaction((tx) => service.upsertBankAccount(tx, input));
+  }
+});
+
+/**
+ * Import up to 500 signed bank transactions with stable bank transaction IDs.
+ *
+ * @remarks
+ * Set dryRun to true to preview. Replays skip identical lines. A changed
+ * transaction with the same ID refuses the entire batch. Before activation,
+ * the opening statement must end the day before an eligible cutover.
+ *
+ * @mcp
+ */
+export const importBankStatementLines = defineServiceFn({
+  input: bankStatementLinesInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Create,
+    Permissions.Accounting.CompanyBankAccounts.View
+  ),
+  async run(ctx, input) {
+    return ctx.transaction((tx) => service.importBankStatement(tx, input));
+  }
+});
+
+/**
+ * Carry forward outstanding checks and deposits for the first bank reconciliation.
+ *
+ * @remarks
+ * Preview with dryRun. Before activation, send items with stable external IDs
+ * and signed amounts in the register currency. The opening statement must
+ * end the day before an eligible cutover. With Full access, replaceStagedItems
+ * replaces this register's unposted items, or clears them with an empty items
+ * array. On live books, journalLineIds adds postings that explain the opening
+ * difference. Before first completion, Full access also allows replacement.
+ * Send all current unmatched direct selections as expectedJournalLineIds
+ * and the complete new selection as journalLineIds. An empty selection
+ * must still balance. Matched items and items posted at activation stay fixed.
+ *
+ * @mcp
+ */
+export const importOpeningUnclearedBankItems = defineServiceFn({
+  input: openingBankItemsInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Edit,
+    Permissions.Accounting.CompanyBankAccounts.View,
+    Permissions.Accounting.JournalEntries.View
+  ),
+  async run(ctx, input) {
+    if (input.replaceStagedItems || input.expectedJournalLineIds) {
+      const refused = ctx.lacks(Permissions.Accounting.BankReconciliation.Full);
+      if (refused) return refused;
+    }
+    return ctx.transaction((tx) =>
+      service.importOpeningUnclearedBankItems(tx, input)
+    );
+  }
+});
+
+/** Parse and import one bank statement from the upload form. */
+export const importBankStatementFile = defineServiceFn({
+  input: bankStatementFileInput,
+  permission: Permissions.all(
+    Permissions.Accounting.BankReconciliation.Create,
+    Permissions.Accounting.CompanyBankAccounts.View
+  ),
+  async run(ctx, input) {
+    return ctx.transaction((tx) => service.importBankStatement(tx, input));
+  }
+});
+
+/** List file imports that can still be undone in the upload drawer. */
+export const getRemovableBankStatementImports = defineServiceFn({
+  input: z.object({}),
+  permission: undoBankStatementGate,
+  async run(ctx) {
+    return service.getRemovableBankStatementImports(
+      ctx.asSystem.pg,
+      ctx.company.id
+    );
+  }
+});
+
+/** Undo a file upload while every imported transaction is still unmatched. */
+export const deleteBankStatementImport = defineServiceFn({
+  input: bankStatementImportKey,
+  permission: undoBankStatementGate,
+  async run(ctx, input) {
+    return ctx.transaction((tx) =>
+      service.deleteBankStatementImport(tx, input)
+    );
+  }
+});
 
 // ── Depreciation runs ───────────────────────────────────────────────────────
 /**
@@ -2238,7 +2572,12 @@ export const updateCurrency = defineServiceFn({
           overrideRate
         }),
       catch: (cause) =>
-        new InternalError({ message: "Failed to update currency", cause })
+        classify(cause)?.constraint === "currency_bank_precision"
+          ? new RuleError({
+              message:
+                "Bank activity in this group locks the currency decimal places."
+            })
+          : new InternalError({ message: "Failed to update currency", cause })
     });
     if (updated.isErr()) return updated.error;
     if (!updated.value)
@@ -2273,6 +2612,7 @@ export const moveAccount = defineServiceFn({
       class?: Database["public"]["Enums"]["glAccountClass"];
       incomeBalance?: Database["public"]["Enums"]["glIncomeBalance"];
       accountType?: Database["public"]["Enums"]["accountType"];
+      cashFlowCategory?: null;
     } = { parentId: parentId || null, updatedBy: ctx.auditUserId };
 
     if (parentId) {
@@ -2294,6 +2634,8 @@ export const moveAccount = defineServiceFn({
         ...update,
         class: parent?.class ?? undefined,
         incomeBalance: parent?.incomeBalance ?? undefined,
+        cashFlowCategory:
+          parent?.incomeBalance === "Income Statement" ? null : undefined,
         // A ledger account takes its group's type, as the account form does.
         accountType:
           moved && !moved.isGroup
@@ -2310,76 +2652,234 @@ export const moveAccount = defineServiceFn({
       .select("id")
       .single();
     if (result.error) {
-      return new InternalError({
-        message: "Failed to move account",
-        cause: result.error
-      });
+      return withFailureMessage(
+        refusal(result.error),
+        "Failed to move account"
+      );
     }
     return { accountId };
   }
 });
 
 /**
- * Import a chart of accounts and the default accounts.
+ * Preview a chart of accounts and its default mappings without changing the books.
  *
  * @remarks
- * `chart` is the customer's chart, `defaults` names the customer's account
- * number for every default account role and fixed asset class account, and
- * `resolutions` picks the row a used Carbon account merges into. Plans and
- * applies the import in one transaction: the Carbon account behind a default
- * becomes the chart row the template names, a Carbon account whose number
- * matches an unclaimed row becomes that row, and every other leaf is deleted
- * or merged. Refused once any company of the group has an accounting cutover,
- * and while the plan has an unresolved row. Not published: the import
- * rewrites the whole group's chart, and runs from the import page only.
+ * Supply CSV text or rows for each file. Account numbers are text. The chart is
+ * shared across the company group. A blank optional default clears it for
+ * everyone. An omitted default keeps each company's own choice. Resolve errors
+ * and replacement accounts before requesting a fresh preview for confirmation.
+ *
+ * @param chart - Chart CSV or rows with distinct line numbers.
+ * @param defaults - Default and asset class mappings as CSV or rows.
+ * @param resolutions - Map each replaced account ID to a chart line in `targets`. Start with an empty map.
+ * @mcp
+ */
+export const previewChartOfAccountsImport = defineServiceFn({
+  input: service.previewAccountImportInput,
+  permission: importChartOfAccountsPermission,
+  async run(ctx, input) {
+    return service.previewAccountImport(ctx, input);
+  }
+});
+
+/**
+ * Replace the group's chart of accounts with the reviewed import.
+ *
+ * @remarks
+ * Send the same chart, defaults and resolutions as `previewChartOfAccountsImport`,
+ * its confirmation token and `dryRun: false`. This can merge or delete accounts.
+ * A changed review requires another preview. Once any company in the group
+ * activates accounting, the chart can no longer be replaced.
+ *
+ * @mcp destructive
  */
 export const importChartOfAccounts = defineServiceFn({
   input: service.applyAccountImportInput,
   permission: importChartOfAccountsPermission,
   async run(ctx, input) {
-    const result = await invokePosting(
-      ctx,
-      "apply-account-import",
-      input,
-      service.applyAccountImport
+    const result = await ctx.transaction((tx) =>
+      service.applyAccountImport(tx, input)
     );
-    if (result.error) {
-      return withFailureMessage(
-        result.error,
-        "Failed to import the chart of accounts"
-      );
-    }
-    return { counts: result.data.counts };
+    return result.isErr()
+      ? withFailureMessage(
+          result.error,
+          "Failed to import the chart of accounts"
+        )
+      : result.value;
   }
 });
 
-// ── Accounting cutover ──────────────────────────────────────────────────────
+// ── Historical Migration & Accounting Cutover ───────────────────────────────
+
+/**
+ * Bulk import pre-cutover comparative Historical general ledger journals.
+ *
+ * @remarks
+ * Stages 1 to 500 balanced `Provisional` journals with `sourceType = 'Historical'`
+ * and optional dimension tags before accounting cutover. Set `dryRun: true` for a
+ * side-effect-free preview returning row dispositions, a `confirmationToken`, and
+ * warnings if any fiscal year-end journal posts between `retainedEarningsAccount`
+ * and Income Statement accounts. Identical retries return `status: "unchanged"`;
+ * mutated payloads for the same `externalId` refuse with `MigrationPayloadConflict`.
+ * Refused once accounting is activated (`AlreadyActivated`).
+ *
+ * @mcp
+ */
+export const importHistoricalJournals = defineServiceFn({
+  input: importHistoricalJournalsInput,
+  permission: Permissions.Accounting.JournalEntries.Create,
+  async run(ctx, input) {
+    return service.importHistoricalJournals(ctx, input);
+  }
+});
+
+/**
+ * Bulk import pre-cutover opening fixed assets.
+ *
+ * @remarks
+ * Registers 1 to 500 `Active` or `Under Construction` fixed assets acquired before
+ * cutover with opening `acquisitionCost` and `accumulatedDepreciation` as of
+ * `D - 1`. Set `dryRun: true` for a side-effect-free preview and confirmation
+ * token. Identical retries return `status: "unchanged"` with zero duplicates;
+ * mutated payloads refuse with `MigrationPayloadConflict`. Refused once accounting
+ * is activated (`AlreadyActivated`).
+ *
+ * @mcp
+ */
+export const importOpeningFixedAssets = defineServiceFn({
+  input: importOpeningFixedAssetsInput,
+  permission: Permissions.Accounting.Assets.Create,
+  async run(ctx, input) {
+    return service.importOpeningFixedAssets(ctx, input);
+  }
+});
+
+/**
+ * Check accounting cutover readiness, bank opening tie-out, and staged history.
+ *
+ * @remarks
+ * Runs all pre-cutover readiness checks (account defaults, fiscal settings,
+ * cutover date window, pending pre-cutover documents, legacy open jobs,
+ * posted opening balance, and bank register opening tie-outs) plus staged
+ * `'Historical'` GL summary metadata. Each journal and month must balance.
+ * Bank details require View on Company Bank Accounts and Bank Reconciliation.
+ * Without both grants, check bankOpening.passed. Detail lists and counts are empty.
+ *
+ * @param cutoverDate - Target accounting cutover date (first day of a period, YYYY-MM-DD).
+ *
+ * @mcp read
+ */
+export const getCutoverReadiness = defineServiceFn({
+  input: cutoverReadinessInput,
+  permission: { anyOf: accountingActivationGate("View") },
+  async run(ctx, input) {
+    return service.getCutoverReadinessReport(ctx, input);
+  }
+});
+
+/**
+ * Preview Migration Clearing, Historical GL tie-out, and activation token.
+ *
+ * @remarks
+ * Computes per-control-account comparisons between asserted opening balances
+ * (or staged `'Historical'` GL ending balances) and Carbon open sub-ledger
+ * items, validates bank register tie-outs, summarizes opening inventory layers,
+ * and signs a fresh HMAC `confirmationToken` for `accounting_enableAccountingCutover`
+ * when every check passes. Bank details require View on Company Bank Accounts
+ * and Bank Reconciliation. Other callers can still check bankOpening.passed.
+ *
+ * @param cutoverDate - Target accounting cutover date (YYYY-MM-DD).
+ * @param preservePreCutoverLayers - Optional inventory layer preservation mode preview.
+ *
+ * @mcp read
+ */
+export const getMigrationClearing = defineServiceFn({
+  input: cutoverMigrationClearingInput,
+  permission: { anyOf: accountingActivationGate("View") },
+  async run(ctx, input) {
+    return service.getCutoverClearingPreview(ctx, input);
+  }
+});
+
+/**
+ * Save the opening trial balance assertion as of the day before cutover.
+ *
+ * @remarks
+ * Stores the prior system's opening trial balance on the Draft `Opening Balance`
+ * journal dated `D - 1` and preserves frozen source assertions for control
+ * reconciliation (or historical GL verification). Refused after accounting is
+ * activated (`AlreadyActivated`).
+ *
+ * @param cutoverDate - Target accounting cutover date (YYYY-MM-DD).
+ * @param lines - Debit/credit rows per active posting account.
+ *
+ * @mcp
+ */
+export const saveOpeningTrialBalance = defineServiceFn({
+  input: saveOpeningTrialBalanceInput,
+  permission: { anyOf: accountingActivationGate("Edit") },
+  async run(ctx, input) {
+    const saved = await Result.tryPromise({
+      try: () =>
+        persistOpeningTrialBalance(ctx.asSystem.pg, {
+          companyId: ctx.company.id,
+          cutoverDate: input.cutoverDate,
+          userId: ctx.auditUserId,
+          lines: input.lines
+        }),
+      catch: (cause) => cause
+    });
+    if (saved.isErr()) {
+      const message =
+        saved.error instanceof Error
+          ? saved.error.message
+          : "Failed to save opening trial balance";
+      if (message === ACCOUNTING_ALREADY_SET_UP) {
+        return new service.AlreadyActivated({ message });
+      }
+      return new ValidationError({ message });
+    }
+    return {
+      journalId: saved.value.journalId,
+      cutoverDate: input.cutoverDate,
+      lineCount: input.lines.length
+    };
+  }
+});
 
 /**
  * Enable accounting from a cutover date.
  *
  * @remarks
- * One-way. `confirmation` must be the company's name. Refuses while a
- * readiness check fails or Migration Clearing does not total zero. Posts the
- * opening balance journal the day before the cutover, turns Provisional
- * journals dated on or after it into Posted and those before it into
- * Superseded, journals legacy documents, and records the cutover. Not
- * published: the one-way enable runs from the activation wizard only.
+ * One-way, atomic activation. `confirmation` must equal the company's name.
+ * API key callers must supply a fresh `confirmationToken` from
+ * `accounting_getMigrationClearing`; stale state since preview is refused with
+ * `StaleConfirmation`. When staged `'Historical'` journals exist, verifies
+ * optional `expectedTrialBalance`, promotes historical journals into closed
+ * monthly periods with snapshots, and posts a zero-net control handover on
+ * `D - 1`. Pass `idempotencyKey` to recover safely from network timeouts on
+ * retry; any other second activation refuses with `AlreadyActivated`.
+ *
+ * @mcp destructive
  */
 export const enableAccountingCutover = defineServiceFn({
-  input: z.object({ cutoverDate: z.string(), confirmation: z.string() }),
+  input: enableAccountingCutoverInput,
   permission: { anyOf: accountingActivationGate("Edit") },
   async run(ctx, input) {
     const result = await invokePosting(
       ctx,
       "activate-accounting",
-      input,
+      {
+        ...input,
+        requireConfirmationToken: ctx.actor.type === "apiKey"
+      },
       service.activateAccounting
     );
     if (result.error) {
       return withFailureMessage(result.error, "Failed to enable accounting");
     }
-    return { cutoverDate: input.cutoverDate };
+    return result.data;
   }
 });
 
@@ -2387,10 +2887,15 @@ export const enableAccountingCutover = defineServiceFn({
  * Set the opening unit cost of a FIFO or LIFO item.
  *
  * @remarks
- * Wizard state for the enable: the item opens at this cost instead of the
+ * Cutover state for the enable: the item opens at this cost instead of the
  * value of its cost layers. A null unit cost clears it. Refused after the
  * cutover, and for an item that is not FIFO or LIFO. Never changes the item's
- * own unit cost. Not published: the activation wizard is its only caller.
+ * own unit cost.
+ *
+ * @param itemId - FIFO or LIFO item ID.
+ * @param unitCost - Opening unit cost (>= 0), or null to clear the override.
+ *
+ * @mcp
  */
 export const setCutoverItemCost = defineServiceFn({
   input: z.object({
@@ -2405,7 +2910,12 @@ export const setCutoverItemCost = defineServiceFn({
       itemId: input.itemId,
       unitCost: input.unitCost
     });
-    if (refusal) return new RuleError({ message: refusal });
+    if (refusal) {
+      if (refusal === ACCOUNTING_ALREADY_SET_UP) {
+        return new service.AlreadyActivated({ message: refusal });
+      }
+      return new RuleError({ message: refusal });
+    }
     return { itemId: input.itemId };
   }
 });
@@ -2508,7 +3018,11 @@ export const getFinancialStatementBalances = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.company.groupId,
         ctx.company.id,
-        payload(ctx, input).build()
+        {
+          startDate: input.startDate,
+          endDate: input.endDate,
+          includeCurrentYearEarnings: input.includeCurrentYearEarnings
+        }
       )
     );
   }
@@ -2552,8 +3066,69 @@ export const getFinancialStatementPeriodSeries = defineServiceFn({
         ctx.asCaller.supabase,
         ctx.company.groupId,
         ctx.company.id,
-        payload(ctx, input).build()
+        {
+          buckets: input.buckets,
+          includeCurrentYearEarnings: input.includeCurrentYearEarnings,
+          translate: input.translate
+        }
       )
+    );
+  }
+});
+
+/**
+ * Build the multi-period Indirect Method Statement of Cash Flows.
+ *
+ * @remarks
+ * Computes Operating Activities (Net Income, adjustments for non-cash items,
+ * and changes in operating assets and liabilities), Investing Activities,
+ * Financing Activities, Effect of Exchange Rate Changes on Cash (when
+ * translated or consolidated), Beginning Cash, Net Change in Cash, and Ending
+ * Cash across every period column. Reads real posted balances with
+ * `includeCurrentYearEarnings: false` so Net Income is never double-counted
+ * across fiscal year boundaries. Needs View on Reporting.
+ *
+ * @param startDate - First date of the range (YYYY-MM-DD). Defaults to the trailing six months.
+ * @param endDate - Last date of the range (YYYY-MM-DD). Defaults to today in the company's timezone.
+ * @param columns - Column granularity: `"month"`, `"quarter"`, `"year"`, or `"total"`. Defaults to `"month"`.
+ * @param companies - Company id, or `"all"` to consolidate every active company in the group. Defaults to the caller's company.
+ * @param showTranslated - When true for a foreign-currency single company, translate figures to the parent company's currency.
+ * @param includeZeroAccounts - Include Balance Sheet accounts with zero cash effect in every period.
+ *
+ * @mcp read
+ */
+export const getCashFlowStatement = defineServiceFn({
+  input: z.object({
+    startDate: z.iso.date().optional(),
+    endDate: z.iso.date().optional(),
+    columns: z.enum(["month", "quarter", "year", "total"]).optional(),
+    companies: z.string().optional(),
+    showTranslated: z.boolean().optional(),
+    includeZeroAccounts: z.boolean().optional()
+  }),
+  permission: Permissions.Accounting.Reporting.View,
+  async run(ctx, input) {
+    const refused = ctx.lacks(reportingViewGate);
+    if (refused) return refused;
+
+    if (input.startDate && !isReportDate(input.startDate)) {
+      return new ValidationError({
+        message: "Start date must be a valid date from 1900 onward"
+      });
+    }
+    if (input.endDate && !isReportDate(input.endDate)) {
+      return new ValidationError({
+        message: "End date must be a valid date from 1900 onward"
+      });
+    }
+
+    return service.loadCashFlowStatement(
+      ctx.asSystem.pg,
+      ctx.asCaller.supabase,
+      ctx.company.groupId,
+      ctx.company.id,
+      input,
+      ctx.asSystem.supabase
     );
   }
 });
@@ -3714,83 +4289,33 @@ export const getPaymentTermsList = defineServiceFn({
   }
 });
 
+const nullableDefaultAccount = z
+  .string()
+  .nullable()
+  .transform((id) => id ?? "")
+  .optional();
+
 /**
  * Update the company's default posting accounts.
  *
  * @remarks
- * Saves the accounts sent. An optional account sent as an empty string is
- * cleared. Refused when the shipping revenue account is not an active
- * Revenue leaf account of the company group.
+ * Send an account ID to set a mapping. Omit an optional account to keep
+ * its mapping. Send an empty string to clear a nullable mapping. Project,
+ * contract loss, warranty and service mappings also accept null to clear.
+ * Sales and Shipping Revenue must use distinct active Revenue leaf
+ * accounts in the company group. Omit Shipping Revenue to keep it.
  *
  * @mcp
  */
 export const updateDefaultAccounts = defineServiceFn({
   input: z.looseObject({
-    rawMaterialsAccount: z.string().min(1),
-    finishedGoodsAccount: z.string().min(1),
-    goodsReceivedNotInvoicedAccount: z.string().min(1),
-    workInProgressAccount: z.string().min(1),
-    receivablesAccount: z.string().min(1),
-    bankCashAccount: z.string().min(1),
-    bankLocalCurrencyAccount: z.string().min(1),
-    bankForeignCurrencyAccount: z.string().min(1),
-    assetAquisitionCostAccount: z.string().min(1),
-    assetAquisitionCostOnDisposalAccount: z.string().min(1),
-    accumulatedDepreciationAccount: z.string().min(1),
-    accumulatedDepreciationOnDisposalAccount: z.string().min(1),
-    prepaymentAccount: z.string().min(1),
-    supplierPrepaymentAccount: z.string().min(1),
-    payablesAccount: z.string().min(1),
-    employeeReimbursementsPayableAccount: z.string().optional(),
-    taxReceivedAccount: z.string().min(1),
-    taxPaidAccount: z.string().min(1),
-    reverseChargeSalesTaxPayableAccount: z.string().min(1),
-    retainedEarningsAccount: z.string().min(1),
-    currencyTranslationAccount: z.string().min(1),
-    deferredTaxLiabilityAccountId: z.string().min(1),
-    migrationClearingAccount: z.string().optional(),
-    deferredRevenueAccount: z.string().optional(),
-    contractAssetAccount: z.string().optional(),
-    netInvestmentInLeasesAccount: z.string().optional(),
-    rightOfUseAssetAccount: z.string().optional(),
-    accumulatedRightOfUseAmortizationAccount: z.string().optional(),
-    leaseLiabilityAccount: z.string().optional(),
-    salesAccount: z.string().min(1),
-    salesShippingRevenueAccount: z.string().min(1).optional(),
-    salesDiscountAccount: z.string().min(1),
-    costOfGoodsSoldAccount: z.string().min(1),
-    purchaseVarianceAccount: z.string().min(1),
-    inventoryAdjustmentVarianceAccount: z.string().min(1),
-    scrapAccount: z.string().optional(),
-    materialVarianceAccount: z.string().min(1),
-    laborAndMachineVarianceAccount: z.string().min(1),
-    overheadVarianceAccount: z.string().min(1),
-    lotSizeVarianceAccount: z.string().min(1),
-    subcontractingVarianceAccount: z.string().min(1),
-    laborAbsorptionAccount: z.string().min(1),
-    overheadAbsorptionAccount: z.string().optional(),
-    indirectCostAccount: z.string().min(1),
-    maintenanceAccount: z.string().min(1),
-    assetDepreciationExpenseAccount: z.string().min(1),
-    assetGainOnDisposalAccount: z.string().min(1),
-    assetLossOnDisposalAccount: z.string().min(1),
-    serviceChargeAccount: z.string().min(1),
-    interestAccount: z.string().min(1),
-    supplierPaymentDiscountAccount: z.string().min(1),
-    customerPaymentDiscountAccount: z.string().min(1),
-    customerWriteOffAccount: z.string().min(1),
-    supplierWriteOffAccount: z.string().min(1),
-    realizedExchangeGainAccount: z.string().min(1),
-    realizedExchangeLossAccount: z.string().min(1),
-    roundingAccount: z.string().min(1),
-    deferredTaxExpenseAccountId: z.string().min(1),
-    rentalIncomeAccount: z.string().optional(),
-    leaseRevenueAccount: z.string().optional(),
-    leaseInterestIncomeAccount: z.string().optional(),
-    operatingLeaseExpenseAccount: z.string().optional(),
-    variableLeaseExpenseAccount: z.string().optional(),
-    rightOfUseAmortizationExpenseAccount: z.string().optional(),
-    leaseInterestExpenseAccount: z.string().optional()
+    ...defaultAccountValidator.shape,
+    projectWorkInProgressAccount: nullableDefaultAccount,
+    contractLossProvisionAccount: nullableDefaultAccount,
+    projectExpenseAccount: nullableDefaultAccount,
+    warrantyExpenseAccount: nullableDefaultAccount,
+    costOfServiceAccount: nullableDefaultAccount,
+    serviceRevenueAccount: nullableDefaultAccount
   }),
   permission: Permissions.Accounting.DefaultAccounts.Edit,
   async run(ctx, input) {
@@ -3867,49 +4392,9 @@ export const updateFiscalYearSettings = defineServiceFn({
  * @mcp
  */
 export const createAccount = defineServiceFn({
-  input: z
-    .looseObject({
-      number: z.string().min(1).nullable().optional(),
-      name: z.string().min(1),
-      parentId: z.string().optional(),
-      isGroup: z.boolean().optional(),
-      accountType: z
-        .enum([
-          "Bank",
-          "Cash",
-          "Accounts Receivable",
-          "Accounts Payable",
-          "Inventory",
-          "Fixed Asset",
-          "Accumulated Depreciation",
-          "Other Current Asset",
-          "Other Asset",
-          "Other Current Liability",
-          "Credit Card",
-          "Long Term Liability",
-          "Equity - No Close",
-          "Equity - Close",
-          "Retained Earnings",
-          "Income",
-          "Cost of Goods Sold",
-          "Expense",
-          "Other Income",
-          "Other Expense",
-          "Tax",
-          "Investments"
-        ])
-        .optional(),
-      incomeBalance: z.enum(["Balance Sheet", "Income Statement"]),
-      class: z.enum(["Asset", "Liability", "Equity", "Revenue", "Expense"]),
-      consolidatedRate: z.enum(["Average", "Current", "Historical"]),
-      customFields: customFieldValues.optional(),
-      id: z.string().describe("Leave out. The id is generated.").optional()
-    })
-    .refine(accountClassMatchesIncomeBalance, {
-      message:
-        "Asset, Liability and Equity are Balance Sheet accounts; Revenue and Expense are Income Statement accounts",
-      path: ["class"]
-    }),
+  input: accountWriteInput.safeExtend({
+    id: z.string().describe("Leave out. The id is generated.").optional()
+  }),
   permission: Permissions.Accounting.ChartOfAccounts.Create,
   async run(ctx, input) {
     return unwrap(
@@ -3932,50 +4417,9 @@ export const createAccount = defineServiceFn({
  * @mcp
  */
 export const updateAccount = defineServiceFn({
-  input: z
-    .looseObject({
-      number: z.string().min(1).nullable().optional(),
-      name: z.string().min(1),
-      parentId: z.string().optional(),
-      isGroup: z.boolean().optional(),
-      accountType: z
-        .enum([
-          "Bank",
-          "Cash",
-          "Accounts Receivable",
-          "Accounts Payable",
-          "Inventory",
-          "Fixed Asset",
-          "Accumulated Depreciation",
-          "Other Current Asset",
-          "Other Asset",
-          "Other Current Liability",
-          "Credit Card",
-          "Long Term Liability",
-          "Equity - No Close",
-          "Equity - Close",
-          "Retained Earnings",
-          "Income",
-          "Cost of Goods Sold",
-          "Expense",
-          "Other Income",
-          "Other Expense",
-          "Tax",
-          "Investments"
-        ])
-        .optional(),
-      incomeBalance: z.enum(["Balance Sheet", "Income Statement"]),
-      class: z.enum(["Asset", "Liability", "Equity", "Revenue", "Expense"]),
-      consolidatedRate: z.enum(["Average", "Current", "Historical"]),
-      customFields: customFieldValues.optional(),
-      id: z.string().describe("The account to change.").optional()
-    })
-    .required({ id: true })
-    .refine(accountClassMatchesIncomeBalance, {
-      message:
-        "Asset, Liability and Equity are Balance Sheet accounts; Revenue and Expense are Income Statement accounts",
-      path: ["class"]
-    }),
+  input: accountWriteInput.safeExtend({
+    id: z.string().describe("The account to change.")
+  }),
   permission: Permissions.Accounting.ChartOfAccounts.Edit,
   async run(ctx, input) {
     return unwrap(

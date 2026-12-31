@@ -134,6 +134,12 @@ Releasing a job copies the part's method into a job-specific copy. Editing that 
 
 ## Troubleshooting
 
+### Why did job completion or close fail?
+
+A final receipt needs new good units to absorb any remaining positive work in process (WIP). After a partial receipt, sending the same cumulative quantity again cannot allocate that cost. Check the good quantity and resolve any outstanding costs before trying again.
+
+The API operation `production_closeJob` closes a completed job and posts its remaining WIP variance together. If posting fails, the job stays **Completed** and no variance posts. Correct the posting error and retry. An integration that used to check for a warning must now handle a failed close.
+
 ### Why did my job receive only three of four serials?
 
 When **Settings → Quality → Issues: Hold Units** is enabled, you can finish a job while Quality reviews a serial. In the job's **Complete** dialog, check the receipt preview. For example, if `0003` is on hold, the preview lists `0001`, `0002`, and `0004` for receipt and shows the issue number beside `0003`. After you submit, the job shows how many units entered inventory and which serial is still held.

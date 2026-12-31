@@ -12,7 +12,8 @@ cd packages/jobs && pnpm exec vitest list src/inngest/functions/integrations/acc
   src/inngest/functions/integrations/reconcile src/inngest/functions/events/subscriptions-mapping
 # Tenant scoping, bill costing, payment push and pull, the drain while sync is off, retries and crashes
 cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
-  integration/integrations/accounting-sync-journals.test.ts
+  integration/integrations/accounting-sync-journals.test.ts \
+  integration/accounting/period-close-external-sync.test.ts
 ```
 
 - The reconciler's decision table is `reconcile-golden.test.ts`; change it with the decision.
@@ -24,7 +25,6 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - One tenant whose steps fail never stops a cron for the tenants after it (`runIsolatedCompanyStep`).
 - After `AUTH_FAILURE_DISABLE_THRESHOLD` failed refreshes in a row the integration is deactivated and its configurer notified (`recordIntegrationAuthFailure`).
 - An operation claimed `MAX_SYNC_OPERATION_ATTEMPTS` times parks as Failed (`drainSyncOperations`).
-- Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration (`getPeriodExternalGlSyncReadiness`).
 - Voiding a synced invoice or bill voids the provider's copy on Rillet and Xero only (`pushXeroVoids`).
 - A files operation sends nothing once `sendAttachments` is off or the document is voided, and a storage failure other than a missing file fails it instead of refusing the file (`AttachmentSyncerBase`).
 
@@ -33,6 +33,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - What should happen to one entity now: `computeReconcileDecision` (`reconcile.ts`), applied by `reconcileEntities`.
 - The ledger: `enqueueSyncOperations`, `drainSyncOperations`, `getSyncOperationCloseDecision` (`accounting-sync-operations.ts`).
 - Which journals push: `getJournalPostingPolicyDecision` (`packages/ee/src/accounting/core/posting.ts`).
+- The "External GL sync complete" check for journals, invoices, bills, credits and payments uses `getPeriodExternalGlSyncReadiness` in `accounting.service.ts`.
 - One entity's push or pull: `SyncFactory`, then `BaseEntitySyncer` (`core/types.ts`) and the provider's `entities/` folder.
 - Document lines: `loadBillCostingLines`, `buildSalesDocumentComponents`, `planBillTaxLines`.
 - The crons: the `accounting-*.ts` files beside the ledger.
@@ -46,7 +47,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - Fenced write — an operation's outcome is written only while its `attemptCount` still matches the claim (`completeOperation`, `failOperation`). Pass the row the claim returned.
 - Versioned link — a push links its mapping with the `updatedAt` it sent (`getPushedVersion`), so an edit made during the push goes out next.
 - Sync switch — `syncEnabled` in the integration's metadata, read only through `isAccountingSyncEnabled`. Not `companyIntegration.active`. While off, only Import customers & vendors runs.
-- Disposition — a journal whose document syncs as a provider document is Excluded as `DOC_BACKED`. `Manual` and `Opening Balance` journals never sync (`syncable: false`). Source types with `defaultEnabled: false` in `POSTING_POLICY` push only when the company turns them on.
+- Disposition — a journal whose document syncs as a provider document is Excluded as `DOC_BACKED`. `Manual`, `Opening Balance` and `Historical` journals never sync (`syncable: false`). The posting form and save operation use `POSTING_SYNC_SETTINGS_SOURCES` to omit these journals and keep document family controls. A syncable journal with `defaultEnabled: false` in `POSTING_POLICY` pushes only when the company turns it on.
 - The accounting cutover — a Provisional or Superseded journal never syncs. Documents sync by their own status: a bill, a charge or an invoice's revenue read needs a Posted journal and parks `UNMAPPED_ACCOUNTS` without one; payments, memos and reimbursements read no journal. Journals the enable rebuilds are recorded Excluded (`keepOutOfProviderSync`).
 - Account-costed replay — a bill, a charge and an invoice's revenue account are replayed from the posted journal, never from today's defaults or the item. Provider items are non-tracked.
 - Service Revenue — a service job's invoice line takes its posted Service Revenue account (`serviceRevenueAccountId`), not the Sales account.

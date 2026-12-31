@@ -23,9 +23,16 @@ import {
   quote
 } from "@packages/database/src/datasets/sql";
 import { buildCtx } from "@packages/database/src/datasets/types";
+import { systemServiceOf } from "@tests/helpers/handles";
 import { expect, test as base } from "@tests/helpers/test";
 import { type Kysely, sql } from "kysely";
 import type { PoolClient } from "pg";
+import {
+  completeBankReconciliation,
+  getBankReconciliation,
+  getBankReconciliations,
+  matchBankReconciliationLines
+} from "~/modules/accounting/accounting.service";
 
 const USER = "system";
 const DATE = "2026-09-11";
@@ -174,6 +181,8 @@ const count = async (
     | "customer"
     | "supplier"
     | "taxLedger"
+    | "bankAccount"
+    | "bankReconciliationMatchJournalLine"
     | "paymentRequest"
     | "purchaseInvoice"
     | "payment"
@@ -486,11 +495,49 @@ test.for([
   expect(left.count).toBe(0);
 });
 
+test("the demo statement reconciles to posted cash and a wipe removes its matches", async ({
+  demo: { db, company, apply, wipe }
+}) => {
+  await apply();
+  const { companyId, companyGroupId } = company;
+  const ctx = systemServiceOf({ db, companyId, userId: USER }, companyGroupId);
+  const reconciliations = await getBankReconciliations(db, companyId);
+  expect(reconciliations).toHaveLength(1);
+  const { id, bankAccountId } = reconciliations[0]!;
+  const key = { id, bankAccountId };
+  const detail = await getBankReconciliation(ctx, key);
+  // Satellite receives 2,000 and 21,000, pays 5,610 by ACH and 1,640 by check.
+  // The two draft payments and the two credit applications move no cash.
+  expect(detail.statementLines.map((line) => line.amount)).toEqual([
+    2000, -5610, -1640, 21000
+  ]);
+  expect(detail.suggestions).toHaveLength(4);
+  expect(detail.suggestions).toContainEqual(
+    expect.objectContaining({ matchReason: "check_number", amount: -1640 })
+  );
+  await matchBankReconciliationLines(ctx, {
+    ...key,
+    statementLineIds: detail.suggestions.map((s) => s.statementLineId),
+    journalLineIds: detail.suggestions.map((s) => s.journalLineId)
+  });
+  await completeBankReconciliation(ctx, key);
+  expect((await getBankReconciliation(ctx, key)).summary).toMatchObject({
+    clearedBalance: 2415750,
+    bookVariance: 0,
+    difference: 0
+  });
+
+  await wipe();
+  expect(await count(db, "bankAccount", companyId)).toBe(0);
+  expect(await count(db, "bankReconciliationMatchJournalLine", companyId)).toBe(
+    0
+  );
+});
+
 test("reverses the documents' posted journals and deletes their tax ledger rows", async ({
   demo: { db, company, other, wipe, apply }
 }) => {
-  // Every tier: tier 9 posts the documents' journals, and this is the suite's
-  // one run of a whole dataset.
+  // Tier 9 posts the documents' journals.
   await apply();
   const taxRow = async (companyId: string, journalId: string) =>
     db

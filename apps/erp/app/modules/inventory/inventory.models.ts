@@ -23,7 +23,13 @@ import {
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { batchPropertyDataTypes } from "~/modules/items/items.models";
-import { booleanField } from "~/modules/shared/shared.models";
+import {
+  booleanField,
+  migrationDimensionTagValidator,
+  migrationIsoDateField,
+  openingMigrationFields,
+  migrationSupportingRefValidator
+} from "~/modules/shared/shared.models";
 
 export const demandPeriodTypes = ["Week", "Day", "Month"] as const;
 export const demandSourceTypes = ["Sales Order", "Job Material"] as const;
@@ -2443,3 +2449,91 @@ export function receiptSerialImportResultKey(
       .map((line) => [line.id, line.received, line.serialNumber])
   ]);
 }
+
+// ─── Pre-cutover multi-layer opening inventory migration loader ────────────
+
+export const MIGRATION_INVENTORY_LAYER_MAX_ROWS = 500;
+
+export const openingLayerTrackedEntityValidator = z.object({
+  readableId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .describe("Serial number or batch/lot number."),
+  status: z.enum(["Available", "Reserved", "On Hold"]).optional(),
+  expirationDate: migrationIsoDateField.nullish(),
+  attributes: z.record(z.string(), z.unknown()).optional()
+});
+
+export type OpeningLayerTrackedEntityInput = z.infer<
+  typeof openingLayerTrackedEntityValidator
+>;
+
+export const openingInventoryLayerRowValidator = z.object({
+  externalId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(256)
+    .describe("Immutable source layer identifier preserved verbatim."),
+  sourceObjectType: z.string().trim().min(1).max(128).optional(),
+  parentExternalId: z.string().trim().min(1).max(256).optional(),
+  sourceRevision: z.string().trim().min(1).max(128).optional(),
+  payloadDigest: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-f0-9]{64}$/, "payloadDigest must be a 64-character SHA-256 hex")
+    .optional(),
+  allowDuplicateExternalId: z.boolean().optional(),
+  crosswalkKey: z.string().trim().min(1).max(128).optional(),
+  itemId: z.string().trim().min(1).optional(),
+  itemExternalId: z.string().trim().min(1).optional(),
+  locationId: z.string().trim().min(1).optional(),
+  locationExternalId: z.string().trim().min(1).optional(),
+  storageUnitId: z.string().trim().min(1).nullish(),
+  storageUnitExternalId: z.string().trim().min(1).nullish(),
+  projectId: z.string().trim().min(1).nullish(),
+  trackedEntity: openingLayerTrackedEntityValidator.nullish(),
+  originalDate: migrationIsoDateField.optional(),
+  postingDate: migrationIsoDateField.describe(
+    "Historical acquisition/receipt date (YYYY-MM-DD), strictly before cutover date."
+  ),
+  period: z.string().trim().min(1).max(32).optional(),
+  quantity: z
+    .number()
+    .positive()
+    .finite()
+    .describe("Positive layer quantity in inventory units."),
+  unitCost: z
+    .number()
+    .min(0)
+    .finite()
+    .describe("Non-negative unit cost in company base currency."),
+  comment: z.string().trim().max(500).nullish(),
+  dimensions: z.array(migrationDimensionTagValidator).max(32).optional(),
+  supportingReferences: z
+    .array(migrationSupportingRefValidator)
+    .max(32)
+    .optional()
+});
+
+export type OpeningInventoryLayerRowInput = z.infer<
+  typeof openingInventoryLayerRowValidator
+>;
+
+export const importOpeningLayersValidator = z.object({
+  ...openingMigrationFields(
+    "Optional planned cutover date (YYYY-MM-DD); every layer postingDate must precede it."
+  ),
+  rows: z
+    .array(openingInventoryLayerRowValidator)
+    .describe(
+      "1 to 500 opening inventory cost layers per batch (max 1 MiB payload); input order breaks same-day ties."
+    )
+});
+
+export type ImportOpeningLayersInput = z.infer<
+  typeof importOpeningLayersValidator
+>;

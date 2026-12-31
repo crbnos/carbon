@@ -4,17 +4,24 @@
 
 import type { TermId } from "@carbon/content/glossary";
 import { Permissions } from "@carbon/database/access";
+import {
+  defaultAccountError,
+  isFeatureAccountDefault,
+  VALIDATED_DEFAULTS
+} from "@carbon/database/account-import";
 import { downloadCsv } from "@carbon/files/csv";
 import { ValidatedForm } from "@carbon/form";
 import {
   Badge,
   Button,
+  type ComboboxOption,
   Heading,
   HStack,
   IconButton,
   LabelWithHelp,
   useCloseRoute
 } from "@carbon/react";
+import { indexBy } from "@carbon/utils/arrays";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useMemo, useState } from "react";
 import { LuDownload } from "react-icons/lu";
@@ -376,7 +383,7 @@ export function useAccountDefaultGroups(): CategoryGroup[] {
       {
         id: "revenue",
         title: t`Sales & Revenue`,
-        description: t`Default accounts for sales and income`,
+        description: t`Choose different Revenue posting accounts for Sales and Shipping Revenue.`,
         fields: [
           {
             name: "salesAccount",
@@ -660,10 +667,16 @@ const AccountDefaultsForm = ({
   );
   const categoryGroups = useAccountDefaultGroups();
 
-  const accountOptions: Record<
-    BadgeType,
-    { value: string; label: string | JSX.Element }[]
-  > = useMemo(() => {
+  const accountsById = useMemo(
+    () =>
+      indexBy(
+        [...balanceSheetAccounts, ...incomeStatementAccounts],
+        (account) => account.id
+      ),
+    [balanceSheetAccounts, incomeStatementAccounts]
+  );
+
+  const accountOptions = useMemo(() => {
     const toOption = (c: AccountListItem) => ({
       value: c.id,
       label: (
@@ -677,26 +690,55 @@ const AccountDefaultsForm = ({
     });
     const byClass = (accounts: AccountListItem[], accountClass: BadgeType) =>
       accounts.filter((c) => c.class === accountClass).map(toOption);
+    const byRole = new Map<string, ComboboxOption[]>();
+    for (const role of VALIDATED_DEFAULTS) {
+      const accounts =
+        role === "salesAccount" || role === "salesShippingRevenueAccount"
+          ? incomeStatementAccounts
+          : balanceSheetAccounts;
+      const options: ComboboxOption[] = accounts
+        .filter(
+          (account) =>
+            !defaultAccountError(role, account, account.id === salesAccount)
+        )
+        .map(toOption);
+      // A legacy mapping must stay visible and submit unchanged on unrelated edits.
+      const currentId = initialValues[role];
+      const conflictsWithNewSales =
+        role === "salesShippingRevenueAccount" &&
+        currentId === salesAccount &&
+        salesAccount !== initialValues.salesAccount;
+      if (
+        currentId &&
+        !conflictsWithNewSales &&
+        !options.some((option) => option.value === currentId)
+      ) {
+        const current = accountsById.get(currentId);
+        options.unshift({
+          value: currentId,
+          label: current ? toOption(current).label : t`Unavailable account`,
+          helper: t`Needs review`
+        });
+      }
+      byRole.set(role, options);
+    }
 
     return {
+      byRole,
       Asset: byClass(balanceSheetAccounts, "Asset"),
       Liability: byClass(balanceSheetAccounts, "Liability"),
       Equity: byClass(balanceSheetAccounts, "Equity"),
       Revenue: byClass(incomeStatementAccounts, "Revenue"),
       Expense: byClass(incomeStatementAccounts, "Expense")
     };
-  }, [incomeStatementAccounts, balanceSheetAccounts]);
-
-  const accountsById = useMemo(() => {
-    const map = new Map<string, AccountListItem>();
-    for (const account of [
-      ...balanceSheetAccounts,
-      ...incomeStatementAccounts
-    ]) {
-      map.set(account.id, account);
-    }
-    return map;
-  }, [balanceSheetAccounts, incomeStatementAccounts]);
+  }, [
+    incomeStatementAccounts,
+    balanceSheetAccounts,
+    accountsById,
+    initialValues,
+    salesAccount,
+    t
+  ]);
 
   // Export every default-account slot with its category and the GL account it is
   // currently mapped to (from the saved defaults). Built from the same
@@ -785,7 +827,7 @@ const AccountDefaultsForm = ({
                   >
                     <div className="flex items-start justify-between gap-4 max-md:flex-col max-md:items-stretch max-md:gap-2">
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
                           <h3 className="text-sm font-medium text-foreground">
                             {field.termId ? (
                               <LabelWithHelp
@@ -801,6 +843,11 @@ const AccountDefaultsForm = ({
                           <Badge variant={badgeColors[field.badgeType]}>
                             {field.badgeType}
                           </Badge>
+                          {isFeatureAccountDefault(field.name) && (
+                            <Badge variant="secondary">
+                              <Trans>Optional until used</Trans>
+                            </Badge>
+                          )}
                         </div>
                         <p className="text-xs text-muted-foreground">
                           {field.description}
@@ -810,11 +857,8 @@ const AccountDefaultsForm = ({
                         <Combobox
                           name={field.name}
                           options={
-                            field.name === "salesShippingRevenueAccount"
-                              ? accountOptions.Revenue.filter(
-                                  (account) => account.value !== salesAccount
-                                )
-                              : accountOptions[field.badgeType]
+                            accountOptions.byRole.get(field.name) ??
+                            accountOptions[field.badgeType]
                           }
                           onChange={
                             field.name === "salesAccount"

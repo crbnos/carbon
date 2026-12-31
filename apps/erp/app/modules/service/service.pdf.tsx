@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
+import { sumDecimals } from "@carbon/database/precision";
 import type { ServiceJobEstimate } from "@carbon/documents/pdf";
 import { ensureFont, ServiceJobEstimatePDF } from "@carbon/documents/pdf";
 import type { DocumentEdit, ValueCollector } from "@carbon/documents/template";
@@ -12,7 +13,7 @@ import { getPrintedDocument } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import {
-  DEFAULT_CURRENCY_DECIMALS,
+  cldrCurrencyDecimals,
   formatMoney,
   formatQuantity,
   rateFormatOptions
@@ -94,7 +95,8 @@ export async function renderServiceJobEstimatePdf(
   ]);
 
   const currencyCode = company.data.baseCurrencyCode;
-  const decimals = currency.data?.decimalPlaces ?? DEFAULT_CURRENCY_DECIMALS;
+  const decimals =
+    currency.data?.decimalPlaces ?? cldrCurrencyDecimals(currencyCode);
   const money = (value: number) =>
     formatMoney(value, numberLocale(formats), currencyCode, decimals);
   // A unit price is a rate: it keeps the digits past the currency's own.
@@ -148,7 +150,7 @@ export async function renderServiceJobEstimatePdf(
       amount: money(line.amount),
       isLabor: line.isLabor
     })),
-    total: money(priced.reduce((sum, line) => sum + line.amount, 0))
+    total: money(sumDecimals(priced.map((line) => line.amount)))
   };
 
   await ensureFont(template.settings.fontFamily);

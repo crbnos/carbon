@@ -95,6 +95,8 @@ export type ReliefChild = {
 
 export type ReliefLayer = {
   id: string;
+  /** Dated layers enter the replay in posting-date order, as in calculateCOGS. */
+  postingDate?: string;
   quantity: number;
   cost: number;
   remainingQuantity: number;
@@ -188,9 +190,9 @@ export type ReliefEvent =
     };
 
 /**
- * Runs `events` in order, as successive `calculateCOGS` calls would: a layer
- * event opens a layer at its own remaining quantity (newest of its item), a
- * relief event relieves its item's open layers with `relieveLayers`. Returns
+ * Runs `events` in order, as successive `calculateCOGS` calls would. A new
+ * layer takes its place by posting date among the layers already open. A
+ * backdated layer can therefore only affect subsequent reliefs. Returns
  * each relief's cost (rounded) by key, the remaining quantity (rounded)
  * of every layer and child the events opened, and the cost of every layer
  * that took it from a relief (`costOf`).
@@ -230,9 +232,15 @@ export function replayReliefs({
         layer.cost = round((reliefCost * layer.quantity) / reliefQuantity);
         layerCostById.set(layer.id, layer.cost);
       }
-      const layers = open.get(event.itemId);
-      if (layers) layers.push(layer);
-      else open.set(event.itemId, [layer]);
+      const layers = open.get(event.itemId) ?? [];
+      const { postingDate } = layer;
+      const index = postingDate
+        ? layers.findLastIndex(
+            (other) => (other.postingDate ?? "") <= postingDate
+          ) + 1
+        : layers.length;
+      layers.splice(index, 0, layer);
+      open.set(event.itemId, layers);
       remainingById.set(layer.id, layer.remainingQuantity);
       for (const child of layer.children) {
         remainingById.set(child.id, child.remainingQuantity);
@@ -268,6 +276,14 @@ export function replayReliefs({
     }
     for (const [id, quantity] of result.remaining) {
       remainingById.set(id, quantity);
+    }
+    // A cutover can replay years of sales. Keep exhausted layers in the
+    // result without scanning them again on every later sale.
+    if (result.remaining.size > 0) {
+      open.set(
+        event.itemId,
+        layers.filter((layer) => layer.remainingQuantity > EPSILON)
+      );
     }
   }
   for (const [id, quantity] of remainingById) {

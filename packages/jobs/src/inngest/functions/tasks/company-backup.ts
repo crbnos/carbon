@@ -7,6 +7,11 @@ import { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { createGunzip, createGzip } from "node:zlib";
 import type { KyselyDatabase } from "@carbon/database/client";
+import {
+  CUTOVER_ACTIVATION_ENTITY_TYPE,
+  CUTOVER_ACTIVATION_INTEGRATION,
+  parseMigrationIntegrationKey
+} from "@carbon/database/migration-batch";
 import { getCompanyPrivateBucket } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -17,9 +22,9 @@ import {
   type Catalog,
   type ColumnInfo,
   type CompatibilityFinding,
+  KEPT_SECRET_TABLES,
   type Manifest,
   reportBackupCompatibility,
-  SECRET_TABLES,
   type TableInfo
 } from "../../../backups/schema";
 import { buildScopeFilter, mapWithConcurrency } from "../../../backups/scope";
@@ -158,8 +163,8 @@ export function rewriteStoragePath(
 
 /**
  * The company's access and identity: memberships, employees, roles, every
- * grant (`permission`: roles, people and API keys), invites and integration
- * state. They belong to the source company's users.
+ * grant (`permission`: roles, people and API keys) and invites. They belong to
+ * the source company's users.
  *
  * In `reseed` mode they are skipped: none of those users come along, so a copy
  * grants nothing, and the importing company already has its admin membership
@@ -178,13 +183,17 @@ const ACCESS_TABLES = [
   // TRANSITIONAL(#1958): the old grant table, until it is dropped.
   "employeeTypePermission",
   "permission",
-  "invite",
-  "externalIntegrationMapping"
+  "invite"
 ];
 
 export const RESEED_SKIPPED_TABLES = [...ACCESS_TABLES];
 
-export const IN_PLACE_SKIPPED_TABLES = new Set(ACCESS_TABLES);
+export const IN_PLACE_SKIPPED_TABLES = new Set([
+  ...ACCESS_TABLES,
+  "externalIntegrationMapping"
+]);
+
+export const BANK_FEED_MAPPING_TYPES = ["bankFeedConnection", "bankFeed"];
 
 /** Integration key for the in-place restore marker (holds the snapshot path). */
 export const RESTORE_INTEGRATION = "company-restore";
@@ -193,6 +202,32 @@ export type CompanyBackup = {
   manifest: Manifest;
   data: Record<string, Record<string, unknown>[]>;
 };
+
+/** Migration provenance follows the books. Never import live bank account links. */
+export function withMigrationMappingsOnly(
+  backup: CompanyBackup,
+  targetCompanyId: string
+): CompanyBackup {
+  const mappings = backup.data.externalIntegrationMapping ?? [];
+  const provenance = mappings.filter(
+    (row) =>
+      row.companyId === backup.manifest.sourceCompanyId &&
+      !(
+        typeof row.entityType === "string" &&
+        BANK_FEED_MAPPING_TYPES.includes(row.entityType)
+      ) &&
+      typeof row.integration === "string" &&
+      (parseMigrationIntegrationKey(row.integration) ||
+        // An activation retry returns IDs and a request digest for the original company.
+        (targetCompanyId === backup.manifest.sourceCompanyId &&
+          row.integration === CUTOVER_ACTIVATION_INTEGRATION &&
+          row.entityType === CUTOVER_ACTIVATION_ENTITY_TYPE))
+  );
+  return {
+    ...backup,
+    data: { ...backup.data, externalIntegrationMapping: provenance }
+  };
+}
 
 // ── File-per-table layout ──────────────────────────────────────────────────
 // A backup is a folder `exports/<name>/` of small objects (each under the bucket
@@ -469,6 +504,8 @@ export async function filterUnpopulated(
 ): Promise<TableInfo[]> {
   const isEmpty = await Promise.all(
     tables.map(async (t) => {
+      // The integration marker for an ongoing import does not populate the books.
+      if (t.name === "externalIntegrationMapping") return true;
       const result = await sql<{ present: boolean }>`
         SELECT EXISTS(
           SELECT 1 FROM ${sql.id(t.name)}
@@ -542,7 +579,7 @@ export function selectWipeableTables(
   catalog: Catalog,
   opts: { includeGroup?: boolean } = {}
 ): TableInfo[] {
-  const skip = new Set([...SECRET_TABLES, ...IN_PLACE_SKIPPED_TABLES]);
+  const skip = new Set([...KEPT_SECRET_TABLES, ...IN_PLACE_SKIPPED_TABLES]);
   return catalog.tables.filter(
     (t) =>
       !skip.has(t.name) &&
@@ -569,7 +606,7 @@ export function assertWipeSafe(
   const wipeable = new Set(
     selectWipeableTables(catalog, { includeGroup: true }).map((t) => t.name)
   );
-  const kept = new Set([...IN_PLACE_SKIPPED_TABLES, ...SECRET_TABLES]);
+  const kept = new Set([...IN_PLACE_SKIPPED_TABLES, ...KEPT_SECRET_TABLES]);
   for (const table of catalog.tables) {
     if (!kept.has(table.name)) continue;
     const colByName = new Map(table.columns.map((c) => [c.name, c]));

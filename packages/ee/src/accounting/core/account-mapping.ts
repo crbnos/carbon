@@ -386,6 +386,50 @@ export async function upsertAccountMappings(
 }
 
 /**
+ * Remove an integration's mappings of these Carbon accounts, so they read as
+ * unmapped: a record that posts to one stops with a warning until the account
+ * is mapped and the record retried.
+ *
+ * @remarks
+ * Each entry names the provider account the mapping was read as, and is
+ * removed only while it still holds it. `changed` lists the accounts mapped
+ * to another provider account since; an account in neither list was already
+ * unmapped.
+ */
+export async function clearAccountMappings(
+  db: Db,
+  args: {
+    companyId: string;
+    integration: string;
+    accounts: { accountId: string; externalId: string }[];
+  }
+): Promise<{
+  data: { cleared: string[]; changed: string[] } | null;
+  error: string | null;
+}> {
+  if (args.accounts.length === 0) {
+    return { data: { cleared: [], changed: [] }, error: null };
+  }
+
+  try {
+    const { removed, changed } = await createMappingService(
+      db,
+      args.companyId
+    ).unlinkIfUnchanged(
+      ACCOUNT_MAPPING_ENTITY_TYPE,
+      args.accounts.map(({ accountId, externalId }) => ({
+        entityId: accountId,
+        externalId
+      })),
+      args.integration
+    );
+    return { data: { cleared: removed, changed }, error: null };
+  } catch (err) {
+    return { data: null, error: toErrorMessage(err) };
+  }
+}
+
+/**
  * The Carbon account ids referenced by the company's accountDefault row —
  * the complete set of accounts automated postings run through, and the only
  * accounts the mapping tab manages. Loads the row and collects every

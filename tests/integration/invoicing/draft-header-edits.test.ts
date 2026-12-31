@@ -260,7 +260,15 @@ describe.each([
       async () => edit(caller, company)
     );
 
-    expect(edited).toBeRefused({ category: "rule", message });
+    // A payment that changed after validation already has a stale-edit response.
+    expect(edited).toBeRefused(
+      table === "payment"
+        ? {
+            category: "conflict",
+            message: "The payment changed. Reload it before saving."
+          }
+        : { category: "rule", message }
+    );
     expect(await readHeader(company, table)).toEqual({
       ...before,
       status: "Posted",

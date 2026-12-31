@@ -6,7 +6,13 @@ import type { Database } from "@carbon/database";
 import { Constants } from "@carbon/database";
 import type { GateLevel } from "@carbon/database/access";
 import { Permissions } from "@carbon/database/access";
+import {
+  classOfAccountType,
+  incomeBalanceOf
+} from "@carbon/database/account-import";
+import { CASH_FLOW_CATEGORIES } from "@carbon/database/cash-flow";
 import { isReportDate, postingYearRefusal } from "@carbon/utils/accounting";
+import { isValidIban, isValidSwiftBic } from "@carbon/utils/bank";
 import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -14,7 +20,291 @@ import {
   itemLedgerDocumentTypes,
   itemLedgerTypes
 } from "~/modules/inventory/inventory.models";
-import { months } from "~/modules/shared/shared.models";
+import {
+  customFieldValues,
+  months,
+  migrationBatchFields
+} from "~/modules/shared/shared.models";
+
+const bankCurrency = z.string().trim().length(3).toUpperCase();
+const bankDate = z.iso.date().refine(isReportDate, "Invalid posting date");
+
+export const bankAccountInput = z.object({
+  id: z.string().min(1).optional(),
+  glAccountId: z.string().min(1),
+  name: z.string().trim().min(1).max(200),
+  currencyCode: bankCurrency,
+  institutionName: z.string().trim().max(200).nullish(),
+  accountNumberLast4: z
+    .string()
+    .regex(/^\d{4}$/)
+    .nullish(),
+  iban: z.string().trim().refine(isValidIban, "Invalid IBAN").nullish(),
+  swiftBic: z.string().trim().refine(isValidSwiftBic, "Invalid BIC").nullish(),
+  openingStatementDate: bankDate,
+  openingStatementBalance: z.number(),
+  reconciliationRequired: z.boolean().optional()
+});
+
+export const bankAccountFormValidator = bankAccountInput
+  .omit({ id: true, iban: true, swiftBic: true })
+  .extend({
+    institutionName: zfd
+      .text(bankAccountInput.shape.institutionName)
+      .transform((value) => value || null),
+    accountNumberLast4: zfd
+      .text(bankAccountInput.shape.accountNumberLast4)
+      .transform((value) => value ?? null),
+    openingStatementBalance: zfd.numeric(
+      bankAccountInput.shape.openingStatementBalance
+    ),
+    reconciliationRequired: zfd.checkbox()
+  });
+
+const bankFeedId = z.string().trim().min(1).max(512);
+const bankFeedMapping = z.object({
+  connectionId: bankFeedId,
+  accountRef: bankFeedId,
+  bankAccountId: bankFeedId,
+  startDate: bankDate
+});
+
+export const bankFeedAction = z.discriminatedUnion("intent", [
+  z.object({ intent: z.literal("link"), connectionId: bankFeedId.optional() }),
+  z.object({
+    intent: z.literal("exchange"),
+    publicToken: z.string().min(1).max(2048)
+  }),
+  z.object({
+    intent: z.literal(["repair", "accounts", "disconnect"]),
+    connectionId: bankFeedId
+  }),
+  bankFeedMapping.extend({ intent: z.literal("preview") }),
+  bankFeedMapping.extend({
+    intent: z.literal("connect"),
+    previewKey: bankFeedId
+  }),
+  z.object({ intent: z.literal(["sync", "unlink"]), feedId: bankFeedId }),
+  z.object({
+    intent: z.literal("resolve"),
+    reviewId: bankFeedId,
+    resolution: z.string().trim().min(1).max(1000)
+  })
+]);
+
+export function bankFeedGate(
+  intent: "view" | z.infer<typeof bankFeedAction>["intent"]
+) {
+  const reconciliation = Permissions.Accounting.BankReconciliation;
+  const level =
+    intent === "view"
+      ? reconciliation.View
+      : intent === "resolve" || intent === "unlink" || intent === "disconnect"
+        ? reconciliation.Full
+        : reconciliation.Create;
+  return Permissions.all(
+    Permissions.Accounting.CompanyBankAccounts.View,
+    level
+  );
+}
+
+/** Overlapping feeds need stable IDs to distinguish two identical charges
+ * split across calls. File imports can use occurrence order. */
+export const bankStatementLinesInput = z.object({
+  bankAccountId: z.string().min(1),
+  dryRun: z.boolean(),
+  lines: z
+    .array(
+      z.object({
+        externalId: z
+          .string()
+          .trim()
+          .min(1)
+          .max(512)
+          .refine(
+            (id) => !/^(NONREF|NOTPROVIDED|N\/A)$/i.test(id),
+            "A stable transaction ID is required"
+          ),
+        transactionDate: bankDate,
+        valueDate: bankDate.nullish(),
+        amount: z.number(),
+        currencyCode: bankCurrency,
+        counterpartyName: z.string().trim().max(500).nullish(),
+        memo: z.string().trim().max(4096).nullish(),
+        reference: z.string().trim().max(512).nullish(),
+        checkNumber: z.string().trim().max(128).nullish()
+      })
+    )
+    .min(1)
+    .max(500)
+});
+
+const statementColumn = z.string().trim().min(1).max(200);
+export const bankStatementFileInput = z.object({
+  bankAccountId: z.string().min(1),
+  format: z.enum(Constants.public.Enums.bankStatementFormat).exclude(["API"]),
+  content: z
+    .string()
+    .min(1)
+    .max(2 * 1024 * 1024),
+  dryRun: z.boolean(),
+  csvMapping: z
+    .object({
+      dateColumn: statementColumn,
+      amountColumn: statementColumn,
+      externalIdColumn: statementColumn.optional(),
+      descriptionColumn: statementColumn.optional(),
+      currencyColumn: statementColumn.optional(),
+      accountNumberColumn: statementColumn.optional(),
+      checkNumberColumn: statementColumn.optional(),
+      referenceColumn: statementColumn.optional(),
+      amountSignConvention: z.enum(["standard", "inverted"]).optional(),
+      dateFormat: z.enum(["ISO", "MDY", "DMY"]).optional()
+    })
+    .optional()
+});
+
+export const undoBankStatementGate = Permissions.all(
+  Permissions.Accounting.BankReconciliation.Full,
+  Permissions.Accounting.CompanyBankAccounts.View
+);
+
+export const bankStatementImportKey = z.object({
+  bankAccountId: bankStatementFileInput.shape.bankAccountId,
+  bankStatementId: z.string().min(1)
+});
+
+const csvColumns = bankStatementFileInput.shape.csvMapping.unwrap();
+export const bankStatementFormValidator = bankStatementFileInput
+  .omit({ dryRun: true })
+  .extend({
+    intent: z.enum(["preview", "import"]),
+    reviewed: zfd.checkbox(),
+    csvMapping: csvColumns
+      .extend({
+        externalIdColumn: zfd.text(csvColumns.shape.externalIdColumn),
+        descriptionColumn: zfd.text(csvColumns.shape.descriptionColumn),
+        currencyColumn: zfd.text(csvColumns.shape.currencyColumn),
+        accountNumberColumn: zfd.text(csvColumns.shape.accountNumberColumn),
+        checkNumberColumn: zfd.text(csvColumns.shape.checkNumberColumn),
+        referenceColumn: zfd.text(csvColumns.shape.referenceColumn)
+      })
+      .optional()
+  })
+  .refine(({ intent, reviewed }) => intent === "preview" || reviewed, {
+    path: ["reviewed"],
+    message: "Review the account and transactions before importing."
+  });
+
+export const newBankReconciliationInput = z.object({
+  bankAccountId: z.string().min(1),
+  statementDate: bankDate,
+  endingStatementBalance: z.number()
+});
+
+export const bankReconciliationInput = z.object({
+  bankAccountId: z.string().min(1),
+  id: z.string().min(1)
+});
+
+export const bankBalanceCorrectionInput = bankReconciliationInput.extend({
+  expectedEndingStatementBalance: z.number(),
+  endingStatementBalance: z.number(),
+  statementReference: z
+    .string()
+    .trim()
+    .min(1, "Enter the statement reference.")
+    .max(200, "Use up to 200 characters for the statement reference."),
+  reason: z
+    .string()
+    .trim()
+    .min(1, "Enter the reason for the correction.")
+    .max(500, "Use up to 500 characters for the reason.")
+});
+
+export const bankBalanceCorrectionFormValidator = bankBalanceCorrectionInput
+  .omit({ id: true })
+  .extend({
+    expectedEndingStatementBalance: zfd.numeric(z.number()),
+    endingStatementBalance: zfd.numeric(
+      z.number({ error: "Enter the corrected ending balance." })
+    )
+  });
+
+// An opening selection has to explain the entire difference in one operation.
+// Postgres receives one array for the read and bounded batches for the writes.
+const openingLineIds = z
+  .array(z.string().min(1))
+  .refine((ids) => new Set(ids).size === ids.length, "Select each line once.");
+const bankLineIds = openingLineIds.min(1).max(500);
+export const bankMatchInput = bankReconciliationInput.extend({
+  statementLineIds: bankLineIds,
+  journalLineIds: bankLineIds
+});
+
+const openingBankItem = bankStatementLinesInput.shape.lines.element
+  .pick({
+    externalId: true,
+    transactionDate: true,
+    amount: true,
+    reference: true,
+    checkNumber: true
+  })
+  .extend({ description: z.string().trim().min(1).max(500) });
+
+export const openingBankItemsInput = z
+  .object({
+    bankAccountId: bankReconciliationInput.shape.bankAccountId,
+    dryRun: z.boolean(),
+    items: z.array(openingBankItem).max(500).optional(),
+    replaceStagedItems: z.boolean().optional(),
+    journalLineIds: openingLineIds.optional(),
+    expectedJournalLineIds: openingLineIds.min(1).optional()
+  })
+  .refine(
+    (input) => !!input.items !== !!input.journalLineIds,
+    "Provide either imported items or existing ledger lines."
+  )
+  .refine(
+    (input) =>
+      input.replaceStagedItems ? !!input.items : input.items?.length !== 0,
+    "Only an explicit replacement can clear staged opening items."
+  )
+  .refine(
+    (input) =>
+      input.expectedJournalLineIds
+        ? !!input.journalLineIds
+        : input.journalLineIds?.length !== 0,
+    "Only a replacement can clear an existing ledger selection."
+  );
+
+export const bankReconciliationDetailInput = bankReconciliationInput.extend({
+  openingPage: z.number().int().min(1).max(100000).optional(),
+  includeSuggestions: z.boolean().optional()
+});
+
+export const bankReconciliationFormValidator =
+  newBankReconciliationInput.extend({
+    endingStatementBalance: zfd.numeric(
+      newBankReconciliationInput.shape.endingStatementBalance
+    )
+  });
+
+export const bankReconciliationKeyValidator = bankReconciliationInput.omit({
+  id: true
+});
+export const bankMatchFormValidator = bankReconciliationKeyValidator.extend({
+  statementLineIds: zfd.repeatable(bankLineIds),
+  journalLineIds: zfd.repeatable(bankLineIds)
+});
+export const openingBankItemsFormValidator =
+  bankReconciliationKeyValidator.extend({
+    journalLineIds: zfd.repeatable(openingLineIds),
+    expectedJournalLineIds: zfd.repeatable(openingLineIds.min(1)).optional()
+  });
+export const bankUnmatchFormValidator = bankReconciliationKeyValidator.extend({
+  matchId: z.string().min(1)
+});
 
 export const macrsPropertyClasses = [
   "3",
@@ -60,36 +350,8 @@ export const elementsOfCost = [
   "Travel"
 ] as const satisfies readonly Database["public"]["Enums"]["elementOfCost"][];
 
-export const accountTypes = [
-  "Bank",
-  "Cash",
-  "Accounts Receivable",
-  "Accounts Payable",
-  "Inventory",
-  "Fixed Asset",
-  "Accumulated Depreciation",
-  "Other Current Asset",
-  "Other Asset",
-  "Other Current Liability",
-  "Credit Card",
-  "Long Term Liability",
-  "Equity - No Close",
-  "Equity - Close",
-  "Retained Earnings",
-  "Income",
-  "Cost of Goods Sold",
-  "Expense",
-  "Other Income",
-  "Other Expense",
-  "Tax",
-  "Investments"
-] as const;
-
-export const consolidatedRateTypes = [
-  "Average",
-  "Current",
-  "Historical"
-] as const;
+export const accountTypes = Constants.public.Enums.accountType;
+export const consolidatedRateTypes = Constants.public.Enums.glConsolidatedRate;
 
 const costLedgerTypes = [
   "Direct Cost",
@@ -108,17 +370,8 @@ export const journalLineDocumentType = [
   "Return Order"
 ] as const;
 
-export const incomeBalanceTypes = [
-  "Balance Sheet",
-  "Income Statement"
-] as const;
-export const accountClassTypes = [
-  "Asset",
-  "Liability",
-  "Equity",
-  "Revenue",
-  "Expense"
-] as const;
+export const incomeBalanceTypes = Constants.public.Enums.glIncomeBalance;
+export const accountClassTypes = Constants.public.Enums.glAccountClass;
 
 export const financialReportColumns = ["month", "quarter", "year"] as const;
 
@@ -413,30 +666,17 @@ export const groupAccountValidator = z
       error: "Class is required"
     })
   })
-  .refine(
-    (data) => {
-      if (["Asset", "Liability", "Equity"].includes(data.class)) {
-        return data.incomeBalance === "Balance Sheet";
-      }
-      return true;
-    },
-    {
-      message: "Asset, Liability and Equity are Balance Sheet accounts",
-      path: ["class"]
-    }
-  )
-  .refine(
-    (data) => {
-      if (["Revenue", "Expense"].includes(data.class)) {
-        return data.incomeBalance === "Income Statement";
-      }
-      return true;
-    },
-    {
-      message: "Revenue and Expense are Income Statement accounts",
-      path: ["class"]
-    }
-  );
+  .superRefine((account, ctx) => {
+    if (accountClassMatchesIncomeBalance(account)) return;
+    ctx.addIssue({
+      code: "custom",
+      path: ["class"],
+      message:
+        incomeBalanceOf(account.class) === "Balance Sheet"
+          ? "Asset, Liability and Equity are Balance Sheet accounts"
+          : "Revenue and Expense are Income Statement accounts"
+    });
+  });
 
 export const moveAccountValidator = z.object({
   id: z.string().min(1),
@@ -446,78 +686,89 @@ export const moveAccountValidator = z.object({
 /** Asset, Liability and Equity are Balance Sheet accounts; Revenue and
  *  Expense are Income Statement accounts. */
 export function accountClassMatchesIncomeBalance(account: {
-  class: string;
+  class: (typeof accountClassTypes)[number];
   incomeBalance: string;
 }) {
-  return (
-    account.incomeBalance ===
-    (["Revenue", "Expense"].includes(account.class)
-      ? "Income Statement"
-      : "Balance Sheet")
-  );
+  return account.incomeBalance === incomeBalanceOf(account.class);
 }
 
-export const accountValidator = z
-  .object({
-    id: zfd.text(z.string().optional()),
-    number: z.string().min(1, { message: "Number is required" }).nullish(),
-    name: z.string().trim().min(1, { message: "Name is required" }),
-    parentId: zfd.text(z.string().optional()),
-    isGroup: zfd.checkbox(),
-    accountType: z
-      .enum(accountTypes, {
-        error: "Account type is required"
-      })
-      .optional(),
-    incomeBalance: z.enum(incomeBalanceTypes, {
-      error: "Income balance is required"
-    }),
-    class: z.enum(accountClassTypes, {
-      error: "Class is required"
-    }),
+/** The form sends "" to clear. An omitted field keeps the stored override. */
+export const cashFlowCategoryInput = z
+  .enum(CASH_FLOW_CATEGORIES)
+  .or(z.literal("").transform(() => null))
+  .nullish();
+
+function checkAccountFields(
+  account: {
+    accountType?: (typeof accountTypes)[number];
+    class: string;
+    cashFlowCategory?: string | null;
+    incomeBalance: string;
+    isGroup?: boolean;
+  },
+  ctx: z.RefinementCtx
+) {
+  if (
+    !account.isGroup &&
+    account.accountType &&
+    classOfAccountType(account.accountType) !== account.class
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["accountType"],
+      message: "Choose an account type that matches the account class"
+    });
+  }
+  if (
+    account.cashFlowCategory &&
+    (account.isGroup || account.incomeBalance !== "Balance Sheet")
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["cashFlowCategory"],
+      message:
+        "Only balance sheet posting accounts can have a cash flow category"
+    });
+  }
+}
+
+export const accountWriteInput = z
+  .looseObject({
+    number: z.string().min(1).nullable().optional(),
+    name: z.string().min(1),
+    parentId: z.string().optional(),
+    isGroup: z.boolean().optional(),
+    accountType: z.enum(accountTypes).optional(),
+    incomeBalance: z.enum(incomeBalanceTypes),
+    class: z.enum(accountClassTypes),
     consolidatedRate: z.enum(consolidatedRateTypes),
+    cashFlowCategory: cashFlowCategoryInput,
+    customFields: customFieldValues.optional()
+  })
+  .superRefine(checkAccountFields)
+  .refine(accountClassMatchesIncomeBalance, {
+    message:
+      "Asset, Liability and Equity are Balance Sheet accounts. Revenue and Expense are Income Statement accounts",
+    path: ["class"]
+  });
+
+export const accountValidator = groupAccountValidator
+  .safeExtend({
+    number: z.string().min(1, { message: "Number is required" }).nullish(),
+    isGroup: zfd.checkbox(),
+    consolidatedRate: z.enum(consolidatedRateTypes),
+    cashFlowCategory: cashFlowCategoryInput,
     // Empty keeps the stored value; a new account takes the column default,
     // Allowable.
     allowability: zfd.text(z.enum(accountAllowabilities).optional()),
     unallowableReason: zfd.text(z.string().trim().optional()),
     elementOfCost: zfd.text(z.enum(elementsOfCost).optional())
   })
-  .refine(
-    (data) => {
-      if (["Asset", "Liability", "Equity"].includes(data.class)) {
-        return data.incomeBalance === "Balance Sheet";
-      }
-      return true;
-    },
-    {
-      message: "Asset, Liability and Equity are Balance Sheet accounts",
-      path: ["class"]
-    }
-  )
-  .refine(
-    (data) => {
-      if (["Revenue", "Expense"].includes(data.class)) {
-        return data.incomeBalance === "Income Statement";
-      }
-      return true;
-    },
-    {
-      message: "Revenue and Expense are Income Statement accounts",
-      path: ["class"]
-    }
-  )
-  .refine(
-    (data) => {
-      if (!data.isGroup) {
-        return !!data.accountType;
-      }
-      return true;
-    },
-    {
-      message: "Account type is required for ledger accounts",
-      path: ["accountType"]
-    }
-  );
+  .superRefine(checkAccountFields)
+  .refine((account) => account.isGroup || !!account.accountType, {
+    message: "Account type is required for ledger accounts",
+    path: ["accountType"]
+  });
 
 export const fiscalYearSettingsValidator = z.object({
   startMonth: z.enum(months, {
@@ -696,9 +947,7 @@ export const defaultIncomeAcountValidator = z.object({
     message: "Maintenance account is required"
   }),
   projectExpenseAccount: z.string().optional(),
-  warrantyExpenseAccount: z.string().min(1, {
-    message: "Warranty expense account is required"
-  }),
+  warrantyExpenseAccount: z.string().optional(),
   costOfServiceAccount: z.string().optional(),
   serviceRevenueAccount: z.string().optional(),
   assetDepreciationExpenseAccount: z.string().min(1, {
@@ -859,6 +1108,7 @@ export const intercompanyTransactionValidator = z
 export const journalEntrySourceTypes = [
   "Manual",
   "Opening Balance",
+  "Historical",
   "Purchase Receipt",
   "Purchase Invoice",
   "Purchase Return",
@@ -1679,3 +1929,177 @@ export const taxRegistrationValidator = z
     (r) => endOnOrAfterStart(r.effectiveDate, r.endDate),
     registrationDatesInOrder
   );
+
+// ── Historical Bulk Migration & Cutover API Validators ──────────────────────
+
+const migrationSha256Pattern = /^[a-f0-9]{64}$/;
+const isoDateString = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected an ISO YYYY-MM-DD calendar date");
+
+const migrationBatchEnvelopeFields = {
+  ...migrationBatchFields,
+  dryRun: z
+    .boolean()
+    .describe(
+      "True for a side-effect-free preview returning row dispositions, warnings, and confirmationToken; false to commit atomically."
+    )
+};
+
+const migrationRowProvenanceFields = {
+  externalId: z.string().trim().min(1).max(256),
+  sourceObjectType: z.string().trim().min(1).max(128).optional(),
+  parentExternalId: z.string().trim().min(1).max(256).optional(),
+  sourceRevision: z.string().trim().min(1).max(128).optional(),
+  payloadDigest: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(
+      migrationSha256Pattern,
+      "payloadDigest must be a 64-char SHA-256 hex"
+    )
+    .optional(),
+  allowDuplicateExternalId: z.boolean().optional(),
+  crosswalkKey: z.string().trim().min(1).max(128).optional(),
+  originalDate: isoDateString.optional(),
+  period: z.string().trim().min(1).max(32).optional(),
+  currencyCode: z.string().trim().length(3).toUpperCase().optional(),
+  exchangeRate: z.number().positive().finite().optional(),
+  supportingReferences: z
+    .array(
+      z.object({
+        refType: z.string().trim().min(1).max(64),
+        refId: z.string().trim().min(1).max(256),
+        label: z.string().trim().max(256).optional()
+      })
+    )
+    .max(32)
+    .optional()
+};
+
+export const historicalJournalLineDimensionInput = z.object({
+  dimensionId: z.string().trim().min(1).optional(),
+  valueId: z.string().trim().min(1).optional(),
+  dimensionKey: z.string().trim().min(1).max(128).optional(),
+  valueKey: z.string().trim().min(1).max(128).optional()
+});
+
+export const historicalJournalLineInput = z.object({
+  accountId: z.string().trim().min(1).optional(),
+  accountNumber: z.string().trim().min(1).max(64).optional(),
+  debit: z.number().min(0).finite().optional().default(0),
+  credit: z.number().min(0).finite().optional().default(0),
+  description: z.string().trim().max(500).nullish(),
+  externalDocumentId: z.string().trim().max(256).nullish(),
+  quantity: z.number().finite().optional().default(0),
+  dimensions: z.array(historicalJournalLineDimensionInput).max(32).optional()
+});
+
+export const historicalJournalRowInput = z.object({
+  ...migrationRowProvenanceFields,
+  postingDate: isoDateString,
+  description: z.string().trim().min(1).max(500),
+  journalEntryId: z.string().trim().min(1).max(128).optional(),
+  lines: z.array(historicalJournalLineInput).min(2)
+});
+
+export const importHistoricalJournalsInput = z.object({
+  ...migrationBatchEnvelopeFields,
+  cutoverDate: isoDateString
+    .optional()
+    .describe(
+      "Optional target cutover date D; when supplied, every journal postingDate must predate D."
+    ),
+  rows: z
+    .array(historicalJournalRowInput)
+    .describe("1 to 500 balanced historical journals per batch (max 1 MiB).")
+});
+
+export type ImportHistoricalJournalsInput = z.infer<
+  typeof importHistoricalJournalsInput
+>;
+
+export const openingFixedAssetStatuses = [
+  "Active",
+  "Under Construction"
+] as const;
+
+export const openingFixedAssetRowInput = z.object({
+  ...migrationRowProvenanceFields,
+  fixedAssetId: z.string().trim().min(1).max(128).optional(),
+  name: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(1000).nullish(),
+  serialNumber: z.string().trim().max(200).nullish(),
+  fixedAssetClassId: z.string().trim().min(1).optional(),
+  fixedAssetClassName: z.string().trim().min(1).max(200).optional(),
+  status: z.enum(openingFixedAssetStatuses).optional().default("Active"),
+  acquisitionDate: isoDateString,
+  inServiceDate: isoDateString.nullish(),
+  depreciationStartDate: isoDateString.nullish(),
+  acquisitionCost: z.number().positive().finite(),
+  accumulatedDepreciation: z.number().min(0).finite().optional().default(0),
+  depreciationMethod: z.enum(depreciationMethods).optional(),
+  usefulLifeMonths: z.number().int().positive().optional(),
+  residualValuePercent: z.number().min(0).max(100).finite().optional(),
+  assetLifetimeUsage: z.number().positive().finite().nullish(),
+  locationId: z.string().trim().min(1).nullish(),
+  workCenterId: z.string().trim().min(1).nullish(),
+  accumulatedTaxDepreciation: z.number().min(0).finite().optional().default(0),
+  taxDepreciationMethod: z.enum(taxDepreciationMethods).nullish(),
+  taxUsefulLifeMonths: z.number().int().positive().nullish(),
+  taxResidualValuePercent: z.number().min(0).max(100).finite().nullish(),
+  macrsPropertyClass: z.enum(macrsPropertyClasses).nullish(),
+  macrsConvention: z.enum(macrsConventions).nullish(),
+  bonusDepreciationPercent: z.number().min(0).max(100).finite().nullish()
+});
+
+export const importOpeningFixedAssetsInput = z.object({
+  ...migrationBatchEnvelopeFields,
+  cutoverDate: isoDateString
+    .optional()
+    .describe(
+      "Optional target cutover date D; when supplied, every asset acquisitionDate must predate D."
+    ),
+  rows: z
+    .array(openingFixedAssetRowInput)
+    .describe("1 to 500 opening fixed assets per batch (max 1 MiB).")
+});
+
+export type ImportOpeningFixedAssetsInput = z.infer<
+  typeof importOpeningFixedAssetsInput
+>;
+
+export const expectedTrialBalanceLineInput = z.object({
+  accountId: z.string().trim().min(1),
+  debit: z.number().min(0).finite(),
+  credit: z.number().min(0).finite()
+});
+
+export const cutoverReadinessInput = z.object({
+  cutoverDate: cutoverDateField
+});
+
+export const cutoverMigrationClearingInput = z.object({
+  cutoverDate: cutoverDateField,
+  preservePreCutoverLayers: z.boolean().optional()
+});
+
+export const saveOpeningTrialBalanceInput = z.object({
+  cutoverDate: cutoverDateField,
+  lines: z.array(expectedTrialBalanceLineInput)
+});
+
+export const enableAccountingCutoverInput = z.object({
+  cutoverDate: cutoverDateField,
+  confirmation: z.string().trim().min(1),
+  confirmationToken: z.string().trim().min(1).max(512).optional(),
+  idempotencyKey: z.string().trim().min(1).max(128).optional(),
+  preservePreCutoverLayers: z.boolean().optional(),
+  expectedInventoryTotal: z.number().finite().min(0).optional(),
+  expectedInventoryByAccount: z
+    .record(z.string(), z.number().finite().min(0))
+    .optional(),
+  expectedTrialBalance: z.array(expectedTrialBalanceLineInput).optional()
+});

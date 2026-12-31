@@ -112,6 +112,14 @@ A Billable job earns its revenue as the work is done, not when it is invoiced. E
 
 When the invoice posts, it clears that accrual off Contract Assets and credits the rest to Service Revenue. A job that leaves Billable coverage or is cancelled before it is invoiced reverses its accrual in the next run. A Warranty or Contract job earns no revenue.
 
+Carbon records whether each service bill is partial or final when it posts. A partial invoice reduces the unbilled amount by the net amount billed. For example, if the customer still owes $300 for work performed and the first bill is $100 after a discount, the run accrues $200. A later void leaves that earlier period unchanged.
+
+This calculation assumes the job price still reflects what you expect to collect. If a discount changes the agreed price of the work, review the job price and revenue with your accountant before posting the run.
+
+A discount on the final service invoice reduces the job’s revenue. A later run leaves the discount settled, even when it covers the full bill. If you void that invoice, Carbon treats the work as unbilled again from the void date. A run for an earlier period still uses the final invoice.
+
+For an older discounted invoice with no billing decision, the run also checks the Contract Assets settlement. If Carbon cannot tell whether the invoice was final, it stops before accruing more revenue and identifies the invoice. Check the original bill and the job’s billing history before rerunning that period.
+
 Set **Service Revenue** and **Contract Assets** in **Accounting → Default Accounts**. Without Service Revenue, service revenue posts to Sales. Without Contract Assets, the run refuses to accrue service revenue.
 
 ## The dispatch schedule

@@ -10,13 +10,15 @@ import {
   fetchAllByIds,
   fetchAllFromTable,
   fetchAllRecords,
-  getCompanyTimeZone
+  getCompanyTimeZone,
+  journalReference
 } from "@carbon/database";
 import {
   type ExpandedClaims,
   holdsGate,
   Permissions
 } from "@carbon/database/access";
+import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { isBeforeCutover } from "@carbon/database/accounting-cutover-dates";
 import {
   type Kysely,
@@ -33,7 +35,7 @@ import {
 } from "@carbon/database/journal-posting-status";
 import { toJson } from "@carbon/database/json";
 import type { AccountClass } from "@carbon/database/ledger";
-import { debit, toStoredAmount } from "@carbon/database/ledger";
+import { credit, debit, toStoredAmount } from "@carbon/database/ledger";
 import {
   approvalRequestStatus,
   inspectionStatus,
@@ -49,6 +51,23 @@ import {
   supplierQuoteStatus,
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
+import {
+  buildMigrationMappingMetadata,
+  computeMigrationBeforeDigest,
+  computeMigrationPlanDigest,
+  computeMigrationResultDigest,
+  computeMigrationRowDigest,
+  type ExistingMigrationMapping,
+  measureMigrationBatchBytes,
+  type MigrationBatchSummary,
+  type MigrationConfirmationDigests,
+  type MigrationConfirmationScope,
+  type MigrationPlannerRowInput,
+  type MigrationRowPlan,
+  migrationIntegrationKey,
+  planMigrationBatchRows,
+  validateMigrationBatchLimits
+} from "@carbon/database/migration-batch";
 import { Result } from "@carbon/database/postgrest";
 import {
   assertBalanced,
@@ -103,6 +122,7 @@ import {
 import { insertAuditLogEntries } from "@carbon/ee/audit.server";
 import {
   ConflictError,
+  defineServiceError,
   ForbiddenError,
   InternalError,
   isServiceError,
@@ -128,6 +148,7 @@ import { isEmailableContact } from "@carbon/lib/party-contact";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
+import { chunkArray } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
 import {
   EMAIL_ATTACHMENT_URL_SECONDS,
@@ -180,7 +201,7 @@ import {
   type PostgrestSingleResponse,
   type SupabaseClient
 } from "@supabase/supabase-js";
-import { sql, type Transaction } from "kysely";
+import { type Insertable, sql, type Transaction } from "kysely";
 import { jsonArrayFrom, jsonObjectFrom } from "kysely/helpers/postgres";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
@@ -225,7 +246,9 @@ import {
 import * as sharedPostings from "~/modules/shared/shared.service";
 import {
   allocateJournalLineIds,
+  applyAverageCostChanges,
   attributesContain,
+  type AverageCostChange,
   type BookAdjustmentArgs,
   bookAdjustment,
   createAdjustmentJournal,
@@ -234,15 +257,25 @@ import {
   insertOutsideProcessingPurchaseOrder,
   getCurrentAccountingPeriod,
   getSupplierPartPriceConverter,
+  inChunks,
   insertNegatedJournal,
   invokePosting,
   invokePostingOrThrow,
   isContactEmailRequired,
   designatedApproverId,
+  loadMigrationMappingsByExternalIds,
+  MigrationBatchInvalid,
+  type MigrationMappingWriteEntry,
+  migrationWrittenIds,
+  prepareMigrationBatch,
+  finishMigrationBatch,
   resolveAccountingPeriod,
+  resolveInventoryAccount,
+  resolveMigrationExternalIds,
   upsertExternalLink,
   updateSortOrder,
-  withItemDescription
+  withItemDescription,
+  withMigrationSyncSuppression
 } from "~/modules/shared/shared.service";
 import { getUser } from "~/modules/users/users.service";
 import {
@@ -258,8 +291,11 @@ import { listCount, setGenericQueryFilters } from "~/utils/query";
 import { searchTerms, withSearchLines } from "~/utils/search";
 import { ruleError, sanitize } from "~/utils/supabase";
 import type {
+  ImportOpeningPurchaseReceiptsInput,
   leasePaymentValidator,
   leaseValidator,
+  OpeningPurchaseReceiptLineInput,
+  OpeningPurchaseReceiptRowInput,
   purchaseOrderDeliveryValidator,
   purchaseOrderLineValidator,
   purchaseOrderPaymentValidator,
@@ -296,6 +332,7 @@ import {
   type leaseLineValidator,
   leasePaymentTermFields,
   leaseTermColumns,
+  MIGRATION_OPENING_PO_RECEIPTS_MAX_ROWS,
   orderItemSupplierFiles,
   PLANNING_EDITABLE_PURCHASE_ORDER_STATUSES,
   PURCHASE_ORDER_AMENDABLE_STATUSES,
@@ -7659,7 +7696,6 @@ export async function createPurchaseReturnOrderCredit(
   {
     purchaseReturnOrderId,
     companyId,
-    companyGroupId,
     userId,
     memoDate,
     lines
@@ -7686,13 +7722,6 @@ export async function createPurchaseReturnOrderCredit(
       `Cannot issue credit for a return order in ${order.data.status} status`
     );
   }
-
-  const currency = await getCurrencyByCode(
-    client,
-    companyGroupId,
-    order.data.currencyCode
-  );
-  const decimalPlaces = currency.data?.decimalPlaces ?? 2;
 
   const requested = new Map(
     lines
@@ -7836,6 +7865,11 @@ export async function createPurchaseReturnOrderCredit(
     // One memo per tax rate. A rate whose lines credit nothing (zero-priced
     // returns) gets no memo of its own; its credit lines join the first memo
     // so the quantity still counts against the creditable cap.
+    const decimalPlaces = await currencyDecimals(
+      trx,
+      companyId,
+      order.data.currencyCode
+    );
     const groups = groupByTaxRate(credits, (credit) => credit.tax).map(
       (group) => ({
         ...group,
@@ -16907,4 +16941,1426 @@ export async function movePurchaseOrderLines(
       return settled.isErr() ? settled.error : settled.value;
     }
   );
+}
+
+// ─── Pre-cutover opening PO receipts (GR/IR) migration loader ──────────────
+
+class AlreadyActivated extends defineServiceError("AlreadyActivated", "rule")<{
+  cutoverDate: string;
+}> {}
+
+const OPENING_PO_RECEIPT_ENTITY_TYPE = "openingPurchaseReceipt";
+
+type OpeningPoSupplierRow = {
+  id: string;
+  name: string;
+  paymentTermId: string | null;
+};
+
+type OpeningPoItemRow = {
+  id: string;
+  readableId: string;
+  name: string;
+  type: Database["public"]["Enums"]["itemType"];
+  itemTrackingType: string;
+  replenishmentSystem:
+    | Database["public"]["Enums"]["itemReplenishmentSystem"]
+    | null;
+  unitOfMeasureCode: string | null;
+};
+
+type ResolvedOpeningPoReceiptLine = {
+  raw: OpeningPurchaseReceiptLineInput;
+  item: OpeningPoItemRow;
+  storageUnitId: string | null;
+  projectId: string | null;
+  purchaseOrderLineType: Database["public"]["Enums"]["purchaseOrderLineType"];
+  orderQuantity: number;
+  receivedQuantity: number;
+  conversionFactor: number;
+  inventoryOrderQuantity: number;
+  inventoryReceivedQuantity: number;
+  inventoryOutstandingQuantity: number;
+  unitCost: number;
+  unitCostBase: number;
+  receivedBaseCost: number;
+  uomCode: string;
+  description: string;
+};
+
+type ResolvedOpeningPoReceiptRow = {
+  index: number;
+  raw: OpeningPurchaseReceiptRowInput;
+  externalId: string;
+  sourceObjectType: string;
+  sourceRevision: string;
+  allowDuplicateExternalId: boolean;
+  crosswalkKey: string | null;
+  payloadDigest: string;
+  suppliedPayloadDigest: string | null;
+  supplier: OpeningPoSupplierRow | null;
+  locationId: string | null;
+  currencyCode: string;
+  exchangeRate: number;
+  orderDate: string;
+  receiptDate: string;
+  createInventoryLayers: boolean;
+  lines: ResolvedOpeningPoReceiptLine[];
+  totalGrniBase: number;
+  domainIssue: {
+    code: "MigrationBatchInvalid" | "MigrationDependencyMissing";
+    reason: string;
+  } | null;
+  naturalKeyConflict: { existingEntityId: string; reason: string } | null;
+};
+
+export type OpeningPoReceiptsPreviewResult = {
+  status: "preview";
+  integration: string;
+  entityType: typeof OPENING_PO_RECEIPT_ENTITY_TYPE;
+  snapshotId: string;
+  batchId: string;
+  canCommit: boolean;
+  summary: MigrationBatchSummary;
+  projectedTotals: {
+    totalRows: number;
+    toCreate: number;
+    toUpdate: number;
+    toSkip: number;
+    conflicts: number;
+    errors: number;
+    totalLineCount: number;
+    totalGrniBase: number;
+  };
+  rows: MigrationRowPlan[];
+  errors: MigrationRowPlan[];
+  skippedExternalIds: string[];
+  confirmationToken: string | null;
+};
+
+export type OpeningPoReceiptsCommitResult = {
+  status: "applied" | "unchanged";
+  integration: string;
+  entityType: typeof OPENING_PO_RECEIPT_ENTITY_TYPE;
+  snapshotId: string;
+  batchId: string;
+  createdIds: string[];
+  receiptIds: string[];
+  purchaseOrderLineIdsByExternalId: Record<string, string[]>;
+  skippedExternalIds: string[];
+  entityIdByExternalId: Record<string, string>;
+  summary: MigrationBatchSummary;
+  rows: MigrationRowPlan[];
+};
+
+export type OpeningPoReceiptsBatchResult =
+  | OpeningPoReceiptsPreviewResult
+  | OpeningPoReceiptsCommitResult;
+
+async function loadAndPlanOpeningPoReceiptsBatch(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    companyGroupId: string;
+    integration: string;
+    today: string;
+    cutoverDate: string | null;
+    batchRevision: string;
+    rows: readonly OpeningPurchaseReceiptRowInput[];
+    payloadBytes: number;
+  }
+) {
+  const {
+    companyId,
+    companyGroupId,
+    integration,
+    today,
+    cutoverDate,
+    batchRevision,
+    rows,
+    payloadBytes
+  } = args;
+
+  const [companyRow, defaults, firstLocation, uomRows] = await Promise.all([
+    db
+      .selectFrom("company")
+      .select("baseCurrencyCode")
+      .where("id", "=", companyId)
+      .executeTakeFirstOrThrow(),
+    db
+      .selectFrom("accountDefault")
+      .select([
+        "goodsReceivedNotInvoicedAccount",
+        "purchaseVarianceAccount",
+        "rawMaterialsAccount",
+        "finishedGoodsAccount",
+        "indirectCostAccount"
+      ])
+      .where("companyId", "=", companyId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("location")
+      .select("id")
+      .where("companyId", "=", companyId)
+      .orderBy("createdAt", "asc")
+      .limit(1)
+      .executeTakeFirst(),
+    db
+      .selectFrom("unitOfMeasure")
+      .select("code")
+      .where("companyId", "=", companyId)
+      .execute()
+  ]);
+
+  const baseCurrencyCode = companyRow.baseCurrencyCode || "USD";
+  const validUomCodes = new Set(uomRows.map((u) => u.code));
+  const defaultUomCode = validUomCodes.has("EA")
+    ? "EA"
+    : (uomRows[0]?.code ?? "EA");
+
+  const supplierExternalIds = rows.flatMap((r) =>
+    r.supplierExternalId ? [r.supplierExternalId] : []
+  );
+  const locationExternalIds = rows.flatMap((r) =>
+    r.locationExternalId ? [r.locationExternalId] : []
+  );
+  const itemExternalIds = rows.flatMap((r) =>
+    r.lines.flatMap((l) => (l.itemExternalId ? [l.itemExternalId] : []))
+  );
+  const storageUnitExternalIds = rows.flatMap((r) =>
+    r.lines.flatMap((l) =>
+      l.storageUnitExternalId ? [l.storageUnitExternalId] : []
+    )
+  );
+
+  const [
+    supplierIdByExternalId,
+    locationIdByExternalId,
+    itemIdByExternalId,
+    storageUnitIdByExternalId,
+    existingByExternalId
+  ] = await Promise.all([
+    resolveMigrationExternalIds(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      entityType: "supplier",
+      externalIds: supplierExternalIds
+    }),
+    resolveMigrationExternalIds(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      entityType: "location",
+      externalIds: locationExternalIds
+    }),
+    resolveMigrationExternalIds(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      entityType: "item",
+      externalIds: itemExternalIds
+    }),
+    resolveMigrationExternalIds(db, {
+      companyId,
+      companyGroupId,
+      integration,
+      entityType: "storageUnit",
+      externalIds: storageUnitExternalIds
+    }),
+    loadMigrationMappingsByExternalIds(db, {
+      companyId,
+      integration,
+      entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
+      externalIds: rows.map((r) => r.externalId),
+      checkLiveEntityIds: async (entityIds) => {
+        if (entityIds.length === 0) return new Set();
+        const live = await inChunks(entityIds, (chunk) =>
+          db
+            .selectFrom("purchaseOrder")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        );
+        return new Set(live.map((r) => r.id));
+      }
+    })
+  ]);
+
+  const supplierIds = [
+    ...new Set(
+      rows.flatMap((r) => {
+        const id =
+          r.supplierId ??
+          (r.supplierExternalId
+            ? supplierIdByExternalId.get(r.supplierExternalId)
+            : null);
+        return id ? [id] : [];
+      })
+    )
+  ];
+  const locationIds = [
+    ...new Set(
+      rows.flatMap((r) => {
+        const id =
+          r.locationId ??
+          (r.locationExternalId
+            ? locationIdByExternalId.get(r.locationExternalId)
+            : null);
+        return id ? [id] : [];
+      })
+    )
+  ];
+  const itemIds = [
+    ...new Set(
+      rows.flatMap((r) =>
+        r.lines.flatMap((l) => {
+          const id =
+            l.itemId ??
+            (l.itemExternalId
+              ? itemIdByExternalId.get(l.itemExternalId)
+              : null);
+          return id ? [id] : [];
+        })
+      )
+    )
+  ];
+  const storageUnitIds = [
+    ...new Set(
+      rows.flatMap((r) =>
+        r.lines.flatMap((l) => {
+          const id =
+            l.storageUnitId ??
+            (l.storageUnitExternalId
+              ? storageUnitIdByExternalId.get(l.storageUnitExternalId)
+              : null);
+          return id ? [id] : [];
+        })
+      )
+    )
+  ];
+  const projectIds = [
+    ...new Set(
+      rows.flatMap((r) =>
+        r.lines.flatMap((l) => (l.projectId ? [l.projectId] : []))
+      )
+    )
+  ];
+  const currencyCodes = [
+    ...new Set([
+      baseCurrencyCode,
+      ...rows.map((r) => r.currencyCode ?? baseCurrencyCode)
+    ])
+  ];
+  const accountIds = [
+    ...new Set(
+      [
+        defaults?.goodsReceivedNotInvoicedAccount,
+        defaults?.rawMaterialsAccount,
+        defaults?.finishedGoodsAccount,
+        defaults?.indirectCostAccount
+      ].filter((id): id is string => Boolean(id))
+    )
+  ];
+  const poNumbers = [
+    ...new Set(
+      rows.flatMap((r) =>
+        r.purchaseOrderNumber ? [r.purchaseOrderNumber] : []
+      )
+    )
+  ];
+  const receiptNumbers = [
+    ...new Set(rows.flatMap((r) => (r.receiptNumber ? [r.receiptNumber] : [])))
+  ];
+
+  const [
+    supplierRows,
+    locationRows,
+    itemRows,
+    layerCosts,
+    storageUnitRows,
+    projectRows,
+    currencyRows,
+    accountRows,
+    existingPos,
+    existingReceipts
+  ] = await Promise.all([
+    supplierIds.length > 0
+      ? inChunks(supplierIds, (chunk) =>
+          db
+            .selectFrom("supplier")
+            .leftJoin("supplierPayment as sp", (join) =>
+              join
+                .onRef("sp.supplierId", "=", "supplier.id")
+                .onRef("sp.companyId", "=", "supplier.companyId")
+            )
+            .select(["supplier.id", "supplier.name", "sp.paymentTermId"])
+            .where("supplier.companyId", "=", companyId)
+            .where("supplier.id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    locationIds.length > 0
+      ? inChunks(locationIds, (chunk) =>
+          db
+            .selectFrom("location")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    itemIds.length > 0
+      ? inChunks(itemIds, (chunk) =>
+          db
+            .selectFrom("item")
+            .select([
+              "id",
+              "readableId",
+              "name",
+              "type",
+              "itemTrackingType",
+              "replenishmentSystem",
+              "unitOfMeasureCode"
+            ])
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    rows.some((row) => row.createInventoryLayers)
+      ? inChunks([...itemIds].sort(), (chunk) =>
+          db
+            .selectFrom("itemCost")
+            .select(["itemId", "costingMethod", "standardCost"])
+            .where("companyId", "=", companyId)
+            .where("itemId", "in", chunk)
+            .orderBy("itemId")
+            .$if(db.isTransaction, (query) => query.forUpdate())
+            .execute()
+        )
+      : Promise.resolve([]),
+    storageUnitIds.length > 0
+      ? inChunks(storageUnitIds, (chunk) =>
+          db
+            .selectFrom("storageUnit")
+            .select(["id", "locationId"])
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    projectIds.length > 0
+      ? inChunks(projectIds, (chunk) =>
+          db
+            .selectFrom("project")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    inChunks(currencyCodes, (chunk) =>
+      db
+        .selectFrom("currency")
+        .select(["code", "decimalPlaces"])
+        .where("companyGroupId", "=", companyGroupId)
+        .where("code", "in", chunk)
+        .execute()
+    ),
+    accountIds.length > 0
+      ? inChunks(accountIds, (chunk) =>
+          db
+            .selectFrom("account")
+            .select(["id", "class", "active", "isGroup"])
+            .where("companyGroupId", "=", companyGroupId)
+            .where("id", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    poNumbers.length > 0
+      ? inChunks(poNumbers, (chunk) =>
+          db
+            .selectFrom("purchaseOrder")
+            .select(["id", "purchaseOrderId"])
+            .where("companyId", "=", companyId)
+            .where("purchaseOrderId", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([]),
+    receiptNumbers.length > 0
+      ? inChunks(receiptNumbers, (chunk) =>
+          db
+            .selectFrom("receipt")
+            .select(["id", "receiptId"])
+            .where("companyId", "=", companyId)
+            .where("receiptId", "in", chunk)
+            .execute()
+        )
+      : Promise.resolve([])
+  ]);
+
+  const supplierById = new Map<string, OpeningPoSupplierRow>(
+    supplierRows.map((s) => [s.id, s])
+  );
+  const validLocationIds = new Set(locationRows.map((l) => l.id));
+  const itemById = new Map<string, OpeningPoItemRow>(
+    itemRows.map((i) => [i.id, i])
+  );
+  const storageUnitById = new Map(storageUnitRows.map((s) => [s.id, s]));
+  const validProjectIds = new Set(projectRows.map((p) => p.id));
+  const validCurrencyCodes = new Set(currencyRows.map((c) => c.code));
+  const accountById = new Map(accountRows.map((a) => [a.id, a]));
+  const existingPoByNum = new Map(
+    existingPos.map((po) => [po.purchaseOrderId, po.id])
+  );
+  const existingReceiptByNum = new Map(
+    existingReceipts.map((r) => [r.receiptId, r.id])
+  );
+
+  const grniAccount = defaults?.goodsReceivedNotInvoicedAccount
+    ? (accountById.get(defaults.goodsReceivedNotInvoicedAccount) ?? null)
+    : null;
+
+  const seenPoNumbers = new Set<string>();
+  const seenReceiptNumbers = new Set<string>();
+  const resolvedRows: ResolvedOpeningPoReceiptRow[] = [];
+
+  for (let index = 0; index < rows.length; index++) {
+    const raw = rows[index]!;
+    const sourceRevision = raw.sourceRevision ?? batchRevision;
+    const currencyCode = raw.currencyCode ?? baseCurrencyCode;
+    const exchangeRate = raw.exchangeRate ?? 1;
+    const orderDate = raw.orderDate ?? raw.receiptDate;
+    const receiptDate = raw.receiptDate;
+    const createInventoryLayers = raw.createInventoryLayers ?? false;
+
+    const payloadDigest = computeMigrationRowDigest({
+      entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
+      parentExternalId: raw.parentExternalId ?? null,
+      crosswalkKey: raw.crosswalkKey ?? null,
+      originalDate: raw.originalDate ?? orderDate,
+      postingDate: receiptDate,
+      period: raw.period ?? null,
+      currencyCode,
+      exchangeRate,
+      dimensions: raw.dimensions ?? null,
+      supportingReferences: raw.supportingReferences ?? null,
+      data: {
+        purchaseOrderNumber: raw.purchaseOrderNumber ?? null,
+        receiptNumber: raw.receiptNumber ?? null,
+        supplierId: raw.supplierId ?? null,
+        supplierExternalId: raw.supplierExternalId ?? null,
+        locationId: raw.locationId ?? null,
+        locationExternalId: raw.locationExternalId ?? null,
+        supplierReference: raw.supplierReference ?? null,
+        orderDate,
+        receiptDate,
+        createInventoryLayers,
+        lines: raw.lines
+      }
+    });
+
+    let domainIssue: ResolvedOpeningPoReceiptRow["domainIssue"] = null;
+    let naturalKeyConflict: ResolvedOpeningPoReceiptRow["naturalKeyConflict"] =
+      null;
+
+    if (
+      !defaults ||
+      !grniAccount ||
+      !grniAccount.active ||
+      grniAccount.isGroup ||
+      grniAccount.class !== "Liability"
+    ) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason:
+          "Account defaults must configure an active Liability goodsReceivedNotInvoicedAccount."
+      };
+    }
+
+    const resolvedSupplierId =
+      raw.supplierId ??
+      (raw.supplierExternalId
+        ? supplierIdByExternalId.get(raw.supplierExternalId)
+        : undefined);
+    const supplier = resolvedSupplierId
+      ? (supplierById.get(resolvedSupplierId) ?? null)
+      : null;
+    if (!domainIssue && !supplier) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Supplier "${raw.supplierId ?? raw.supplierExternalId ?? "(missing)"}" was not found in this company.`
+      };
+    }
+
+    let resolvedLocationId: string | null = firstLocation?.id ?? null;
+    if (raw.locationId || raw.locationExternalId) {
+      const candidate =
+        raw.locationId ??
+        (raw.locationExternalId
+          ? locationIdByExternalId.get(raw.locationExternalId)
+          : undefined);
+      if (!domainIssue && (!candidate || !validLocationIds.has(candidate))) {
+        domainIssue = {
+          code: "MigrationDependencyMissing",
+          reason: `Location "${raw.locationId ?? raw.locationExternalId}" was not found in this company.`
+        };
+      }
+      resolvedLocationId = candidate ?? null;
+    } else if (!domainIssue && !resolvedLocationId) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: "A location is required to import opening purchase receipts."
+      };
+    }
+
+    if (!domainIssue && !validCurrencyCodes.has(currencyCode)) {
+      domainIssue = {
+        code: "MigrationDependencyMissing",
+        reason: `Currency "${currencyCode}" is not configured for this company.`
+      };
+    }
+    if (
+      !domainIssue &&
+      currencyCode === baseCurrencyCode &&
+      !equals(exchangeRate, 1)
+    ) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Base-currency (${baseCurrencyCode}) PO receipt "${raw.externalId}" must use exchangeRate 1.`
+      };
+    }
+
+    if (!domainIssue && receiptDate > today) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Receipt date ${receiptDate} cannot be after today (${today}).`
+      };
+    }
+    if (!domainIssue && cutoverDate && receiptDate >= cutoverDate) {
+      domainIssue = {
+        code: "MigrationBatchInvalid",
+        reason: `Receipt date ${receiptDate} must be strictly before cutover date ${cutoverDate}.`
+      };
+    }
+
+    const resolvedLines: ResolvedOpeningPoReceiptLine[] = [];
+    let totalGrniBase = 0;
+
+    if (!domainIssue) {
+      for (let lineIdx = 0; lineIdx < raw.lines.length; lineIdx++) {
+        const line = raw.lines[lineIdx]!;
+        const resolvedItemId =
+          line.itemId ??
+          (line.itemExternalId
+            ? itemIdByExternalId.get(line.itemExternalId)
+            : undefined);
+        const item = resolvedItemId
+          ? (itemById.get(resolvedItemId) ?? null)
+          : null;
+        if (!item) {
+          domainIssue = {
+            code: "MigrationDependencyMissing",
+            reason: `Line ${lineIdx + 1}: item "${line.itemId ?? line.itemExternalId ?? "(missing)"}" was not found in this company.`
+          };
+          break;
+        }
+        if (
+          createInventoryLayers &&
+          (item.itemTrackingType === "Serial" ||
+            item.itemTrackingType === "Batch")
+        ) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Line ${lineIdx + 1}: ${item.itemTrackingType}-tracked stock requires a tracking number. Set createInventoryLayers to false and import stock with inventory_importOpeningLayers.`
+          };
+          break;
+        }
+        if (line.receivedQuantity > line.orderQuantity + EPSILON) {
+          domainIssue = {
+            code: "MigrationBatchInvalid",
+            reason: `Line ${lineIdx + 1}: receivedQuantity (${line.receivedQuantity}) cannot exceed orderQuantity (${line.orderQuantity}).`
+          };
+          break;
+        }
+        let resolvedStorageUnitId: string | null = null;
+        if (line.storageUnitId || line.storageUnitExternalId) {
+          const candidate =
+            line.storageUnitId ??
+            (line.storageUnitExternalId
+              ? storageUnitIdByExternalId.get(line.storageUnitExternalId)
+              : undefined);
+          const su = candidate ? storageUnitById.get(candidate) : null;
+          if (!su) {
+            domainIssue = {
+              code: "MigrationDependencyMissing",
+              reason: `Line ${lineIdx + 1}: storage unit "${line.storageUnitId ?? line.storageUnitExternalId}" was not found in this company.`
+            };
+            break;
+          }
+          if (resolvedLocationId && su.locationId !== resolvedLocationId) {
+            domainIssue = {
+              code: "MigrationBatchInvalid",
+              reason: `Line ${lineIdx + 1}: storage unit "${su.id}" does not belong to location "${resolvedLocationId}".`
+            };
+            break;
+          }
+          resolvedStorageUnitId = su.id;
+        }
+        let resolvedProjectId: string | null = null;
+        if (line.projectId) {
+          if (!validProjectIds.has(line.projectId)) {
+            domainIssue = {
+              code: "MigrationDependencyMissing",
+              reason: `Line ${lineIdx + 1}: project "${line.projectId}" was not found in this company.`
+            };
+            break;
+          }
+          resolvedProjectId = line.projectId;
+        }
+        const uomCode =
+          line.unitOfMeasureCode ?? item.unitOfMeasureCode ?? defaultUomCode;
+        if (!validUomCodes.has(uomCode)) {
+          domainIssue = {
+            code: "MigrationDependencyMissing",
+            reason: `Line ${lineIdx + 1}: unit of measure "${uomCode}" was not found in this company.`
+          };
+          break;
+        }
+
+        const orderQuantity = round(line.orderQuantity);
+        const receivedQuantity = round(line.receivedQuantity);
+        const conversionFactor = round(line.conversionFactor ?? 1);
+        const inventoryOrderQuantity = round(orderQuantity * conversionFactor);
+        const inventoryReceivedQuantity = round(
+          receivedQuantity * conversionFactor
+        );
+        const inventoryOutstandingQuantity = round(
+          Math.max(0, orderQuantity - receivedQuantity) * conversionFactor
+        );
+        const unitCost = round(line.unitCost);
+        const unitCostBase = toBaseAmount(unitCost, exchangeRate);
+        const receivedBaseCost = toBaseAmount(
+          receivedQuantity * unitCost,
+          exchangeRate
+        );
+        totalGrniBase = round(totalGrniBase + receivedBaseCost);
+
+        resolvedLines.push({
+          raw: line,
+          item,
+          storageUnitId: resolvedStorageUnitId,
+          projectId: resolvedProjectId,
+          purchaseOrderLineType: (line.purchaseOrderLineType ??
+            item.type) as Database["public"]["Enums"]["purchaseOrderLineType"],
+          orderQuantity,
+          receivedQuantity,
+          conversionFactor,
+          inventoryOrderQuantity,
+          inventoryReceivedQuantity,
+          inventoryOutstandingQuantity,
+          unitCost,
+          unitCostBase,
+          receivedBaseCost,
+          uomCode,
+          description: line.description ?? item.name
+        });
+      }
+    }
+
+    if (!domainIssue && raw.purchaseOrderNumber) {
+      if (seenPoNumbers.has(raw.purchaseOrderNumber)) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Duplicate purchaseOrderNumber "${raw.purchaseOrderNumber}" within batch.`
+        };
+      } else {
+        seenPoNumbers.add(raw.purchaseOrderNumber);
+        const existingId = existingPoByNum.get(raw.purchaseOrderNumber);
+        const mappedIds = new Set(
+          (existingByExternalId.get(raw.externalId) ?? [])
+            .filter((m) => m.entityExists)
+            .map((m) => m.entityId)
+        );
+        if (existingId && !mappedIds.has(existingId)) {
+          naturalKeyConflict = {
+            existingEntityId: existingId,
+            reason: `Purchase order "${raw.purchaseOrderNumber}" already exists in this company.`
+          };
+        }
+      }
+    }
+    if (!domainIssue && raw.receiptNumber) {
+      if (seenReceiptNumbers.has(raw.receiptNumber)) {
+        domainIssue = {
+          code: "MigrationBatchInvalid",
+          reason: `Duplicate receiptNumber "${raw.receiptNumber}" within batch.`
+        };
+      } else {
+        seenReceiptNumbers.add(raw.receiptNumber);
+        const existingRecId = existingReceiptByNum.get(raw.receiptNumber);
+        const isAlreadyMapped = (
+          existingByExternalId.get(raw.externalId) ?? []
+        ).some((m) => m.entityExists);
+        if (existingRecId && !isAlreadyMapped) {
+          naturalKeyConflict = {
+            existingEntityId: existingRecId,
+            reason: `Receipt "${raw.receiptNumber}" already exists in this company.`
+          };
+        }
+      }
+    }
+
+    resolvedRows.push({
+      index,
+      raw,
+      externalId: raw.externalId,
+      sourceObjectType: raw.sourceObjectType ?? OPENING_PO_RECEIPT_ENTITY_TYPE,
+      sourceRevision,
+      allowDuplicateExternalId: raw.allowDuplicateExternalId ?? false,
+      crosswalkKey: raw.crosswalkKey ?? null,
+      payloadDigest,
+      suppliedPayloadDigest: raw.payloadDigest ?? null,
+      supplier,
+      locationId: resolvedLocationId,
+      currencyCode,
+      exchangeRate,
+      orderDate,
+      receiptDate,
+      createInventoryLayers,
+      lines: resolvedLines,
+      totalGrniBase,
+      domainIssue,
+      naturalKeyConflict
+    });
+  }
+
+  const plannerInputs: MigrationPlannerRowInput[] = resolvedRows.map((r) => ({
+    index: r.index,
+    externalId: r.externalId,
+    sourceRevision: r.sourceRevision,
+    payloadDigest: r.payloadDigest,
+    suppliedPayloadDigest: r.suppliedPayloadDigest,
+    allowDuplicateExternalId: r.allowDuplicateExternalId,
+    crosswalkKey: r.crosswalkKey,
+    domainIssue: r.domainIssue,
+    naturalKeyConflict: r.naturalKeyConflict
+  }));
+
+  const plan = planMigrationBatchRows({
+    rows: plannerInputs,
+    existingByExternalId,
+    payloadBytes,
+    updateOnNewRevision: false
+  });
+
+  const existingMappingsFlat: ExistingMigrationMapping[] = [
+    ...existingByExternalId.values()
+  ].flat();
+  const digests: MigrationConfirmationDigests = {
+    before: computeMigrationBeforeDigest({
+      existingMappings: existingMappingsFlat,
+      dependencies: {
+        defaults,
+        baseCurrencyCode,
+        layerCosts,
+        rows: resolvedRows.map((row) => ({
+          supplier: row.supplier,
+          locationId: row.locationId,
+          currencyCode: row.currencyCode,
+          lines: row.lines.map((line) => ({
+            item: line.item,
+            storageUnitId: line.storageUnitId,
+            projectId: line.projectId,
+            unitOfMeasureCode: line.uomCode,
+            purchaseOrderLineType: line.purchaseOrderLineType
+          }))
+        }))
+      },
+      naturalKeys: {
+        purchaseOrders: [...existingPoByNum.entries()].sort(([a], [b]) =>
+          a.localeCompare(b)
+        ),
+        receipts: [...existingReceiptByNum.entries()].sort(([a], [b]) =>
+          a.localeCompare(b)
+        )
+      }
+    }),
+    result: computeMigrationResultDigest(plan.rows),
+    plan: computeMigrationPlanDigest(plan.rows)
+  };
+
+  return {
+    plan,
+    digests,
+    resolvedRows,
+    existingByExternalId,
+    costByItem: new Map(layerCosts.map((row) => [row.itemId, row])),
+    defaults
+  };
+}
+
+/**
+ * Preview (`dryRun: true`) or atomically commit (`dryRun: false`) pre-cutover
+ * open POs and `Posted` PO Receipts so `getReceivedNotInvoicedItems` lifts open
+ * GR/IR into `Opening Balance` and post-cutover supplier invoices clear GR/IR
+ * to `$0.00`.
+ */
+export async function stageOpeningPurchaseReceiptsBatch(
+  ctx: ServiceContext,
+  input: ImportOpeningPurchaseReceiptsInput
+): Promise<OpeningPoReceiptsBatchResult | ServiceError> {
+  const payloadBytes = measureMigrationBatchBytes(input);
+  const limits = validateMigrationBatchLimits(input.rows.length, payloadBytes, {
+    minRows: 1,
+    maxRows: MIGRATION_OPENING_PO_RECEIPTS_MAX_ROWS
+  });
+  if (!limits.ok) {
+    return new MigrationBatchInvalid({
+      entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
+      message: limits.message
+    });
+  }
+
+  const integration = migrationIntegrationKey(
+    input.sourceSystem,
+    input.sourceCompanyId
+  );
+  const batchRevision = input.sourceRevision ?? "1";
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const companyGroupId = ctx.company.groupId;
+  const today = datetime
+    .today(await getCompanyTimeZone(db, companyId))
+    .toString();
+
+  const scope: MigrationConfirmationScope = {
+    operation: "purchasing_importOpeningPurchaseReceipts",
+    companyId,
+    companyGroupId,
+    actorType: ctx.actor.type,
+    auditUserId: ctx.auditUserId,
+    integration,
+    entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
+    snapshotId: input.snapshotId
+  };
+
+  const prepare = (pg: Kysely<KyselyDatabase>) =>
+    prepareMigrationBatch(
+      pg,
+      scope,
+      input,
+      () =>
+        loadAndPlanOpeningPoReceiptsBatch(pg, {
+          companyId,
+          companyGroupId,
+          integration,
+          today,
+          cutoverDate: input.cutoverDate ?? null,
+          batchRevision,
+          rows: input.rows,
+          payloadBytes
+        }),
+      (cutover) =>
+        new AlreadyActivated({
+          cutoverDate: cutover,
+          message: `Accounting cutover is already active (${cutover}); pre-cutover opening PO receipts import is refused.`
+        })
+    );
+
+  if (input.dryRun) {
+    const { planned, batchId, confirmationToken } = await prepare(db);
+
+    const totalLineCount = planned.resolvedRows.reduce(
+      (sum, r) => sum + r.lines.length,
+      0
+    );
+    const totalGrniBase = round(
+      planned.resolvedRows.reduce((sum, r) => sum + r.totalGrniBase, 0)
+    );
+
+    return {
+      status: "preview",
+      integration,
+      entityType: OPENING_PO_RECEIPT_ENTITY_TYPE,
+      snapshotId: input.snapshotId,
+      batchId,
+      canCommit: planned.plan.canCommit,
+      summary: planned.plan.summary,
+      projectedTotals: {
+        totalRows: planned.plan.summary.totalRows,
+        toCreate: planned.plan.summary.createCount,
+        toUpdate: planned.plan.summary.updateCount,
+        toSkip: planned.plan.summary.skipCount,
+        conflicts: planned.plan.summary.conflictCount,
+        errors: planned.plan.summary.errorCount,
+        totalLineCount,
+        totalGrniBase
+      },
+      rows: planned.plan.rows,
+      errors: [...planned.plan.conflicts, ...planned.plan.errors],
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      confirmationToken
+    };
+  }
+
+  const settled = await ctx.transaction(async (tx) => {
+    const trx = tx.asSystem.pg;
+    const { planned, batchId } = await prepare(trx);
+
+    if (planned.plan.allSkipped) {
+      const { entityIdByExternalId } = migrationWrittenIds(planned.plan.rows);
+      return {
+        status: "unchanged" as const,
+        integration,
+        entityType: OPENING_PO_RECEIPT_ENTITY_TYPE as "openingPurchaseReceipt",
+        snapshotId: input.snapshotId,
+        batchId,
+        createdIds: [] as string[],
+        receiptIds: [] as string[],
+        purchaseOrderLineIdsByExternalId: {} as Record<string, string[]>,
+        skippedExternalIds: planned.plan.skippedExternalIds,
+        entityIdByExternalId,
+        summary: planned.plan.summary,
+        rows: planned.plan.rows
+      };
+    }
+
+    const defaults = planned.defaults!;
+    const now = datetime.timestamp();
+    const userId = tx.auditUserId;
+    const rowByIndex = new Map(planned.resolvedRows.map((r) => [r.index, r]));
+    const creates = planned.plan.rows
+      .filter((r) => r.disposition === "create")
+      .map((r) => rowByIndex.get(r.index)!);
+
+    const needPoSeq = creates.filter((r) => !r.raw.purchaseOrderNumber).length;
+    const needReceiptSeq = creates.filter((r) => !r.raw.receiptNumber).length;
+
+    const written = await withMigrationSyncSuppression(trx, async () => {
+      const [poSeqs, receiptSeqs, journalSeqs] = await Promise.all([
+        getNextSequences(trx, "purchaseOrder", tx.company.id, needPoSeq),
+        getNextSequences(trx, "receipt", tx.company.id, needReceiptSeq),
+        getNextSequences(trx, "journalEntry", tx.company.id, creates.length)
+      ]);
+
+      let poSeqIdx = 0;
+      let recSeqIdx = 0;
+      const poNumbers = creates.map(
+        (r) => r.raw.purchaseOrderNumber ?? poSeqs[poSeqIdx++]!
+      );
+      const receiptNumbers = creates.map(
+        (r) => r.raw.receiptNumber ?? receiptSeqs[recSeqIdx++]!
+      );
+
+      const interactions = await trx
+        .insertInto("supplierInteraction")
+        .values(
+          creates.map((r) => ({
+            companyId: tx.company.id,
+            supplierId: r.supplier!.id
+          }))
+        )
+        .returning("id")
+        .execute();
+
+      const insertedPos = await trx
+        .insertInto("purchaseOrder")
+        .values(
+          creates.map((r, idx) => {
+            const allReceived = r.lines.every(
+              (l) => l.receivedQuantity >= l.orderQuantity - EPSILON
+            );
+            return {
+              purchaseOrderId: poNumbers[idx]!,
+              purchaseOrderType: "Purchase" as const,
+              supplierId: r.supplier!.id,
+              supplierInteractionId: interactions[idx]!.id,
+              supplierReference: r.raw.supplierReference ?? null,
+              orderDate: r.orderDate,
+              currencyCode: r.currencyCode,
+              exchangeRate: r.exchangeRate,
+              exchangeRateUpdatedAt: now,
+              status: (allReceived
+                ? "To Invoice"
+                : "To Receive and Invoice") as
+                | "To Invoice"
+                | "To Receive and Invoice",
+              companyId: tx.company.id,
+              createdBy: userId,
+              updatedBy: userId
+            };
+          })
+        )
+        .returning(["id", "purchaseOrderId"])
+        .execute();
+
+      await Promise.all([
+        trx
+          .insertInto("purchaseOrderDelivery")
+          .values(
+            creates.map((r, idx) => ({
+              id: insertedPos[idx]!.id,
+              locationId: r.locationId,
+              deliveryDate: r.receiptDate,
+              supplierShippingCost: 0,
+              companyId: tx.company.id
+            }))
+          )
+          .execute(),
+        trx
+          .insertInto("purchaseOrderPayment")
+          .values(
+            creates.map((r, idx) => ({
+              id: insertedPos[idx]!.id,
+              invoiceSupplierId: r.supplier!.id,
+              paymentTermId: r.supplier!.paymentTermId,
+              paymentComplete: false,
+              companyId: tx.company.id
+            }))
+          )
+          .execute()
+      ]);
+
+      const flatLines = creates.flatMap((row, rowIdx) =>
+        row.lines.map((line, lineIdx) => ({
+          rowIdx,
+          lineIdx,
+          poId: insertedPos[rowIdx]!.id,
+          row,
+          line
+        }))
+      );
+
+      const insertedPoLines = await inChunks(flatLines, (chunk) =>
+        trx
+          .insertInto("purchaseOrderLine")
+          .values(
+            chunk.map((entry) => ({
+              purchaseOrderId: entry.poId,
+              purchaseOrderLineType: entry.line.purchaseOrderLineType,
+              itemId: entry.line.item.id,
+              description: entry.line.description,
+              purchaseQuantity: entry.line.orderQuantity,
+              quantityReceived: entry.line.receivedQuantity,
+              quantityInvoiced: 0,
+              receivedComplete:
+                entry.line.receivedQuantity >=
+                entry.line.orderQuantity - EPSILON,
+              invoicedComplete: false,
+              receivedDate: entry.row.receiptDate,
+              supplierUnitPrice: entry.line.unitCost,
+              supplierShippingCost: 0,
+              supplierTaxAmount: 0,
+              exchangeRate: entry.row.exchangeRate,
+              conversionFactor: entry.line.conversionFactor,
+              purchaseUnitOfMeasureCode: entry.line.uomCode,
+              inventoryUnitOfMeasureCode: entry.line.uomCode,
+              locationId: entry.row.locationId,
+              storageUnitId: entry.line.storageUnitId,
+              projectId: entry.line.projectId,
+              sortOrder: entry.lineIdx + 1,
+              companyId: tx.company.id,
+              createdBy: userId,
+              updatedBy: userId
+            }))
+          )
+          .returning("id")
+          .execute()
+      );
+
+      const insertedReceipts = await trx
+        .insertInto("receipt")
+        .values(
+          creates.map((r, idx) => ({
+            receiptId: receiptNumbers[idx]!,
+            status: "Posted" as const,
+            sourceDocument: "Purchase Order" as const,
+            sourceDocumentId: insertedPos[idx]!.id,
+            sourceDocumentReadableId: insertedPos[idx]!.purchaseOrderId,
+            supplierId: r.supplier!.id,
+            supplierInteractionId: interactions[idx]!.id,
+            externalDocumentId: r.raw.supplierReference ?? null,
+            locationId: r.locationId,
+            postingDate: r.receiptDate,
+            postedBy: userId,
+            invoiced: false,
+            companyId: tx.company.id,
+            createdBy: userId,
+            updatedBy: userId
+          }))
+        )
+        .returning("id")
+        .execute();
+
+      const receiptLineInserts: Insertable<KyselyDatabase["receiptLine"]>[] =
+        flatLines.map((entry, flatIdx) => ({
+          receiptId: insertedReceipts[entry.rowIdx]!.id,
+          lineId: insertedPoLines[flatIdx]!.id,
+          itemId: entry.line.item.id,
+          locationId: entry.row.locationId,
+          storageUnitId: entry.line.storageUnitId,
+          orderQuantity: entry.line.inventoryOrderQuantity,
+          receivedQuantity: entry.line.inventoryReceivedQuantity,
+          outstandingQuantity: entry.line.inventoryOutstandingQuantity,
+          conversionFactor: entry.line.conversionFactor,
+          unitOfMeasure: entry.line.uomCode,
+          unitPrice: round(
+            entry.line.unitCostBase / entry.line.conversionFactor
+          ),
+          companyId: tx.company.id,
+          createdBy: userId,
+          updatedBy: userId
+        }));
+      for (const chunk of chunkArray(receiptLineInserts, 200)) {
+        await trx.insertInto("receiptLine").values(chunk).execute();
+      }
+
+      // Match GR/IR to the PO line in getReceivedNotInvoicedItems.
+      const insertedJournals = await trx
+        .insertInto("journal")
+        .values(
+          creates.map((r, idx) => ({
+            journalEntryId: journalSeqs[idx]!,
+            accountingPeriodId: null,
+            description: `Opening Purchase Receipt ${receiptNumbers[idx]!}`,
+            postingDate: r.receiptDate,
+            sourceType: "Purchase Receipt" as const,
+            status: "Provisional" as const,
+            postedAt: now,
+            postedBy: userId,
+            companyId: tx.company.id,
+            createdBy: userId
+          }))
+        )
+        .returning("id")
+        .execute();
+
+      const journalLinesToInsert: Insertable<KyselyDatabase["journalLine"]>[] =
+        [];
+      const itemLedgerInserts: Insertable<KyselyDatabase["itemLedger"]>[] = [];
+      const costLedgerInserts: Insertable<KyselyDatabase["costLedger"]>[] = [];
+      const averageChanges: AverageCostChange[] = [];
+
+      for (let flatIdx = 0; flatIdx < flatLines.length; flatIdx++) {
+        const entry = flatLines[flatIdx]!;
+        const poLineId = insertedPoLines[flatIdx]!.id;
+        const receiptId = insertedReceipts[entry.rowIdx]!.id;
+        const journalId = insertedJournals[entry.rowIdx]!.id;
+        const docLineRef = journalReference.to.receipt(poLineId);
+        const lineRef = nanoid();
+
+        const isStocked =
+          entry.line.item.itemTrackingType !== "Non-Inventory" &&
+          entry.line.purchaseOrderLineType !== "Service";
+        const debitSide = isStocked
+          ? resolveInventoryAccount(
+              entry.line.item.replenishmentSystem,
+              defaults
+            )
+          : {
+              account: defaults.indirectCostAccount,
+              description: "Indirect Cost Account"
+            };
+        const debitClassType = isStocked ? "asset" : "expense";
+
+        const common = {
+          journalId,
+          documentType: "Receipt" as const,
+          documentId: receiptId,
+          documentLineReference: docLineRef,
+          journalLineReference: lineRef,
+          quantity: entry.line.inventoryReceivedQuantity,
+          companyId: tx.company.id,
+          createdBy: userId
+        };
+        journalLinesToInsert.push(
+          {
+            ...common,
+            accountId: debitSide.account,
+            amount: round(debit(debitClassType, entry.line.receivedBaseCost)),
+            description: debitSide.description
+          },
+          {
+            ...common,
+            accountId: defaults.goodsReceivedNotInvoicedAccount,
+            amount: round(credit("liability", entry.line.receivedBaseCost)),
+            description: "Goods Received Not Invoiced"
+          }
+        );
+
+        if (entry.row.createInventoryLayers && isStocked) {
+          const cost = planned.costByItem.get(entry.line.item.id);
+          const quantity = entry.line.inventoryReceivedQuantity;
+          const carryingValue =
+            cost?.costingMethod === "Standard"
+              ? round(quantity * cost.standardCost)
+              : entry.line.receivedBaseCost;
+          if (cost?.costingMethod === "Average") {
+            averageChanges.push({
+              itemId: entry.line.item.id,
+              quantity,
+              value: carryingValue
+            });
+          }
+          const variance = round(entry.line.receivedBaseCost - carryingValue);
+          if (variance !== 0) {
+            // Invoice clearing reads the original receipt pair at the PO
+            // price. Keep the standard cost adjustment off that reference.
+            const adjustment = {
+              ...common,
+              documentLineReference: null,
+              journalLineReference: nanoid(),
+              quantity: 0
+            };
+            journalLinesToInsert.push(
+              {
+                ...adjustment,
+                accountId: debitSide.account,
+                amount: credit("asset", variance),
+                description: debitSide.description
+              },
+              {
+                ...adjustment,
+                accountId: defaults.purchaseVarianceAccount,
+                amount: debit("expense", variance),
+                description: "Purchase Price Variance"
+              }
+            );
+          }
+          itemLedgerInserts.push({
+            companyId: tx.company.id,
+            itemId: entry.line.item.id,
+            locationId: entry.row.locationId,
+            storageUnitId: entry.line.storageUnitId,
+            projectId: entry.line.projectId,
+            entryType: "Purchase",
+            documentType: "Purchase Receipt",
+            documentId: receiptId,
+            documentLineId: poLineId,
+            externalDocumentId: entry.row.raw.supplierReference ?? null,
+            quantity: entry.line.inventoryReceivedQuantity,
+            postingDate: entry.row.receiptDate,
+            createdBy: userId
+          });
+          costLedgerInserts.push({
+            companyId: tx.company.id,
+            itemId: entry.line.item.id,
+            projectId: entry.line.projectId,
+            supplierId: entry.row.supplier!.id,
+            itemLedgerType: "Purchase",
+            costLedgerType: "Direct Cost",
+            adjustment: false,
+            appliesToCostLedgerId: null,
+            documentType: "Purchase Receipt",
+            documentId: receiptId,
+            externalDocumentId: entry.row.raw.supplierReference ?? null,
+            quantity: entry.line.inventoryReceivedQuantity,
+            remainingQuantity: entry.line.inventoryReceivedQuantity,
+            cost: carryingValue,
+            nominalCost: entry.line.receivedBaseCost,
+            receiptStandardCost:
+              cost?.costingMethod === "Standard" ? cost.standardCost : null,
+            postingDate: entry.row.receiptDate
+          });
+        }
+      }
+
+      for (const chunk of chunkArray(journalLinesToInsert, 200)) {
+        await trx.insertInto("journalLine").values(chunk).execute();
+      }
+      await applyAverageCostChanges(trx, {
+        companyId: tx.company.id,
+        changes: averageChanges
+      });
+      for (const chunk of chunkArray(itemLedgerInserts, 200)) {
+        await trx.insertInto("itemLedger").values(chunk).execute();
+      }
+      for (const chunk of chunkArray(costLedgerInserts, 200)) {
+        await trx.insertInto("costLedger").values(chunk).execute();
+      }
+
+      const writtenIds = new Map<number, string>();
+      const poLineIdsByExt: Record<string, string[]> = {};
+      for (let rowIdx = 0; rowIdx < creates.length; rowIdx++) {
+        const r = creates[rowIdx]!;
+        writtenIds.set(r.index, insertedPos[rowIdx]!.id);
+        poLineIdsByExt[r.externalId] = [];
+      }
+      for (let flatIdx = 0; flatIdx < flatLines.length; flatIdx++) {
+        const entry = flatLines[flatIdx]!;
+        poLineIdsByExt[entry.row.externalId]!.push(
+          insertedPoLines[flatIdx]!.id
+        );
+      }
+
+      const mappingEntries = creates.map(
+        (norm, rowIdx): MigrationMappingWriteEntry => {
+          const entityId = insertedPos[rowIdx]!.id;
+          return {
+            mode: "create",
+            entityId,
+            externalId: norm.externalId,
+            allowDuplicateExternalId: norm.allowDuplicateExternalId,
+            metadata: buildMigrationMappingMetadata({
+              sourceSystem: input.sourceSystem.trim().toLowerCase(),
+              sourceCompanyId: input.sourceCompanyId.trim(),
+              snapshotId: input.snapshotId,
+              batchId,
+              sourceObjectType: norm.sourceObjectType,
+              sourceRevision: norm.sourceRevision,
+              parentExternalId: norm.raw.parentExternalId ?? null,
+              crosswalkKey: norm.crosswalkKey,
+              payloadDigest: norm.payloadDigest,
+              importedAt: now,
+              importedBy: userId,
+              provenance: {
+                purchaseOrderId: entityId,
+                receiptId: insertedReceipts[rowIdx]!.id,
+                purchaseOrderLineIds: poLineIdsByExt[norm.externalId]!,
+                receiptDate: norm.receiptDate,
+                totalGrniBase: norm.totalGrniBase
+              }
+            })
+          };
+        }
+      );
+
+      const finalRows = await finishMigrationBatch(trx, scope, input, planned, {
+        batchId,
+        now,
+        mappingEntries,
+        writtenIds
+      });
+
+      return {
+        finalRows,
+        receiptIds: insertedReceipts.map((r) => r.id),
+        purchaseOrderLineIdsByExternalId: poLineIdsByExt
+      };
+    });
+
+    const { finalRows, receiptIds, purchaseOrderLineIdsByExternalId } = written;
+    const { createdIds, entityIdByExternalId } = migrationWrittenIds(finalRows);
+
+    return {
+      status: "applied" as const,
+      integration,
+      entityType: OPENING_PO_RECEIPT_ENTITY_TYPE as "openingPurchaseReceipt",
+      snapshotId: input.snapshotId,
+      batchId,
+      createdIds,
+      receiptIds,
+      purchaseOrderLineIdsByExternalId,
+      skippedExternalIds: planned.plan.skippedExternalIds,
+      entityIdByExternalId,
+      summary: planned.plan.summary,
+      rows: finalRows
+    };
+  });
+
+  if (settled.isErr()) return settled.error;
+  return settled.value;
 }

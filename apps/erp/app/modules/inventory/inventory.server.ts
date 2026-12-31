@@ -101,6 +101,7 @@ import type { GenericQueryFilters } from "~/utils/query";
 import {
   applyReceiptSerialImportValidator,
   finishPickingList,
+  importOpeningLayersValidator,
   inventoryAdjustmentTypes,
   inventoryCountStatusFrom,
   inventoryItemTypes,
@@ -6005,8 +6006,9 @@ export const getInventoryItems = defineServiceFn({
  *
  * @remarks
  * Each row gives the quantities on hand, on hold and rejected, the unit cost
- * and the total value. It needs access to accounting reports, not only
- * inventory.
+ * and the total value. Historical `asOfDate` values are reconstructed from
+ * dated cost movements through that company calendar day. It needs access to
+ * accounting reports, not only inventory.
  *
  * @param asOfDate - Value stock as of this date (YYYY-MM-DD). Left out, as of now.
  * @param locationId - Only this location. Left out, every location.
@@ -6037,9 +6039,10 @@ export const getInventoryValuation = defineServiceFn({
  *
  * @remarks
  * One row per inventory account (raw materials and finished goods): the
- * subledger value, the ledger balance and the variance. It returns no rows
- * when accounting has no default accounts. It needs access to accounting
- * reports.
+ * company-wide subledger value, the ledger balance through the identical date,
+ * and the variance. Zero-quantity accounts with residual GL balances remain
+ * visible. It returns no rows when accounting has no default accounts. It
+ * needs access to accounting reports.
  *
  * @param asOfDate - Compare as of this date (YYYY-MM-DD). Left out, as of today.
  *
@@ -6061,12 +6064,48 @@ export const getInventoryValuationTieOut = defineServiceFn({
 });
 
 /**
+ * Check whether an inventory reconciliation draft may be created as of
+ * `asOfDate`. Internal to the Inventory Valuation screen.
+ */
+export const getInventoryReconciliationEligibility = defineServiceFn({
+  input: z.looseObject({ asOfDate: z.string() }),
+  permission: Permissions.Accounting.Reporting.View,
+  async run(ctx, input) {
+    return service.getInventoryReconciliationEligibility(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      input.asOfDate
+    );
+  }
+});
+
+/**
+ * Find an existing Draft inventory reconciliation journal for `asOfDate`.
+ * Internal to the Inventory Valuation screen; gated on Journal Entries so
+ * callers without Journal Entries access never read journal records.
+ */
+export const getInventoryReconciliationDraft = defineServiceFn({
+  input: z.looseObject({ asOfDate: z.string() }),
+  permission: Permissions.Accounting.JournalEntries.Create,
+  async run(ctx, input) {
+    return service.findInventoryReconciliationDraft(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      input.asOfDate
+    );
+  }
+});
+
+/**
  * Create a draft journal that clears the inventory valuation variance.
  *
  * @remarks
  * For `asOfDate`, books each account's variance against the inventory
  * adjustment variance account. Nothing posts: the journal is created Draft.
- * Refused when there is no variance.
+ * Allowed for company today and independently verified post-cutover historical
+ * dates; refused for invalid, future, pre-cutover, or unverified historical
+ * dates, when production cost coverage or standard-cost job mismatches exist,
+ * when a draft already exists for the date, or when there is no variance.
  *
  * @param asOfDate - The date to reconcile as of (YYYY-MM-DD). It is also the journal's posting date.
  *
@@ -9111,5 +9150,45 @@ export const recostSerialUnit = defineServiceFn({
     return run(ctx, "recost-serial-unit", () =>
       service.recostSerialUnit(ctx, input)
     );
+  }
+});
+
+/**
+ * Preview or commit a pre-cutover batch of opening inventory cost layers.
+ *
+ * @remarks
+ * Pre-cutover bulk loader (`accountingCutoverDate IS NULL`, 1 to 500 layers
+ * per batch, up to 1 MiB) writing `trackedEntity` (for serial/batch items),
+ * `itemLedger` (`documentType = null`, historical `postingDate`), `costLedger`
+ * (`cost = round(quantity * unitCost)`, `remainingQuantity = quantity`,
+ * `trackedEntityId`, `projectId`, historical `postingDate`, and strictly
+ * chronological `createdAt` preserving input order for same-day ties), and
+ * idempotent `externalIntegrationMapping` (`entityType = "openingInventoryLayer"`).
+ *
+ * Set `dryRun: true` for a side-effect-free preview returning row dispositions,
+ * projected totals, and an HMAC `confirmationToken`. Set `dryRun: false` to
+ * commit atomically under lock with outbound sync suppression. Identical
+ * replays return `status: "unchanged"` with zero duplicate rows. Refused with
+ * `AlreadyActivated` once accounting cutover is active.
+ *
+ * @param sourceSystem - Source ERP slug (letters, digits, `.`, `_`, `-`).
+ * @param sourceCompanyId - Source ERP company id preserved verbatim as text.
+ * @param snapshotId - Frozen source snapshot identifier.
+ * @param batchId - Optional batch identifier for checkpoint correlation.
+ * @param sourceRevision - Optional batch-level source revision (defaults to `"1"`).
+ * @param extractedAt - Optional ISO extraction timestamp from the source snapshot.
+ * @param cutoverDate - Optional planned cutover date (YYYY-MM-DD); every layer postingDate must precede it.
+ * @param dryRun - True for side-effect-free preview; false for atomic commit.
+ * @param confirmationToken - Optional HMAC preview token verified under lock.
+ * @param rows - 1 to 500 opening inventory layers in chronological tie-break order.
+ *
+ * @mcp
+ */
+export const importOpeningLayers = defineServiceFn({
+  input: importOpeningLayersValidator,
+  permission: Permissions.Inventory.Quantities.Edit,
+
+  async run(ctx, input) {
+    return service.stageOpeningInventoryLayersBatch(ctx, input);
   }
 });

@@ -4,6 +4,7 @@
 
 import { Constants, type Database } from "@carbon/database";
 import { type PageId, pageOfTable } from "@carbon/database/access";
+import type { MigrationMasterDataEntityType } from "@carbon/database/migration-batch";
 import type {
   BuyPriceBreak,
   CurrencyRate,
@@ -18,6 +19,7 @@ import {
 } from "@carbon/utils/inspection-spec";
 import { photoCapturesSchema } from "@carbon/utils/photo-captures";
 import { sanitizeVideoEmbeds } from "@carbon/utils/video-embed";
+import { parseDate } from "@internationalized/date";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -4261,5 +4263,318 @@ export const importSchemas: Record<
       .describe("The serial number of the unit; each row is one unit"),
     ...stockImportExpirationSchema,
     ...stockImportCommentSchema
+  })
+} as const;
+
+// ─── Source-independent migration batch staging ─────────────────────────────
+
+function isMigrationIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  try {
+    return parseDate(value).toString() === value;
+  } catch {
+    return false;
+  }
+}
+
+export const migrationMasterDataEntityTypes = [
+  "dimension",
+  "dimensionValue",
+  "taxCode",
+  "paymentTerm",
+  "unitOfMeasure",
+  "itemPostingGroup",
+  "location",
+  "storageUnit",
+  "customer",
+  "supplier",
+  "item"
+] as const satisfies readonly MigrationMasterDataEntityType[];
+
+export const migrationIsoDateField = z
+  .string()
+  .trim()
+  .refine(isMigrationIsoDate, "Expected an ISO YYYY-MM-DD calendar date");
+
+export const migrationDimensionTagValidator = z.object({
+  dimensionKey: z.string().trim().min(1).max(128),
+  valueKey: z.string().trim().min(1).max(128)
+});
+
+export const migrationSupportingRefValidator = z.object({
+  refType: z.string().trim().min(1).max(64),
+  refId: z.string().trim().min(1).max(256),
+  label: z.string().trim().max(256).optional()
+});
+
+export const migrationMasterDataRowEnvelopeValidator = z.object({
+  externalId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(256)
+    .describe("Immutable source identifier preserved verbatim as text."),
+  sourceObjectType: z.string().trim().min(1).max(128).optional(),
+  parentExternalId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(256)
+    .optional()
+    .describe(
+      "Parent source externalId (e.g. location for storageUnit or dimension for dimensionValue)."
+    ),
+  sourceRevision: z.string().trim().min(1).max(128).optional(),
+  payloadDigest: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-f0-9]{64}$/, "payloadDigest must be a 64-character SHA-256 hex")
+    .optional(),
+  allowDuplicateExternalId: z
+    .boolean()
+    .optional()
+    .describe(
+      "False by default (strict 1:1 uniqueness). Set true only for explicit many-to-one crosswalks."
+    ),
+  crosswalkKey: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      "Required disambiguator for each Carbon record when allowDuplicateExternalId is true."
+    ),
+  originalDate: migrationIsoDateField.optional(),
+  postingDate: migrationIsoDateField.optional(),
+  period: z.string().trim().min(1).max(32).optional(),
+  currencyCode: z.string().trim().length(3).toUpperCase().optional(),
+  exchangeRate: z.number().positive().finite().optional(),
+  quantity: z.number().finite().optional(),
+  unitOfMeasureCode: z.string().trim().min(1).max(32).optional(),
+  amount: z.number().finite().optional(),
+  dimensions: z.array(migrationDimensionTagValidator).max(32).optional(),
+  supportingReferences: z
+    .array(migrationSupportingRefValidator)
+    .max(32)
+    .optional(),
+  data: z
+    .record(z.string(), z.unknown())
+    .describe("Entity-specific master data attributes for this row.")
+});
+
+export type MigrationMasterDataRowInput = z.infer<
+  typeof migrationMasterDataRowEnvelopeValidator
+>;
+
+const migrationSourceFields = {
+  sourceSystem: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(
+      /^[a-zA-Z0-9._-]+$/,
+      "sourceSystem may contain only letters, digits, '.', '_' and '-'"
+    ),
+  sourceCompanyId: z.string().trim().min(1).max(128),
+  snapshotId: z.string().trim().min(1).max(128),
+  batchId: z.string().trim().min(1).max(128).optional(),
+  sourceRevision: z.string().trim().min(1).max(128).optional(),
+  extractedAt: z.string().trim().min(1).max(64).optional(),
+  confirmationToken: z.string().trim().min(1).max(512).optional()
+};
+
+export function openingMigrationFields(cutoverDescription: string) {
+  return {
+    ...migrationSourceFields,
+    cutoverDate: migrationIsoDateField.optional().describe(cutoverDescription),
+    dryRun: z
+      .boolean()
+      .describe(
+        "True for a side-effect-free preview returning dispositions and confirmationToken; false to commit atomically."
+      )
+  };
+}
+
+export const migrationBatchFields = {
+  ...migrationSourceFields,
+  sourceSystem: migrationSourceFields.sourceSystem.describe(
+    "Source ERP slug (e.g. 'sage50-us-2026', 'netsuite-qbd-2026')."
+  ),
+  sourceCompanyId: migrationSourceFields.sourceCompanyId.describe(
+    "Source ERP company identifier preserved as text (isolated in integration namespace)."
+  ),
+  snapshotId: migrationSourceFields.snapshotId.describe(
+    "Frozen source snapshot identifier."
+  ),
+  confirmationToken: migrationSourceFields.confirmationToken.describe(
+    "Optional HMAC confirmation token from a prior dryRun preview; when supplied, stale state changes are refused with StaleConfirmation."
+  )
+};
+
+export const importMasterDataBatchValidator = z.object({
+  ...migrationBatchFields,
+  entityType: z
+    .enum(migrationMasterDataEntityTypes)
+    .describe("Master data entity type carried by every row in this batch."),
+  dryRun: z
+    .boolean()
+    .describe(
+      "True for a side-effect-free preview returning row dispositions and a confirmationToken; false to commit atomically."
+    ),
+  updateOnNewRevision: z
+    .boolean()
+    .optional()
+    .describe(
+      "False by default. Set true to permit updating mapped entities when sourceRevision advances."
+    ),
+  rows: z
+    .array(migrationMasterDataRowEnvelopeValidator)
+    .describe("1 to 500 master data records per batch (max 1 MiB payload).")
+});
+
+export type ImportMasterDataBatchInput = z.infer<
+  typeof importMasterDataBatchValidator
+>;
+
+export const migrationMasterDataRowDataValidators = {
+  dimension: z.object({
+    name: z.string().trim().min(1).max(200),
+    entityType: z.enum(Constants.public.Enums.dimensionEntityType).optional(),
+    active: z.boolean().optional(),
+    required: z.boolean().optional()
+  }),
+  dimensionValue: z.object({
+    name: z.string().trim().min(1).max(200),
+    dimensionId: z.string().trim().min(1).optional(),
+    dimensionExternalId: z.string().trim().min(1).optional()
+  }),
+  taxCode: z.object({
+    name: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(500).nullish(),
+    calculationType: z
+      .enum(Constants.public.Enums.taxCalculationType)
+      .optional(),
+    reportingCategory: z
+      .enum(Constants.public.Enums.taxReportingCategory)
+      .optional(),
+    taxesShipping: z.boolean().optional(),
+    invoiceMessage: z.string().trim().max(500).nullish(),
+    countryCode: z.string().trim().length(2).toUpperCase().nullish(),
+    state: z.string().trim().max(64).nullish(),
+    active: z.boolean().optional(),
+    components: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(200),
+          taxPercent: z.number().min(0).max(1).finite(),
+          recoverablePercent: z.number().min(0).max(1).finite().optional(),
+          sequence: z.number().int().min(1).optional(),
+          isCompound: z.boolean().optional(),
+          taxReceivedAccountId: z.string().trim().min(1).nullish(),
+          taxPaidAccountId: z.string().trim().min(1).nullish()
+        })
+      )
+      .max(20)
+      .optional()
+  }),
+  paymentTerm: z.object({
+    name: z.string().trim().min(1).max(200),
+    daysDue: z.number().int().min(0).optional(),
+    daysDiscount: z.number().int().min(0).optional(),
+    discountPercentage: z.number().min(0).max(100).finite().optional(),
+    calculationMethod: z
+      .enum(Constants.public.Enums.paymentTermCalculationMethod)
+      .optional(),
+    active: z.boolean().optional()
+  }),
+  unitOfMeasure: z.object({
+    code: z.string().trim().min(1).max(32),
+    name: z.string().trim().min(1).max(200),
+    active: z.boolean().optional()
+  }),
+  itemPostingGroup: z.object({
+    name: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(500).nullish(),
+    active: z.boolean().optional()
+  }),
+  location: z.object({
+    name: z.string().trim().min(1).max(200),
+    code: z.string().trim().max(64).nullish(),
+    addressLine1: z.string().trim().max(256).optional(),
+    addressLine2: z.string().trim().max(256).nullish(),
+    city: z.string().trim().max(128).optional(),
+    stateProvince: z.string().trim().max(128).nullish(),
+    postalCode: z.string().trim().max(64).optional(),
+    countryCode: z.string().trim().length(2).toUpperCase().nullish(),
+    timezone: z.string().trim().min(1).max(100).optional(),
+    requiresStaffing: z.boolean().optional(),
+    planningTimeFenceDays: z.number().int().min(0).optional()
+  }),
+  storageUnit: z.object({
+    name: z.string().trim().min(1).max(200),
+    locationId: z.string().trim().min(1).optional(),
+    locationExternalId: z.string().trim().min(1).optional(),
+    parentStorageUnitId: z.string().trim().min(1).nullish(),
+    parentStorageUnitExternalId: z.string().trim().min(1).nullish(),
+    nettable: z.boolean().optional(),
+    kitRack: z.boolean().optional(),
+    active: z.boolean().optional()
+  }),
+  customer: z.object({
+    name: z.string().trim().min(1).max(200),
+    readableId: z.string().trim().min(1).max(128).optional(),
+    currencyCode: z.string().trim().length(3).toUpperCase().nullish(),
+    paymentTermId: z.string().trim().min(1).nullish(),
+    paymentTermExternalId: z.string().trim().min(1).nullish(),
+    taxCodeId: z.string().trim().min(1).nullish(),
+    taxCodeExternalId: z.string().trim().min(1).nullish(),
+    taxId: z.string().trim().max(128).nullish(),
+    taxPercent: z.number().min(0).max(100).finite().optional(),
+    phone: z.string().trim().max(64).nullish(),
+    website: z.string().trim().max(256).nullish(),
+    fax: z.string().trim().max(64).nullish()
+  }),
+  supplier: z.object({
+    name: z.string().trim().min(1).max(200),
+    readableId: z.string().trim().min(1).max(128).optional(),
+    currencyCode: z.string().trim().length(3).toUpperCase().nullish(),
+    paymentTermId: z.string().trim().min(1).nullish(),
+    paymentTermExternalId: z.string().trim().min(1).nullish(),
+    taxCodeId: z.string().trim().min(1).nullish(),
+    taxCodeExternalId: z.string().trim().min(1).nullish(),
+    taxId: z.string().trim().max(128).nullish(),
+    taxPercent: z.number().min(0).max(100).finite().optional(),
+    phone: z.string().trim().max(64).nullish(),
+    website: z.string().trim().max(256).nullish(),
+    fax: z.string().trim().max(64).nullish(),
+    supplierStatus: z.enum(Constants.public.Enums.supplierStatusType).nullish()
+  }),
+  item: z.object({
+    readableId: z.string().trim().min(1).max(128),
+    revision: z.string().trim().min(1).max(32).optional(),
+    name: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(2000).nullish(),
+    mpn: z.string().trim().max(128).nullish(),
+    type: z.enum(itemType).optional(),
+    itemTrackingType: z
+      .enum(Constants.public.Enums.itemTrackingType)
+      .optional(),
+    replenishmentSystem: z
+      .enum(Constants.public.Enums.itemReplenishmentSystem)
+      .optional(),
+    defaultMethodType: z.enum(Constants.public.Enums.methodType).nullish(),
+    sourcingType: z.enum(Constants.public.Enums.sourcingType).optional(),
+    unitOfMeasureCode: z.string().trim().min(1).max(32).nullish(),
+    costingMethod: z.enum(Constants.public.Enums.itemCostingMethod).optional(),
+    standardCost: z.number().min(0).finite().optional(),
+    unitCost: z.number().min(0).finite().nullish(),
+    itemPostingGroupId: z.string().trim().min(1).nullish(),
+    itemPostingGroupExternalId: z.string().trim().min(1).nullish(),
+    inventoryAccountId: z.string().trim().min(1).nullish(),
+    active: z.boolean().optional(),
+    taxable: z.boolean().optional()
   })
 } as const;

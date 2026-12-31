@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { round } from "../../precision.ts";
-import { insertRow, maybeOne, one, quote, rows } from "../sql.ts";
+import { insertRow, one, quote, rows } from "../sql.ts";
 import type { Ctx, ReturnCreditSpec } from "../types.ts";
 import { insertMemo } from "./memo.ts";
 
@@ -44,7 +44,7 @@ export async function seedReturnCredit(
      WHERE ${quote(`${table}Id`)} = $1 AND "companyId" = $2 ORDER BY "lineNumber"`,
     [args.returnOrderId, ctx.companyId]
   );
-  const currency = await maybeOne<{ decimalPlaces: number | null }>(
+  const currency = await one<{ decimalPlaces: number }>(
     ctx.client,
     `SELECT "decimalPlaces" FROM currency WHERE code = $1 AND "companyGroupId" = $2`,
     [order.currencyCode, ctx.companyGroupId]
@@ -76,7 +76,7 @@ export async function seedReturnCredit(
     partyId: args.partyId,
     status: spec.status,
     dateOffset: spec.dateOffset,
-    amount: round(total, Number(currency?.decimalPlaces ?? 2)),
+    amount: round(total, currency.decimalPlaces),
     currencyCode: order.currencyCode,
     exchangeRate: Number(order.exchangeRate),
     reference: order.readableId,

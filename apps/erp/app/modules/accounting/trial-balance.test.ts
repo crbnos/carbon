@@ -58,6 +58,26 @@ const books: TrialBalanceAccount[] = [
   expense({ id: "6000", name: "Rent", balanceAtDate: 200, netChange: 200 })
 ];
 
+it("keeps the ledger amount until the selected currency is formatted", () => {
+  const rows = getTrialBalanceRows(
+    [
+      account({
+        id: "bank",
+        balanceAtDate: 29625.794999,
+        netChange: 4625.794999,
+        translatedBalance: 0.794999
+      })
+    ],
+    ""
+  );
+  expect(getTrialBalanceTotals(rows)).toMatchObject({
+    beginning: 25000,
+    ending: 29625.794999,
+    debits: 4625.794999,
+    translatedEnding: 0.794999
+  });
+});
+
 describe("getTrialBalanceRows", () => {
   it("lists posting accounts only, in account-number order", () => {
     const rows = getTrialBalanceRows([...books].reverse(), "");

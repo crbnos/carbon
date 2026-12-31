@@ -17,6 +17,7 @@ import type {
   purchaseInvoiceLineValidator,
   purchaseInvoiceValidator
 } from "~/modules/invoicing/invoicing.models";
+import { Receipt } from "../inventory/receipt.ts";
 import { expectJournal } from "../journal.ts";
 import { newPayment, Payment, paymentInput } from "./payment.ts";
 
@@ -108,6 +109,13 @@ export class PurchaseInvoice extends TestRecord<Made<typeof create>> {
     await this.app.goto(`/x/purchase-invoice/${this.made.id}/details`);
     await this.ui.action("purchaseInvoice.post").tap();
     await this.ui.dialog("purchaseInvoice.post").submit();
+  }
+
+  /** A tracked part without a purchase order opens its receipt for numbering. */
+  async postForReceipt() {
+    await this.post();
+    const id = await this.ui.recordId("receipt");
+    return bindRecord(Receipt, { id }, this.context);
   }
 
   /** Starts a payment of what is owed, or of `totalAmount`. It stays a

@@ -41,14 +41,22 @@ import {
   formatOverridesSchema,
   PART_NUMBER_DISPLAYS
 } from "@carbon/documents/utils";
-import { integrations as availableIntegrations } from "@carbon/ee";
 import {
+  integrations as availableIntegrations,
+  getIntegrationIdsByRole
+} from "@carbon/ee";
+import {
+  clearAccountMappings,
+  clearDimensionValueMappings,
+  clearTaxCodeMappings,
   getUnmappedRequiredAccounts,
   getUnmappedTaxCodes,
-  JOURNAL_ENTRY_SOURCE_TYPES,
   loadReverseChargeCodeIds,
   POSTING_POLICY,
+  POSTING_SYNC_SETTINGS_SOURCES,
+  resolvePostingSyncSettings,
   suggestAccountMatchesWithAI,
+  supportsDailyJournalSummaries,
   upsertAccountMappings,
   upsertDimensionValueMapping,
   upsertTaxCodeMappings,
@@ -159,6 +167,8 @@ import { getCustomFieldsSchemas } from "~/modules/shared/shared.service";
 import { grantsSchema } from "~/modules/users/users.models";
 import { sendMfaRequiredEmails } from "~/services/mfa-email.server";
 import {
+  accountMappingChangesRefinement,
+  accountMappingRefSchema,
   accountMappingEntrySchema,
   apiKeyValidator,
   calculatedShelfLifeInputScopes,
@@ -166,12 +176,15 @@ import {
   companyValidator,
   customFieldInputValidator,
   dimensionSlotEntrySchema,
+  dimensionValueMappingChangesRefinement,
   dimensionValueMappingEntrySchema,
+  dimensionValueRefSchema,
   expiredEntityPolicies,
   incompletePickingListPolicies,
   inheritableInvoiceAutomations,
   kanbanLabelSizes,
   kanbanOutputTypes,
+  postingSourceConfig,
   purchasePriceUpdateTimingTypes,
   returnPickedMaterialTimings,
   sandboxRecipientsValidator,
@@ -179,7 +192,9 @@ import {
   stepOrderPolicies,
   subsidiaryValidator,
   taggableTables,
+  taxCodeMappingChangesRefinement,
   taxCodeMappingEntrySchema,
+  taxCodeMappingRefSchema,
   timekeepingControlsModes,
   timesheetTimecardChecks,
   weekNumberings,
@@ -1393,13 +1408,14 @@ export const updatePlanningSettings = defineServiceFn({
  * transaction. Returns `baseCurrencyCode` (the current base) and `blockers`,
  * the reasons it cannot change now (empty when it can): `ledger-has-
  * amounts`, `has-documents`, `has-stock-or-costs`, `has-fixed-assets`,
- * `group-has-data` (a parent whose group holds data) or `accounting-
+ * `has-bank-activity`, `group-has-data` (a parent whose group holds data) or `accounting-
  * integration`. A change converts nothing. The counts are the stored amounts
  * that keep their numbers and are read in the new currency (`itemCosts`,
  * `itemPrices`, `workCenterRates`, `approvalRules`), and the records set to
  * the current base that move to the new one in `updateCompanyDetails`,
  * unless it keeps them (`customers`, `suppliers`, `supplierParts`,
- * `bankAccounts`). Changes nothing.
+ * `bankAccounts`). Empty company bank registers (`bankRegisters`) always
+ * follow the new base. Changes nothing.
  *
  * @param companyId - A company of the caller's group; the caller's own when omitted.
  *
@@ -1520,14 +1536,14 @@ export const updateSandboxRecipients = defineServiceFn({
  * A change converts nothing: stored amounts keep their numbers. In the same
  * transaction it deletes every exchange-rate override (denominated in the
  * old base), makes the new base active in the group's currencies, moves the
- * item price ladders and the rental rates to it and, unless
- * `keepRecordCurrencies`, moves the customers, suppliers, supplier parts and
- * bank accounts set to the old base. When the company is the top company of
+ * item price ladders, rental rates and empty company bank registers to it.
+ * Unless `keepRecordCurrencies` is set, customers, suppliers, supplier parts
+ * and their bank accounts follow. When the company is the top company of
  * its group, it also clears the group's historical exchange rates. The
  * company's cached time zone is dropped, so a new one applies at once.
  *
  * @param baseCurrencyCode - The new base currency; omit it to keep the current one.
- * @param keepRecordCurrencies - On a base currency change, leave customers, suppliers, supplier parts and bank accounts in the old base.
+ * @param keepRecordCurrencies - On a base currency change, leave customers, suppliers, supplier parts and their bank accounts in the old base.
  *
  * @mcp
  */
@@ -3407,29 +3423,75 @@ export const suggestAccountMappings = defineServiceFn({
   }
 });
 
-/** Map Carbon accounts to an accounting integration's accounts. */
+/**
+ * Map Carbon accounts to an accounting integration's accounts, and clear the
+ * mappings of others, in one save.
+ *
+ * @remarks
+ * A cleared account is unmapped, as one never mapped: a record that posts to
+ * it stops with a warning until it is mapped and the record retried. A clear
+ * names the provider account it was read as; an account mapped to another
+ * since is refused as changed, and nothing in the save applies. Returns the
+ * number of mappings saved and the accounts whose mapping was cleared.
+ */
 export const saveAccountMappings = defineServiceFn({
-  input: z.object({
-    integrationId: z.string().min(1),
-    mappings: z
-      .array(accountMappingEntrySchema)
-      .min(1, { message: "No account mappings to save" })
-  }),
+  input: z
+    .object({
+      integrationId: z.string().min(1),
+      mappings: z.array(accountMappingEntrySchema).default([]),
+      clear: z.array(accountMappingRefSchema).default([])
+    })
+    .superRefine(accountMappingChangesRefinement),
   permission: Permissions.Settings.Integrations.Edit,
-  async run(ctx, { integrationId, mappings }) {
-    const result = await upsertAccountMappings(ctx.asSystem.pg, {
-      companyId: ctx.company.id,
-      integration: integrationId,
-      userId: ctx.auditUserId,
-      mappings
-    });
-    if (result.error) {
-      return new InternalError({
-        message: "Failed to save account mappings",
-        cause: result.error
+  async run(ctx, { integrationId, mappings, clear }) {
+    // Other integrations keep their own account rows under the same entity
+    // type (Ramp's chart push): only an accounting integration's are mappings.
+    if (
+      !(getIntegrationIdsByRole("accounting") as string[]).includes(
+        integrationId
+      )
+    ) {
+      return new RuleError({
+        message: "This integration does not map accounts"
       });
     }
-    return { count: mappings.length };
+    const saved = await ctx.transaction(async (tx) => {
+      const written = await upsertAccountMappings(tx.asSystem.pg, {
+        companyId: ctx.company.id,
+        integration: integrationId,
+        userId: ctx.auditUserId,
+        mappings
+      });
+      if (written.error) {
+        return new InternalError({
+          message: "Failed to save account mappings",
+          cause: written.error
+        });
+      }
+      const cleared = await clearAccountMappings(tx.asSystem.pg, {
+        companyId: ctx.company.id,
+        integration: integrationId,
+        accounts: clear
+      });
+      if (cleared.error || !cleared.data) {
+        return new InternalError({
+          message: "Failed to clear account mappings",
+          cause: cleared.error
+        });
+      }
+      if (cleared.data.changed.length > 0) {
+        return new ConflictError({
+          message:
+            "An account's mapping changed since the page loaded. Reload to see it."
+        });
+      }
+      return {
+        count: written.data ?? 0,
+        clearedAccountIds: cleared.data.cleared
+      };
+    });
+    if (saved.isErr()) return saved.error;
+    return saved.value;
   }
 });
 /**
@@ -3514,16 +3576,51 @@ export const updateDimensionSync = defineServiceFn({
   }
 });
 
-/** Map Carbon dimension values to an accounting integration's analytics values. */
+/**
+ * Map Carbon dimension values to an accounting integration's analytics values,
+ * or clear their mappings. A cleared value reads as unmapped: a journal
+ * carrying it waits or goes without it, as the company's settings say, or,
+ * with the slot's auto-create on, creates a provider value of its name, which
+ * the provider can refuse while one of that name exists. A clear names the
+ * provider value it was read as and is refused, with nothing cleared, when the
+ * mapping changed since.
+ */
 export const saveDimensionValueMappings = defineServiceFn({
-  input: z.object({
-    integrationId: z.string().min(1),
-    mappings: z
-      .array(dimensionValueMappingEntrySchema)
-      .min(1, { message: "No dimension value mappings to save" })
-  }),
+  input: z
+    .object({
+      integrationId: z.string().min(1),
+      mappings: z.array(dimensionValueMappingEntrySchema).default([]),
+      clear: z.array(dimensionValueRefSchema).default([])
+    })
+    .superRefine(dimensionValueMappingChangesRefinement),
   permission: Permissions.Settings.Integrations.Edit,
-  async run(ctx, { integrationId, mappings }) {
+  async run(ctx, { integrationId, mappings, clear }) {
+    let cleared: { dimensionId: string; valueId: string }[] = [];
+    if (clear.length > 0) {
+      const result = await ctx.transaction(async (tx) => {
+        const removed = await clearDimensionValueMappings(tx.asSystem.pg, {
+          companyId: ctx.company.id,
+          integration: integrationId,
+          values: clear
+        });
+        if (removed.error || !removed.data) {
+          return new InternalError({
+            message: "Failed to clear dimension value mappings",
+            cause: removed.error
+          });
+        }
+        if (removed.data.changed.length > 0) {
+          return new ConflictError({
+            message:
+              "This value's mapping changed since the page loaded. Reload to see it."
+          });
+        }
+        return removed.data.cleared;
+      });
+      if (result.isErr()) return result.error;
+      cleared = result.value;
+    }
+
     const failures: string[] = [];
     // ponytail: one upsert per value, as the match drawer confirms a page of
     // names; a batched upsert in the engine when it confirms thousands.
@@ -3548,7 +3645,7 @@ export const saveDimensionValueMappings = defineServiceFn({
         cause: failures[0]
       });
     }
-    return { count: mappings.length };
+    return { count: mappings.length, cleared };
   }
 });
 
@@ -3561,27 +3658,37 @@ export const saveDimensionValueMappings = defineServiceFn({
  * and the provider's rate. The rate must be one the provider offers now; its
  * name and percentage are read from the provider, never from the form. A
  * Reverse Charge code charges no tax on sales, so its sales rate must be 0%.
- * Written all or none.
+ * `clear` removes mappings: a document that uses a cleared code and direction
+ * stops with a warning until it is mapped and the document retried; lines
+ * with no tax code go untaxed while the No tax code row is unmapped. Each
+ * clear names the rate it was read as, and the save is refused when a mapping
+ * changed since. Written all or none.
  */
 export const saveTaxCodeMappings = defineServiceFn({
-  input: z.object({
-    integrationId: z.string().min(1),
-    mappings: z
-      .array(taxCodeMappingEntrySchema)
-      .min(1, { message: "No tax code mappings to save" })
-  }),
+  input: z
+    .object({
+      integrationId: z.string().min(1),
+      mappings: z.array(taxCodeMappingEntrySchema).default([]),
+      clear: z.array(taxCodeMappingRefSchema).default([])
+    })
+    .superRefine(taxCodeMappingChangesRefinement),
   permission: Permissions.Settings.Integrations.Edit,
-  async run(ctx, { integrationId, mappings }) {
+  async run(ctx, { integrationId, mappings, clear }) {
     if (!service.TAX_RATE_MAPPING_PROVIDERS.has(integrationId)) {
       return new RuleError({
         message: "This integration does not map tax codes"
       });
     }
-    const provider = await service.getProviderTaxRateOptions(
-      ctx.asSystem.supabase,
-      ctx.company.id,
-      integrationId
-    );
+    // Clearing alone needs no provider rates, so it works while the
+    // provider is unreachable.
+    const provider =
+      mappings.length === 0
+        ? { options: [], optionsError: false }
+        : await service.getProviderTaxRateOptions(
+            ctx.asSystem.supabase,
+            ctx.company.id,
+            integrationId
+          );
     if (provider.optionsError) {
       return new InternalError({
         message: "Failed to load the provider's tax rates"
@@ -3620,28 +3727,49 @@ export const saveTaxCodeMappings = defineServiceFn({
           "A Reverse Charge tax code charges no tax on sales. Map its sales use to a 0% rate."
       });
     }
-    const result = await upsertTaxCodeMappings(ctx.asSystem.pg, {
-      companyId: ctx.company.id,
-      integration: integrationId,
-      userId: ctx.auditUserId,
-      mappings: resolved.map(({ mapping, option }) => ({
-        taxCodeId: mapping.taxCodeId,
-        direction: mapping.direction,
-        externalId: mapping.externalId,
-        externalName: option!.name,
-        externalRate: option!.rate
-      }))
-    });
-    if (result.error) {
-      return new InternalError({
-        message:
-          mappings.length === 1
-            ? "Failed to save tax code mapping"
-            : "Failed to save tax code mappings",
-        cause: result.error
+    const saved = await ctx.transaction(async (tx) => {
+      const result = await upsertTaxCodeMappings(tx.asSystem.pg, {
+        companyId: ctx.company.id,
+        integration: integrationId,
+        userId: ctx.auditUserId,
+        mappings: resolved.map(({ mapping, option }) => ({
+          taxCodeId: mapping.taxCodeId,
+          direction: mapping.direction,
+          externalId: mapping.externalId,
+          externalName: option!.name,
+          externalRate: option!.rate
+        }))
       });
-    }
-    return { count: mappings.length };
+      if (result.error) {
+        return new InternalError({
+          message:
+            mappings.length === 1
+              ? "Failed to save tax code mapping"
+              : "Failed to save tax code mappings",
+          cause: result.error
+        });
+      }
+      const cleared = await clearTaxCodeMappings(tx.asSystem.pg, {
+        companyId: ctx.company.id,
+        integration: integrationId,
+        mappings: clear
+      });
+      if (cleared.error || !cleared.data) {
+        return new InternalError({
+          message: "Failed to clear tax code mappings",
+          cause: cleared.error
+        });
+      }
+      if (cleared.data.changed.length > 0) {
+        return new ConflictError({
+          message:
+            "A rate of this tax code changed since the page loaded. Reload to see it."
+        });
+      }
+      return { count: mappings.length, cleared: cleared.data.cleared };
+    });
+    if (saved.isErr()) return saved.error;
+    return saved.value;
   }
 });
 
@@ -3829,12 +3957,14 @@ export const setIntegrationSyncEnabled = defineServiceFn({
  * Set how an accounting integration receives postings.
  *
  * @remarks
- * Posting sync is always on. Each journal-represented source type except
- * Manual is sent, individually or as a daily summary (`sourceTypeConfigs`:
- * "<source type>|individual" or "|daily-summary"; an unlisted type takes its
- * default). Receivables, payables, credit memos and supplier credits each go
+ * Manual, Opening Balance and Historical journals never sync. For eligible
+ * journals, `sourceTypeConfigs` accepts "<source type>|individual" or
+ * "<source type>|daily-summary" (Xero only). Append "|on" or "|off" to change an
+ * opt-in journal's state. Otherwise it keeps its stored state. Unlisted
+ * types use their default granularity. Receivables, payables, credit memos and supplier credits each go
  * as documents, as journals or not at all. A posting into a locked provider
- * period is parked or redated, and `lockDate` is the provider's lock date.
+ * period is parked or redated. Send null for `lockDate` to clear the
+ * manual lock date, or omit it to keep the stored date. Provider locks still apply.
  * Keys this form does not own (the weekly reconciliation's) are kept.
  *
  * @mcp
@@ -3842,47 +3972,16 @@ export const setIntegrationSyncEnabled = defineServiceFn({
 export const updatePostingSync = defineServiceFn({
   input: z.object({
     integrationId: z.string().min(1),
-    sourceTypeConfigs: z.array(
-      z
-        .string()
-        .regex(
-          /^[^|]+\|(individual|daily-summary)$/,
-          "Malformed source-type config"
-        )
-    ),
+    sourceTypeConfigs: z.array(postingSourceConfig),
     familyAr: z.enum(["documents", "journals", "none"]),
     familyAp: z.enum(["documents", "journals", "none"]),
     familyCreditMemo: z.enum(["documents", "journals", "none"]),
     familySupplierCredit: z.enum(["documents", "journals", "none"]),
     periodLockPolicy: z.enum(["park", "redate"]),
-    lockDate: z.string().optional()
+    lockDate: z.string().nullable().optional()
   }),
   permission: Permissions.Settings.Integrations.Edit,
   async run(ctx, input) {
-    const granularityBySourceType = new Map(
-      input.sourceTypeConfigs.map((config) => {
-        const separator = config.lastIndexOf("|");
-        return [
-          config.slice(0, separator),
-          config.slice(separator + 1) as "individual" | "daily-summary"
-        ] as const;
-      })
-    );
-    const sourceTypes: Record<
-      string,
-      { enabled: boolean; granularity: "individual" | "daily-summary" }
-    > = {};
-    for (const sourceType of JOURNAL_ENTRY_SOURCE_TYPES) {
-      if (POSTING_POLICY[sourceType].representation !== "journal") continue;
-      if (sourceType === "Manual") continue;
-      sourceTypes[sourceType] = {
-        enabled: true,
-        granularity:
-          granularityBySourceType.get(sourceType) ??
-          POSTING_POLICY[sourceType].defaultGranularity
-      };
-    }
-
     const existing = await service.integrationSettings(
       ctx,
       input.integrationId
@@ -3891,6 +3990,48 @@ export const updatePostingSync = defineServiceFn({
       return new NotFoundError({
         message: "Failed to load integration settings"
       });
+    }
+    const current = resolvePostingSyncSettings(
+      existing.metadata,
+      input.integrationId
+    );
+    const allowDaily = supportsDailyJournalSummaries(input.integrationId);
+    const sent = new Map(
+      input.sourceTypeConfigs.map((config) => {
+        const [sourceType, granularity, state] = config.split("|");
+        return [
+          sourceType,
+          { granularity: granularity as "individual" | "daily-summary", state }
+        ] as const;
+      })
+    );
+    const sourceTypes: Record<
+      string,
+      { enabled: boolean; granularity: "individual" | "daily-summary" }
+    > = {};
+    for (const sourceType of POSTING_SYNC_SETTINGS_SOURCES) {
+      const policy = POSTING_POLICY[sourceType];
+      if (policy.representation !== "journal") continue;
+      const config = sent.get(sourceType);
+      if (!allowDaily && config?.granularity === "daily-summary") {
+        return new RuleError({
+          message:
+            "Only Xero supports daily journal summaries. Select individual journals."
+        });
+      }
+      if (policy.defaultEnabled && config?.state) {
+        return new RuleError({
+          message: `${sourceType} cannot be turned on or off`
+        });
+      }
+      sourceTypes[sourceType] = {
+        enabled:
+          policy.defaultEnabled ||
+          (config?.state
+            ? config.state === "on"
+            : current.sourceTypes[sourceType].enabled),
+        granularity: config?.granularity ?? policy.defaultGranularity
+      };
     }
 
     // Saving writes the v3 shape: the v2 shim markers (includeManual,
@@ -3901,11 +4042,15 @@ export const updatePostingSync = defineServiceFn({
       consolidation: _consolidation,
       sourceTypes: _legacySourceTypes,
       enabled: _enabled,
+      lockDate: storedLockDate,
       ...postingSync
     } = (existing.settings.postingSync as
       | Record<string, unknown>
       | undefined) ?? {};
 
+    // A stored null would invalidate the entire posting settings fragment.
+    const lockDate =
+      input.lockDate === undefined ? storedLockDate : input.lockDate;
     const saved = await service.saveIntegrationMetadata(
       ctx,
       input.integrationId,
@@ -3924,7 +4069,7 @@ export const updatePostingSync = defineServiceFn({
             },
             sourceTypes,
             periodLockPolicy: input.periodLockPolicy,
-            ...(input.lockDate ? { lockDate: input.lockDate } : {})
+            ...(lockDate ? { lockDate } : {})
           }
         }
       },

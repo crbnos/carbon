@@ -371,6 +371,7 @@ export const PAYMENTS: PaymentSpec[] = [
     customer: "Wabash Industrial Supply",
     dateOffset: -45,
     amount: 300,
+    paymentMethod: "ACH",
     reference: "ACH 9021-3345",
     applies: [{ invoiceKey: "paid", amount: 300 }]
   },
@@ -380,6 +381,7 @@ export const PAYMENTS: PaymentSpec[] = [
     customer: "Ridgeline Drive Systems",
     dateOffset: -10,
     amount: 710,
+    paymentMethod: "Wire",
     reference: "WIRE 61188",
     applies: [{ invoiceKey: "partial", amount: 710 }]
   },
@@ -399,6 +401,7 @@ export const PAYMENTS: PaymentSpec[] = [
     supplier: "Copperline Wire Works",
     dateOffset: -31,
     amount: 1036,
+    paymentMethod: "ACH",
     reference: "ACH 2217-8806",
     applies: [{ invoiceKey: "paid", amount: 1036 }]
   },
@@ -408,6 +411,8 @@ export const PAYMENTS: PaymentSpec[] = [
     supplier: "Copperline Wire Works",
     dateOffset: -12,
     amount: 178,
+    paymentMethod: "Check",
+    checkNumber: "41209",
     reference: "CHK 41209",
     applies: [{ invoiceKey: "partial", amount: 178 }]
   },
@@ -430,6 +435,7 @@ export const PAYMENTS: PaymentSpec[] = [
     customer: "Cardinal Motorworks",
     dateOffset: -1,
     amount: 780,
+    paymentMethod: "ACH",
     reference: "ACH advice 5580 — 4500 stator",
     applies: []
   },
@@ -440,6 +446,7 @@ export const PAYMENTS: PaymentSpec[] = [
     supplier: "Lakeland Electrical Steel",
     dateOffset: 0,
     amount: 540,
+    paymentMethod: "ACH",
     reference: "ACH batch 0930 — lamination steel",
     applies: []
   }
@@ -914,6 +921,7 @@ export const CLOSE_TASKS: PeriodCloseTaskSpec[] = [
 export const motorAccounting: AccountingData = {
   fixedAssets: FIXED_ASSETS,
   journalEntries: JOURNAL_ENTRIES,
+  bankAccount: { name: "Operating checking", accountNumberLast4: "4500" },
   payments: PAYMENTS,
   memos: MEMOS,
   projects: PROJECTS,

@@ -12,12 +12,30 @@ import {
   createInvoicedCompany,
   type InvoicedCompany
 } from "@tests/helpers/payment";
+import {
+  backendPid,
+  waitUntilAnyBlockedBy
+} from "@tests/helpers/row-lock-race";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
-import { createPayment } from "~/modules/invoicing/invoicing.server";
+import {
+  createPayment,
+  updatePayment
+} from "~/modules/invoicing/invoicing.server";
 
 type Client = Parameters<typeof operationContext>[1];
+
+function draftReceipt(f: InvoicedCompany) {
+  return {
+    paymentType: "Receipt" as const,
+    customerId: f.customerId,
+    currencyCode: "EUR",
+    totalAmount: 100,
+    paymentDate: "2026-09-20",
+    bankAccount: f.account("bank")
+  };
+}
 
 /** A Draft euro receipt at `rate`, started from `invoiceIds`. */
 async function payInvoices(
@@ -31,14 +49,11 @@ async function payInvoices(
   }: { amount: number; rate: number; paymentDate?: string }
 ) {
   const result = await createPayment(operationContext(f, client, "system"), {
+    ...draftReceipt(f),
     paymentId: "PAY-1",
-    paymentType: "Receipt",
-    customerId: f.customerId,
-    currencyCode: "EUR",
     exchangeRate: rate,
     totalAmount: amount,
     paymentDate,
-    bankAccount: f.account("bank"),
     seedInvoiceIds: invoiceIds
   });
   expect(result).toBeOk({
@@ -121,6 +136,207 @@ async function discountedInvoice(
   });
   return { f, invoiceId };
 }
+
+test("a draft keeps its check when details are omitted and clears the number when switched to a wire", async ({
+  db,
+  client
+}) => {
+  const f = await createInvoicedCompany(db);
+  const ctx = operationContext(f, client, "system");
+  const draft = draftReceipt(f);
+  const created = await createPayment(ctx, {
+    ...draft,
+    paymentId: "PAY-1",
+    exchangeRate: 0.8,
+    paymentMethod: "Check",
+    checkNumber: "004012",
+    seedInvoiceIds: []
+  });
+  expect(created).toBeOk();
+  const { id } = created.unwrap();
+  const saved = () =>
+    db
+      .selectFrom("payment")
+      .select(["paymentMethod", "checkNumber", "exchangeRate"])
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+
+  expect(
+    await updatePayment(ctx, {
+      ...draft,
+      id,
+      paymentMethod: "Wire",
+      checkNumber: "004012"
+    })
+  ).toBeRefused({ category: "validation" });
+  expect(await updatePayment(ctx, { ...draft, id, memo: "Deposit" })).toBeOk();
+  expect(await saved()).toEqual({
+    paymentMethod: "Check",
+    checkNumber: "004012",
+    exchangeRate: 0.8
+  });
+  expect(
+    await updatePayment(ctx, {
+      ...draft,
+      id,
+      paymentMethod: "Wire",
+      // A blank exchange rate field submits an explicit undefined.
+      exchangeRate: undefined
+    })
+  ).toBeOk();
+  expect(await saved()).toEqual({
+    paymentMethod: "Wire",
+    checkNumber: null,
+    exchangeRate: 0.8
+  });
+});
+
+test("changing currency resets a draft's base rate and requires a new foreign rate", async ({
+  db,
+  client
+}) => {
+  const f = await createInvoicedCompany(db);
+  const ctx = operationContext(f, client, "system");
+  const id = await f.payment({ noApplication: true });
+  const draft = { ...draftReceipt(f), id };
+  const saved = () =>
+    db
+      .selectFrom("payment")
+      .select(["currencyCode", "exchangeRate"])
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+  expect(await updatePayment(ctx, { ...draft, currencyCode: "USD" })).toBeOk();
+  expect(await saved()).toEqual({ currencyCode: "USD", exchangeRate: 1 });
+  expect(await updatePayment(ctx, draft)).toBeRefused({
+    _tag: "PaymentExchangeRateRequired",
+    category: "validation"
+  });
+  expect(await saved()).toEqual({ currencyCode: "USD", exchangeRate: 1 });
+  expect(await updatePayment(ctx, { ...draft, exchangeRate: 0.9 })).toBeOk();
+  expect(await saved()).toEqual({ currencyCode: "EUR", exchangeRate: 0.9 });
+  expect(
+    await updatePayment(ctx, {
+      ...draft,
+      currencyCode: "USD",
+      exchangeRate: 0.9
+    })
+  ).toBeOk();
+  expect(await saved()).toEqual({ currencyCode: "USD", exchangeRate: 1 });
+});
+
+test("a concurrent currency change cannot lend its rate to a stale draft edit", async ({
+  db,
+  client,
+  connect
+}) => {
+  const f = await createInvoicedCompany(db);
+  const ctx = operationContext(f, client, "system");
+  const id = await f.payment({ noApplication: true });
+  const holder = await connect();
+  const { edit } = await holder.transaction().execute(async (trx) => {
+    // The second writer reads EUR, then waits until USD commits.
+    await trx
+      .updateTable("payment")
+      .set({ currencyCode: "USD", exchangeRate: 1 })
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", id)
+      .where("status", "=", "Draft")
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    let settled = false;
+    const edit = updatePayment(ctx, { ...draftReceipt(f), id }).finally(() => {
+      settled = true;
+    });
+    await waitUntilAnyBlockedBy(db, await backendPid(trx), () => settled);
+    return { edit };
+  });
+  expect(await edit).toBeRefused({ category: "conflict" });
+  expect(
+    await db
+      .selectFrom("payment")
+      .select(["currencyCode", "exchangeRate"])
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ currencyCode: "USD", exchangeRate: 1 });
+});
+
+test("a draft cannot change to a currency outside its company's configuration", async ({
+  db,
+  client
+}) => {
+  const f = await createInvoicedCompany(db);
+  const id = await f.payment({ noApplication: true });
+  const result = await updatePayment(operationContext(f, client, "system"), {
+    ...draftReceipt(f),
+    id,
+    currencyCode: "GBP"
+  });
+  expect(result).toBeRefused({ category: "rule" });
+  expect(
+    await db
+      .selectFrom("payment")
+      .select(["currencyCode", "exchangeRate"])
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow()
+  ).toEqual({ currencyCode: "EUR", exchangeRate: 1.1 });
+});
+
+test("a draft can keep its deposit on a closed order but cannot add a new one", async ({
+  db,
+  client
+}) => {
+  const f = await createInvoicedCompany(db);
+  const ctx = operationContext(f, client, "system");
+  const salesOrderId = crypto.randomUUID();
+  await seedBatch(f, (trx) =>
+    trx
+      .insertInto("salesOrder")
+      .values({
+        id: salesOrderId,
+        salesOrderId: "SO-1",
+        status: "Draft",
+        customerId: f.customerId,
+        companyId: f.companyId,
+        currencyCode: "EUR",
+        createdBy: "system"
+      })
+      .execute()
+  );
+  const deposit = { ...draftReceipt(f), salesOrderId };
+  const created = await createPayment(ctx, {
+    ...deposit,
+    paymentId: "PAY-1",
+    exchangeRate: 1.1,
+    seedInvoiceIds: []
+  });
+  expect(created).toBeOk();
+  const { id } = created.unwrap();
+  await seedBatch(f, (trx) =>
+    trx
+      .updateTable("salesOrder")
+      .set({ status: "Closed" })
+      .where("companyId", "=", f.companyId)
+      .where("id", "=", salesOrderId)
+      .execute()
+  );
+  expect(await updatePayment(ctx, { ...deposit, id, memo: "Edited" })).toBeOk();
+  const other = await f.payment({ noApplication: true });
+  const second = { ...deposit, id: other };
+  expect(await updatePayment(ctx, second)).toBeRefused({
+    category: "validation"
+  });
+  // A refund can refer to the order, but cannot become a new deposit.
+  expect(
+    await updatePayment(ctx, { ...second, paymentType: "Disbursement" })
+  ).toBeOk();
+  expect(await updatePayment(ctx, second)).toBeRefused({
+    category: "validation"
+  });
+});
 
 test("a payment started from an invoice settles its open balance at the invoice's rate", async ({
   db,

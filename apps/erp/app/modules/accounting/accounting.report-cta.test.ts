@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { applyReportCta } from "./accounting.service";
-import { selectReportCompanyIds } from "./accounting.utils";
+import { reportCurrencies, selectReportCompanyIds } from "./accounting.utils";
 import type { ChartPeriodSeries } from "./types";
 import { NET_INCOME_ACCOUNT_ID } from "./types";
 
@@ -29,6 +29,7 @@ function account(
     isSystem: false,
     incomeBalance: "Balance Sheet",
     accountType: "Equity - No Close",
+    cashFlowCategory: null,
     consolidatedRate: "Current",
     createdAt: "2026-01-01T00:00:00Z",
     createdBy: "user",
@@ -198,6 +199,18 @@ describe("applyReportCta", () => {
       expect(applyReportCta(args)).toEqual({ data: null, error: { message } });
     }
   );
+});
+
+it("uses a selected subsidiary's currency and separates mixed native ledgers", () => {
+  const companies = [
+    { id: "us", baseCurrencyCode: "USD" },
+    { id: "jp", baseCurrencyCode: "JPY" }
+  ];
+  expect(reportCurrencies(companies, ["jp"]).nativeCurrency).toBe("JPY");
+  const mixed = reportCurrencies(companies, ["us", "jp"]);
+  expect(mixed.nativeCurrency).toBeNull();
+  expect(mixed.currencyByCompany.get("us")).toBe("USD");
+  expect(mixed.currencyByCompany.get("jp")).toBe("JPY");
 });
 
 describe("selectReportCompanyIds", () => {

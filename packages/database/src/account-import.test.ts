@@ -9,6 +9,8 @@ import {
   type AccountType,
   type AccountUsage,
   assetClassKey,
+  consolidatedRateForClass,
+  defaultAccountError,
   type ChartAccount,
   type ChartImportRow,
   type DefaultImportRow,
@@ -19,6 +21,7 @@ import {
   requiredRoles
 } from "./account-import";
 import { ACCOUNT_DEFAULT_COLUMNS } from "./accounting-cutover/shared";
+import { DEFAULT_FALLBACKS } from "./journal-posting-status";
 
 const group = (
   id: string,
@@ -161,6 +164,7 @@ function customerChart(): ChartImportRow[] {
     ["30000", "Opening Balance Equity", "Equity - No Close", "Equity"],
     ["39000", "Retained Earnings", "Retained Earnings", "Equity"],
     ["40000", "Product Sales", "Income", "Revenue"],
+    ["40500", "Shipping Revenue", "Income", "Revenue"],
     ["60000", "Depreciation", "Expense", "Operating Expenses"],
     ["70000", "Other Expense", "Other Expense", "Operating Expenses"]
   ];
@@ -176,10 +180,11 @@ function customerChart(): ChartImportRow[] {
 
 const NUMBER_BY_ROLE: Record<string, string> = {
   salesAccount: "40000",
-  salesShippingRevenueAccount: "40000",
+  salesShippingRevenueAccount: "40500",
   receivablesAccount: "11000",
   bankCashAccount: "10000",
   bankLocalCurrencyAccount: "10000",
+  bankForeignCurrencyAccount: "10000",
   rawMaterialsAccount: "12000",
   finishedGoodsAccount: "12000",
   retainedEarningsAccount: "39000",
@@ -222,10 +227,149 @@ function defaultsFile(
 }
 
 const NONE = { targets: {} };
+// An edited default may point at an existing account outside the picker.
+it.each([
+  ["bankCashAccount", { active: false }, "invalid-bank-account"],
+  ["bankLocalCurrencyAccount", { class: "Liability" }, "invalid-bank-account"],
+  ["bankForeignCurrencyAccount", { accountType: "Cash" }, null],
+  [
+    "salesAccount",
+    { class: "Revenue", active: false },
+    "invalid-sales-account"
+  ],
+  [
+    "salesShippingRevenueAccount",
+    { class: "Revenue", incomeBalance: "Balance Sheet" },
+    "invalid-shipping-revenue-account"
+  ],
+  [
+    "retainedEarningsAccount",
+    { class: "Equity", isGroup: true },
+    "retained-earnings-not-equity"
+  ],
+  [
+    "migrationClearingAccount",
+    { class: "Equity", active: false },
+    "migration-clearing-not-equity"
+  ]
+] as const)(
+  "checks a saved %s against the posting account",
+  (role, change, error) => {
+    expect(
+      defaultAccountError(role, {
+        ...leaf("1010", "Checking", "Asset", "assets", "Bank"),
+        ...change
+      })
+    ).toBe(error);
+  }
+);
+
+it.each([
+  ["Asset", "Current"],
+  ["Liability", "Current"],
+  ["Equity", "Historical"],
+  ["Revenue", "Average"],
+  ["Expense", "Average"]
+] as const)(
+  "defaults a new or reclassified %s account to the %s rate",
+  (cls, rate) => {
+    expect(consolidatedRateForClass(cls)).toBe(rate);
+  }
+);
 const lineOf = (rows: ChartImportRow[], number: string) =>
   rows.find((r) => r.number === number)!.line;
 
 describe("planAccountImport", () => {
+  it("reserves a register's line per company, including inactive registers and two incoming merges", () => {
+    const register = { companyId: "c2", active: true, hasActivity: false };
+    const ctx = context({
+      usage: {
+        a1010: { bankRegisters: [{ ...register, active: false }] },
+        a1900: {
+          bankRegisters: [register],
+          movableReferencesByCompany: { c2: 1 }
+        }
+      }
+    });
+    const chart = customerChart();
+    const plan = () =>
+      planAccountImport(chart, defaultsFile(), ctx, { targets: { a1900: 2 } });
+    expect(plan().errors).toContainEqual({
+      code: "bank-register-conflict",
+      line: 2
+    });
+    ctx.usage.a1010!.bankRegisters = [{ ...register, companyId: "c1" }];
+    expect(isApplicable(plan())).toBe(true);
+    ctx.usage.a1910 = { ...ctx.usage.a1900! };
+    ctx.chart = [...ctx.chart, leaf("1910", "Cash box", "Asset", "ca", "Cash")];
+    const duplicate = planAccountImport(chart, defaultsFile(), ctx, {
+      targets: { a1900: 2, a1910: 2 }
+    });
+    expect(duplicate.errors).toContainEqual({
+      code: "bank-register-conflict",
+      line: 2
+    });
+  });
+
+  it("keeps a register's class and refuses to merge its activity even into another asset", () => {
+    const ctx = context({
+      usage: {
+        a1900: {
+          bankRegisters: [{ companyId: "c2", active: true, hasActivity: true }],
+          movableReferencesByCompany: { c2: 1 }
+        }
+      }
+    });
+    const chart = customerChart();
+    const merge = planAccountImport(chart, defaultsFile(), ctx, {
+      targets: { a1900: 2 }
+    });
+    expect(merge.errors).toContainEqual({
+      code: "bank-register-has-activity",
+      accountId: "a1900"
+    });
+    const defaults = ctx.defaultsByCompany.c1!;
+    defaults.bankLocalCurrencyAccount = "a1900";
+    expect(planAccountImport(chart, defaultsFile(), ctx, NONE).errors).toEqual(
+      merge.errors
+    );
+    defaults.bankLocalCurrencyAccount = "a1010";
+    chart.push({
+      line: 13,
+      number: "1900",
+      name: "Card",
+      class: "Liability",
+      accountType: "Credit Card",
+      group: "Cards"
+    });
+    const kept = planAccountImport(chart, defaultsFile(), ctx, NONE);
+    expect(kept.errors).toContainEqual({
+      code: "invalid-bank-register",
+      line: 13
+    });
+  });
+
+  it.each([
+    ["salesAccount", "10000", "invalid-sales-account"],
+    [
+      "salesShippingRevenueAccount",
+      "70000",
+      "invalid-shipping-revenue-account"
+    ],
+    ["salesShippingRevenueAccount", "40000", "shipping-same-as-sales"],
+    ["retainedEarningsAccount", "40000", "retained-earnings-not-equity"],
+    ["bankLocalCurrencyAccount", "11000", "invalid-bank-account"]
+  ])("refuses an incompatible posting account for %s", (role, number, code) => {
+    const chart = customerChart();
+    const plan = planAccountImport(
+      chart,
+      defaultsFile({ [role]: number }),
+      context(),
+      NONE
+    );
+    expect(plan.errors).toContainEqual({ code, line: lineOf(chart, number) });
+  });
+
   it("updates the accounts behind the defaults and deletes the rest", () => {
     const chart = customerChart();
     const plan = planAccountImport(chart, defaultsFile(), context(), NONE);
@@ -247,12 +391,12 @@ describe("planAccountImport", () => {
       "30000": "a3400",
       "39000": "a3900",
       "40000": "a4010",
+      "40500": "a4050",
       "60000": "a6310",
       "70000": "a6320"
     });
     expect(plan.merges).toEqual([
       { sourceId: "a1320", targetLine: lineOf(chart, "12000") },
-      { sourceId: "a4050", targetLine: lineOf(chart, "40000") },
       { sourceId: "a4140", targetLine: lineOf(chart, "40000") }
     ]);
     // A merged account is not a plain delete.
@@ -281,6 +425,53 @@ describe("planAccountImport", () => {
       lineOf(chart, "15000")
     );
   });
+
+  it("keeps an omitted fallback per company, but clears a blank mapping", () => {
+    const ctx = context();
+    ctx.defaultsByCompany.c1!.serviceRevenueAccount = "a4010";
+    ctx.defaultsByCompany.c2!.serviceRevenueAccount = "a4050";
+    const rows = defaultsFile({ salesReturnsAccount: null }).filter(
+      (row) => row.key !== "serviceRevenueAccount"
+    );
+    const plan = planAccountImport(customerChart(), rows, ctx, NONE);
+    expect(isApplicable(plan)).toBe(true);
+    expect(plan.roleMoves.map((move) => move.role)).not.toContain(
+      "serviceRevenueAccount"
+    );
+    expect(plan.roleMoves).toContainEqual({
+      role: "salesReturnsAccount",
+      toLine: null
+    });
+  });
+
+  it("reports an unknown optional code only as a bad number, not an omission", () => {
+    const ctx = context();
+    ctx.defaultsByCompany.c2!.scrapAccount = "a1900";
+    const rows = defaultsFile({ scrapAccount: "missing" });
+    const plan = planAccountImport(customerChart(), rows, ctx, NONE);
+    expect(plan.errors.map((error) => error.code)).toEqual([
+      "default-not-in-chart"
+    ]);
+    expect(plan.roleMoves.some((move) => move.role === "scrapAccount")).toBe(
+      false
+    );
+  });
+
+  it.each(["a1900", "a1320"])(
+    "requires a decision before removing another company's omitted default %s",
+    (accountId) => {
+      const ctx = context();
+      ctx.defaultsByCompany.c2!.scrapAccount = accountId;
+      const rows = defaultsFile().filter((row) => row.key !== "scrapAccount");
+      const plan = planAccountImport(customerChart(), rows, ctx, NONE);
+      expect(plan.errors).toContainEqual({
+        code: "omitted-default-in-use",
+        key: "scrapAccount",
+        companyId: "c2",
+        accountId
+      });
+    }
+  );
 
   it("an unclaimed account still in use needs a replacement", () => {
     const plan = planAccountImport(
@@ -340,12 +531,12 @@ describe("planAccountImport", () => {
     const plan = planAccountImport(
       customerChart(),
       defaultsFile(),
-      context({ usage: { a4050: { historyReferences: 2 } } }),
+      context({ usage: { a1320: { historyReferences: 2 } } }),
       NONE
     );
     expect(plan.errors).toContainEqual({
       code: "account-has-history",
-      accountId: "a4050"
+      accountId: "a1320"
     });
   });
 
@@ -362,11 +553,24 @@ describe("planAccountImport", () => {
     expect(plan.updates).toEqual([]);
   });
 
-  it("refuses a required default left blank, and allows a fallback one", () => {
-    expect(requiredRoles()).not.toContain("scrapAccount");
+  it("only requires defaults without a fallback or a feature posting check", () => {
+    // Projects and Field Service refuse a charge that needs an unset default.
+    const optional = [
+      ...Object.keys(DEFAULT_FALLBACKS),
+      "projectWorkInProgressAccount",
+      "projectExpenseAccount",
+      "warrantyExpenseAccount",
+      "contractLossProvisionAccount"
+    ];
+    expect(requiredRoles()).toEqual(
+      ACCOUNT_DEFAULT_COLUMNS.filter((role) => !optional.includes(role))
+    );
     const plan = planAccountImport(
       customerChart(),
-      defaultsFile({ receivablesAccount: null, scrapAccount: null }),
+      defaultsFile({
+        receivablesAccount: null,
+        ...Object.fromEntries(optional.map((role) => [role, null]))
+      }),
       context(),
       NONE
     );
@@ -376,6 +580,16 @@ describe("planAccountImport", () => {
     expect(plan.roleMoves).toContainEqual({
       role: "scrapAccount",
       toLine: null
+    });
+  });
+
+  it("rejects a cash flow override when the type implies an income statement account", () => {
+    const chart = customerChart();
+    chart[7]!.cashFlowCategory = "Operating";
+    const plan = planAccountImport(chart, defaultsFile(), context(), NONE);
+    expect(plan.errors).toContainEqual({
+      code: "cash-flow-on-income-statement",
+      line: 9
     });
   });
 
@@ -453,6 +667,30 @@ describe("planAccountImport", () => {
     });
   });
 
+  it("refuses to change the class of a retained account with history", () => {
+    const chart: ChartImportRow[] = [
+      ...customerChart(),
+      {
+        line: 50,
+        number: "1900",
+        name: "Petty Cash",
+        class: "Liability",
+        accountType: null,
+        group: "Liabilities"
+      }
+    ];
+    const plan = planAccountImport(
+      chart,
+      defaultsFile(),
+      context({ usage: { a1900: { historyReferences: 1 } } }),
+      NONE
+    );
+    expect(plan.errors).toContainEqual({
+      code: "account-has-history",
+      accountId: "a1900"
+    });
+  });
+
   it("resets the type when the row moves a claimed account to another class", () => {
     const chart = customerChart().map((r) =>
       r.number === "10000"
@@ -471,22 +709,32 @@ describe("planAccountImport", () => {
     });
   });
 
-  it("leaves an unchanged account out of the updates", () => {
-    const chart: ChartImportRow[] = [
-      ...customerChart(),
-      {
-        line: 50,
-        number: "1900",
-        name: "Petty Cash",
-        class: "Asset",
-        accountType: "Cash",
-        group: "Current Assets"
-      }
-    ];
-    const plan = planAccountImport(chart, defaultsFile(), context(), NONE);
-    expect(plan.claims).toContainEqual({ line: 50, accountId: "a1900" });
-    expect(plan.updates.map((u) => u.accountId)).not.toContain("a1900");
-  });
+  it.each([
+    ["Balance Sheet", false],
+    ["Income Statement", true]
+  ] as const)(
+    "updates Petty Cash on the %s only if the statement is wrong",
+    (incomeBalance, changed) => {
+      const chart: ChartImportRow[] = [
+        ...customerChart(),
+        {
+          line: 50,
+          number: "1900",
+          name: "Petty Cash",
+          class: "Asset",
+          accountType: "Cash",
+          group: "Current Assets"
+        }
+      ];
+      const ctx = context();
+      ctx.chart = ctx.chart.map((row) =>
+        row.id === "a1900" ? { ...row, incomeBalance } : row
+      );
+      const plan = planAccountImport(chart, defaultsFile(), ctx, NONE);
+      expect(plan.claims).toContainEqual({ line: 50, accountId: "a1900" });
+      expect(plan.updates.some((u) => u.accountId === "a1900")).toBe(changed);
+    }
+  );
 
   it("refuses a row whose type belongs to another class", () => {
     const chart = customerChart().map((r) =>

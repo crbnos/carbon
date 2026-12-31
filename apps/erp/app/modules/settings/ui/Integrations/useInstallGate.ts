@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { OAuthConnectStep } from "@carbon/ee";
+import { type OAuthConnectStep, takesRoleSlot } from "@carbon/ee";
 import { isIntegrationComingSoon } from "@carbon/ee/plan";
 import { useEdition, useRouteData } from "@carbon/react";
 import { useUser } from "~/hooks/useUser";
@@ -64,12 +64,9 @@ export function useInstallGate(
     });
 
   const providerRole = integration.providerRole;
-  // Several OEE providers may be active at once (the database exempts the
-  // role), so an active one is never an incumbent.
-  const roleIncumbent =
-    providerRole && providerRole !== "oee"
-      ? (routeData?.activeRoles?.[providerRole] ?? null)
-      : null;
+  const roleIncumbent = takesRoleSlot(providerRole)
+    ? (routeData?.activeRoles?.[providerRole] ?? null)
+    : null;
   const conflictsWith =
     roleIncumbent && roleIncumbent !== integration.id ? roleIncumbent : null;
 

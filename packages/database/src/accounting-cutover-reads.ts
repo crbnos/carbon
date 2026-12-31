@@ -24,8 +24,10 @@ export {
 export {
   type CutoverInventoryAccountValue,
   type CutoverInventoryItem,
+  type CutoverInventoryPlan,
   type CutoverInventoryValuedItem,
   getCutoverInventory,
+  getCutoverInventoryPlan,
   getCutoverInventoryValuation,
   setCutoverItemCost
 } from "./accounting-cutover/inventory";
@@ -39,10 +41,15 @@ export {
   type ActivationCheckItem,
   type ActivationCheckKey,
   type ActivationCheckReason,
+  bankFeedOpenings,
+  bankOpeningError,
   CUTOVER_MAX_PERIODS_BACK,
   type CutoverDateReason,
   cutoverDateReason,
-  getActivationReadiness
+  eligibleBankOpening,
+  getActivationReadiness,
+  lockBankCutover,
+  lockPeriodLifecycle
 } from "./accounting-cutover/readiness";
 export {
   ACCOUNT_DEFAULT_COLUMNS,
@@ -53,8 +60,10 @@ export {
   applyCarbonToOpeningTrialBalance,
   type CutoverOpeningInputs,
   getCutoverOpeningInputs,
+  getHistoricalGlSummary,
   getMigrationClearing,
   getOpeningTrialBalance,
+  type HistoricalGlSummary,
   saveOpeningTrialBalance,
   setCutoverInvoiceIgnored
 } from "./accounting-cutover/trial-balance";

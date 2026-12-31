@@ -215,6 +215,10 @@ export const QUICKBOOKS_CLIENT_SECRET = getEnv("QUICKBOOKS_CLIENT_SECRET");
 export const QUICKBOOKS_ENVIRONMENT =
   getEnv("QUICKBOOKS_ENVIRONMENT") ?? "production";
 
+export const PLAID_CLIENT_ID = getEnv("PLAID_CLIENT_ID");
+export const PLAID_SECRET = getEnv("PLAID_SECRET");
+export const PLAID_ENV = getEnv("PLAID_ENV") || "sandbox";
+
 export const RAMP_CLIENT_SECRET = getEnv("RAMP_CLIENT_SECRET");
 
 /**

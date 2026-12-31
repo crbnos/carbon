@@ -99,11 +99,14 @@ export async function createUnbookedCompany(db: Db) {
         workInProgressAccount: "wip",
         receivablesAccount: "receivables",
         bankCashAccount: "bank",
+        bankLocalCurrencyAccount: "bank",
+        bankForeignCurrencyAccount: "bank",
         goodsReceivedNotInvoicedAccount: "grni",
         payablesAccount: "payables",
         employeeReimbursementsPayableAccount: "employee-payable",
         retainedEarningsAccount: "retained-earnings",
         salesAccount: "sales",
+        salesShippingRevenueAccount: "shipping-revenue",
         costOfGoodsSoldAccount: "cogs",
         migrationClearingAccount: "migration-clearing",
         // Empty: a scrap falls back to the variance account, and the enable
@@ -112,6 +115,12 @@ export async function createUnbookedCompany(db: Db) {
       },
       sequences: { receipt: "RCV-", shipment: "SHP-", journalEntry: "JE-" }
     });
+    await trx
+      .updateTable("account")
+      .set({ accountType: "Bank" })
+      .where("companyGroupId", "=", groupId)
+      .where("id", "=", account("bank"))
+      .execute();
     await trx
       .insertInto("fiscalYearSettings")
       .values({ companyId, startMonth: "January", updatedBy: USER })
