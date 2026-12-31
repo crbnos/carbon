@@ -8,6 +8,7 @@ import { flash } from "@carbon/auth/session.server";
 import { Permissions } from "@carbon/database/access";
 import {
   Hidden,
+  Input,
   Number,
   Select,
   Submit,
@@ -51,6 +52,7 @@ import {
 } from "~/components/SettingToggle";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import {
+  dangerousGoodsSettingsValidator,
   incompletePickingListPolicyValidator,
   type kanbanLabelSizes,
   kanbanOutputTypes,
@@ -105,6 +107,12 @@ const inventorySettingsForm = z.discriminatedUnion("intent", [
   returnPickedMaterialTimingValidator.extend({
     intent: z.literal("returnPickedMaterialTiming")
   }),
+  // An empty field clears the number.
+  dangerousGoodsSettingsValidator
+    .extend({ intent: z.literal("dangerousGoods") })
+    .transform(({ dangerousGoodsEmergencyPhone }) => ({
+      dangerousGoodsEmergencyPhone: dangerousGoodsEmergencyPhone || null
+    })),
   settingsToggle(
     "receiptQuantitiesStartAtZero",
     "receiptQuantitiesStartAtZero"
@@ -139,6 +147,8 @@ export default function InventorySettingsRoute() {
         toast.success(t`Shelf life & expiry settings updated`);
       else if (data.incompletePickingListPolicy)
         toast.success(t`Picking list completion policy updated`);
+      else if (data.dangerousGoodsEmergencyPhone !== undefined)
+        toast.success(t`Dangerous goods settings updated`);
       else toast.success(t`Material return timing updated`);
     }
   });
@@ -360,6 +370,51 @@ export default function InventorySettingsRoute() {
               <Hidden name="intent" value="returnPickedMaterialTiming" />
               <div className="flex flex-col gap-3 max-w-[640px]">
                 <ReturnPickedMaterialTimingChoice />
+              </div>
+            </CardContent>
+            <CardFooter>
+              <Submit>
+                <Trans>Save</Trans>
+              </Submit>
+            </CardFooter>
+          </ValidatedForm>
+        </Card>
+
+        <SettingsSectionHeader>
+          <Trans>Dangerous Goods</Trans>
+        </SettingsSectionHeader>
+
+        <Card>
+          <ValidatedForm
+            method="post"
+            validator={dangerousGoodsSettingsValidator}
+            defaultValues={{
+              dangerousGoodsEmergencyPhone:
+                companySettings.dangerousGoodsEmergencyPhone ?? ""
+            }}
+            fetcher={fetcher}
+          >
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Trans>Emergency response telephone</Trans>
+              </CardTitle>
+              <CardDescription>
+                <Trans>
+                  The number a carrier calls about a spill or a fire. Carbon
+                  prints it on the packing slip of a shipment that has dangerous
+                  goods.
+                </Trans>
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Hidden name="intent" value="dangerousGoods" />
+              <div className="flex flex-col gap-8 max-w-[400px]">
+                <Input
+                  name="dangerousGoodsEmergencyPhone"
+                  label={t`Telephone Number`}
+                  placeholder={t`e.g. +1 800 555 0100`}
+                  autoComplete="off"
+                />
               </div>
             </CardContent>
             <CardFooter>

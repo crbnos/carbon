@@ -28,6 +28,10 @@ import {
   type ItemPrintReader,
   loadItemPrintFacts
 } from "./item-print-facts.server";
+import {
+  getDangerousGoodsEmergencyPhone,
+  getDangerousGoodsOfLines
+} from "./shipment-dangerous-goods.server";
 
 const logger = getLogger("lib", "packing-slip-document");
 
@@ -66,6 +70,13 @@ type SourceProps = Pick<
 type Shipment = Database["public"]["Tables"]["shipment"]["Row"];
 
 const NO_TERM = { id: "", name: "" };
+/** The sources whose shipment prints as a packing slip, with item lines. */
+const PACKING_SLIP_SOURCES = new Set<string>([
+  "Sales Order",
+  "Sales Invoice",
+  "Purchase Order",
+  "Outbound Transfer"
+]);
 const PACKING_SLIP_META = {
   author: "Carbon",
   keywords: "packing slip",
@@ -144,21 +155,24 @@ export async function loadPackingSlipDocument(
   const thumbnailClient = templateShowsThumbnails(template, "packingSlip")
     ? thumbnailClientFor(shipment, client, serviceRole)
     : null;
-  const [sections, source, thumbnails, itemFacts] = await Promise.all([
-    resolveSections(client, companyId, collectSectionIds(template)),
-    loadSource(client, serviceRole, companyId, shipment),
-    thumbnailClient ? loadThumbnails(thumbnailClient, shipmentLines) : {},
-    loadItemPrintFacts(itemFactsClient(args), {
-      companyId,
-      itemIds: shipmentLines.flatMap((line) => line.itemId ?? []),
-      printDate: (value) => formatDocumentDate(value, formats)
-    }),
-    ensureFont(template.settings.fontFamily)
-  ]);
+  const [sections, source, thumbnails, itemFacts, dangerousGoods] =
+    await Promise.all([
+      resolveSections(client, companyId, collectSectionIds(template)),
+      loadSource(client, serviceRole, companyId, shipment),
+      thumbnailClient ? loadThumbnails(thumbnailClient, shipmentLines) : {},
+      loadItemPrintFacts(itemFactsClient(args), {
+        companyId,
+        itemIds: shipmentLines.flatMap((line) => line.itemId ?? []),
+        printDate: (value) => formatDocumentDate(value, formats)
+      }),
+      loadDangerousGoods(serviceRole, companyId, shipment, shipmentLines),
+      ensureFont(template.settings.fontFamily)
+    ]);
 
   return {
     pdfProps: {
       ...source,
+      ...dangerousGoods,
       company: withPdfLogos(
         company
       ) as unknown as PackingSlipPDFProps["company"],
@@ -175,6 +189,47 @@ export async function loadPackingSlipDocument(
     shipmentReadableId: shipment.shipmentId,
     fileName: `${company.name} - ${shipment.shipmentId}.pdf`
   };
+}
+
+/**
+ * The dangerous goods a packing slip lists, and the telephone it prints with
+ * them. Read with the service role, pinned to the company: a shipping user
+ * can lack the right to read item classifications. A rental's delivery ticket
+ * and a contract's receiving report print neither, so they read nothing. A
+ * failed read throws: a slip that silently left the description out would be
+ * a wrong shipping paper.
+ */
+async function loadDangerousGoods(
+  serviceRole: Client,
+  companyId: string,
+  shipment: Shipment,
+  shipmentLines: PackingSlipPDFProps["shipmentLines"]
+): Promise<Pick<PackingSlipPDFProps, "dangerousGoods" | "emergencyPhone">> {
+  if (!PACKING_SLIP_SOURCES.has(shipment.sourceDocument ?? "")) return {};
+
+  const dangerousGoods = must(
+    await getDangerousGoodsOfLines(serviceRole, {
+      companyId,
+      shipmentId: shipment.id,
+      status: shipment.status,
+      lines: shipmentLines
+    }),
+    "dangerous goods"
+  );
+  if (Object.keys(dangerousGoods).length === 0) return {};
+
+  const emergencyPhone = await getDangerousGoodsEmergencyPhone(
+    serviceRole,
+    companyId
+  );
+  if (emergencyPhone.error) {
+    logger.error("Failed to load {what}", {
+      what: "emergency phone",
+      error: emergencyPhone.error
+    });
+    throw new Error("Failed to load emergency phone");
+  }
+  return { dangerousGoods, emergencyPhone: emergencyPhone.data };
 }
 
 /** Render a packing slip PDF into a Buffer. */

@@ -155,6 +155,7 @@ export const motorLine: Dataset = {
     kanbanItems: AJ3_KANBAN_ITEMS,
     inventoryCounts: [],
     shelfLives: [],
+    dangerousGoods: [],
     stockTransfers: [],
     warehouseTransfers: []
   },

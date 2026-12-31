@@ -31,6 +31,7 @@ cd packages/lib && pnpm exec vitest list
 - One read of a sales invoice for its PDF and email: `loadSalesInvoiceDocument` (`packages/lib/src/sales-invoice-document.server.tsx`).
 - One read of a picked line's pick label, for the MES downloads and the print job: `loadPickLabelDocument`, its PDF `renderPickLabelPdf` (`packages/lib/src/pick-label-document.server.ts`).
 - What an item prints on a label or packing slip (revision, tracking type, shelf-life type, formatted item custom fields): `loadItemPrintFacts`. A tracked entity's whole label row: `loadProductLabelItems`. Both in `src/item-print-facts.server.ts`; every ERP and MES label route and the print queue call the second. `itemFactsClient` reads item facts on labels and packing slips as the service role for an employee and under an API key's own grants. The pure formatting and the label's tracking choice (`labelTrackingType`) are `src/item-print-facts.ts`; the loader's company filters are tested in `tests/integration/platform/item-print-facts.test.ts`.
+- What a shipment's lines ship as dangerous goods, and the company's emergency telephone: `getDangerousGoodsOfLines`, `getShipmentLineDangerousGoods`, `getDangerousGoodsEmergencyPhone` in `src/shipment-dangerous-goods.server.ts`.
 - Work done on the platform: `trackWorkEvent` in `src/telemetry/capture.ts`.
 - A business moment for workflows: `raiseMoment` (`packages/lib/src/workflows/raise-moment.ts`).
 

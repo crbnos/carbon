@@ -7,6 +7,7 @@ import BillOfProcess from "./BillOfProcess";
 import BoMExplorer, { BoMActions } from "./BoMExplorer";
 import CustomerRentalRateForm from "./CustomerRentalRateForm";
 import CustomerRentalRates from "./CustomerRentalRates";
+import DangerousGoodsForm from "./DangerousGoodsForm";
 import { FileBadge } from "./FileBadge";
 import ItemCostingForm from "./ItemCostingForm";
 import ItemDescription from "./ItemDescription";
@@ -42,6 +43,7 @@ export {
   BoMExplorer,
   CustomerRentalRateForm,
   CustomerRentalRates,
+  DangerousGoodsForm,
   FileBadge,
   getItemLifecycleStatus,
   ItemCostingForm,

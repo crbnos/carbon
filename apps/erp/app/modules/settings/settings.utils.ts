@@ -434,6 +434,7 @@ const TABLE_AREAS: Record<string, BackupArea> = {
   salesOrderLine: "sales",
   salesInvoiceLine: "sales",
   shipmentLine: "sales",
+  shipmentLineDangerousGoods: "sales",
   customerContact: "sales",
   customerLocation: "sales",
   opportunity: "sales",
@@ -458,6 +459,7 @@ const TABLE_AREAS: Record<string, BackupArea> = {
   consumable: "items",
   service: "items",
   pickMethod: "items",
+  itemDangerousGoods: "items",
 
   jobOperation: "production",
   jobOperationDependency: "production",

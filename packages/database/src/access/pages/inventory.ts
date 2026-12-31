@@ -56,7 +56,12 @@ export const PAGES = [
     id: "inventory.shipments",
     label: "Shipments",
     maxLevel: "Full",
-    tables: ["shipment", "shipmentLine", "shipmentFixedAssetLine"],
+    tables: [
+      "shipment",
+      "shipmentLine",
+      "shipmentLineDangerousGoods",
+      "shipmentFixedAssetLine"
+    ],
     readers: ["salesOrder", "fulfillment", "customer", "supplier"],
     alsoWrittenBy: { shipmentLine: ["sales.salesOrders"] },
     paths: ["/x/inventory/shipments", "/x/shipment/"]

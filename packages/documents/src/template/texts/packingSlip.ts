@@ -44,6 +44,12 @@ export const packingSlipTexts = {
       key: "tracking",
       role: "field",
       default: "Tracking: {shipment.trackingNumber}"
+    },
+    // Prints only on a slip that lists a dangerous good.
+    {
+      key: "emergencyPhone",
+      role: "field",
+      default: "Emergency Phone: {shipment.emergencyPhone}"
     }
   ],
   details: [
@@ -56,6 +62,7 @@ export const packingSlipTexts = {
     { key: "description", role: "text", default: "Description" },
     cell("itemCell", "{line.item}", "description", "line"),
     cell("descriptionCell", "{line.description}", "description", "line"),
+    cell("dangerousGoodsCell", "{line.dangerousGoods}", "description", "line"),
     { key: "qty", role: "column", default: "Qty" },
     cell(
       "qtyCell",

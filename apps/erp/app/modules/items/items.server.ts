@@ -35,6 +35,10 @@ import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import { loadBuildable } from "@carbon/planning";
 import { chunkArray, pluckUnique } from "@carbon/utils/arrays";
+import {
+  formatDangerousGoodsDescription,
+  toDangerousGoodsClassification
+} from "@carbon/utils/dangerous-goods";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage } from "@carbon/utils/errors";
 import { requireAffected } from "@carbon/utils/require-affected";
@@ -81,9 +85,11 @@ import {
   changeNoticeValidator,
   configurationParameterGroupValidator,
   configurationParameterValidator,
+  type DangerousGoodsState,
   deriveItemMethodUpdate,
   getMethodValidator,
   itemBulkUpdateValidator,
+  itemDangerousGoodsValidator,
   itemManufacturingValidator,
   itemPageGate,
   itemPlanningValidator,
@@ -4714,6 +4720,131 @@ export const getItemStorage = defineServiceFn({
         ctx.company.id
       )
     );
+  }
+});
+
+/**
+ * Read an item's dangerous goods classification.
+ *
+ * @remarks
+ * `classification` is "Not Assessed" when the item has no row, and then
+ * `dangerousGoods` is null. "Not Dangerous Goods" means a user assessed the
+ * item and it is not dangerous goods in transport. For "Dangerous Goods",
+ * `dangerousGoods` holds the UN number, the proper shipping name, the class
+ * and the other elements, and `description` is the text a packing slip prints
+ * (`UN1263, Paint, 3, PG II`).
+ *
+ * @mcp read
+ */
+export const getItemDangerousGoods = defineServiceFn({
+  input: z.object({ itemId: z.string() }),
+  permission: service.itemRule("View", { id: "itemId" }),
+
+  async run(ctx, { itemId }) {
+    const row = await service.getItemDangerousGoods(
+      ctx.asCaller.supabase,
+      itemId,
+      ctx.company.id
+    );
+    if (row.error) {
+      return new InternalError({
+        message: "Failed to load the dangerous goods classification",
+        cause: row.error
+      });
+    }
+    // No row is "Not Assessed"; a row with no detail is "Not Dangerous Goods".
+    const dangerousGoods = row.data?.regulated
+      ? toDangerousGoodsClassification(row.data)
+      : null;
+    const classification: DangerousGoodsState = dangerousGoods
+      ? "Dangerous Goods"
+      : row.data
+        ? "Not Dangerous Goods"
+        : "Not Assessed";
+    return {
+      itemId,
+      classification,
+      dangerousGoods,
+      description: formatDangerousGoodsDescription(dangerousGoods)
+    };
+  }
+});
+
+/**
+ * Set an item's dangerous goods classification.
+ *
+ * @remarks
+ * `classification` is one of three states. "Not Assessed" removes the
+ * classification. "Not Dangerous Goods" records that the item was assessed and
+ * is not dangerous goods in transport; it holds no detail. "Dangerous Goods"
+ * needs a UN number (UN, NA or ID and 4 digits), a proper shipping name and a
+ * class or division. A compatibility group is for Class 1, and only Class 1.
+ * Class 1, Class 2, Division 6.2 and Class 7 take no packing group. Up to 3
+ * subsidiary hazards, none of them the class. Carbon does not check that a UN
+ * number matches its class or packing group: the company is responsible for
+ * the classification.
+ *
+ * The classification is the item revision's own. A shipment that is not
+ * posted prints it on its packing slip; a posted shipment keeps the copy it
+ * shipped with, so this change does not reach it.
+ *
+ * @mcp destructive
+ */
+export const setItemDangerousGoods = defineServiceFn({
+  input: itemDangerousGoodsValidator,
+  // One level for the three states: to classify an item is to edit it,
+  // whether that inserts, updates or deletes the classification row.
+  permission: service.itemRule("Edit", { id: "itemId" }),
+
+  async run(ctx, input) {
+    const owned = await refuseUnlessOwned(ctx, "item", { id: input.itemId });
+    if (owned) return owned;
+
+    const target = {
+      itemId: input.itemId,
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
+    };
+    // Written as the system: the table has no write policy, so this
+    // operation and its rules are the only way to a row.
+    const failed = (cause: unknown) =>
+      new InternalError({
+        message: "Failed to save the dangerous goods classification",
+        cause
+      });
+    if (input.classification === "Not Assessed") {
+      const removed = await ctx.transaction((tx) =>
+        service.deleteItemDangerousGoods(tx.asSystem.pg, target)
+      );
+      if (removed.isErr()) return failed(removed.error);
+    } else {
+      const saved = await Result.tryPromise({
+        try: () =>
+          service.upsertItemDangerousGoods(
+            ctx.asSystem.pg,
+            input.classification === "Dangerous Goods"
+              ? {
+                  ...target,
+                  regulated: true,
+                  classification: {
+                    unNumber: input.unNumber,
+                    properShippingName: input.properShippingName,
+                    technicalName: input.technicalName ?? null,
+                    hazardClass: input.hazardClass,
+                    compatibilityGroup: input.compatibilityGroup ?? null,
+                    subsidiaryHazards: input.subsidiaryHazards,
+                    packingGroup: input.packingGroup ?? null,
+                    limitedQuantity: input.limitedQuantity,
+                    marinePollutant: input.marinePollutant
+                  }
+                }
+              : { ...target, regulated: false }
+          ),
+        catch: failed
+      });
+      if (saved.isErr()) return saved.error;
+    }
+    return { itemId: input.itemId, classification: input.classification };
   }
 });
 

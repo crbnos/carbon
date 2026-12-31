@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { formatDangerousGoodsDescription } from "@carbon/utils/dangerous-goods";
 import {
   ITEM_CUSTOM_FIELD_PREFIX,
   type MergeToken,
@@ -20,11 +21,26 @@ import type {
   PackingSlipTrackedEntity
 } from "./types";
 
+type ShipmentLine = PackingSlipData["shipmentLines"][number];
+
+/** What a line prints for its dangerous good; empty for any other line. */
+function dangerousGoodsDescription(
+  line: ShipmentLine,
+  dangerousGoods: PackingSlipData["dangerousGoods"]
+): string {
+  return line.id == null
+    ? ""
+    : formatDangerousGoodsDescription(dangerousGoods?.[line.id]);
+}
+
 /** Merge-field variable map for a Packing Slip. */
 export function buildPackingSlipVars(
   data: Pick<
     PackingSlipData,
     | "shipment"
+    | "shipmentLines"
+    | "dangerousGoods"
+    | "emergencyPhone"
     | "customer"
     | "customerReference"
     | "sourceDocument"
@@ -40,6 +56,13 @@ export function buildPackingSlipVars(
   const a = data.shippingAddress;
   // The source prints as "Sales Order: SO-1", so one without the other prints nothing.
   const hasSource = Boolean(data.sourceDocument && data.sourceDocumentId);
+  // The telephone is for a dangerous good the slip lists: the table prints
+  // only the lines that shipped, so the others do not count.
+  const listsDangerousGoods = data.shipmentLines.some(
+    (line) =>
+      (line?.shippedQuantity ?? 0) > 0 &&
+      dangerousGoodsDescription(line, data.dangerousGoods) !== ""
+  );
 
   return {
     "shipment.number": str(s?.shipmentId),
@@ -50,6 +73,9 @@ export function buildPackingSlipVars(
     "shipment.customerReference": str(data.customerReference),
     "shipment.method": str(data.shippingMethod?.name),
     "shipment.paymentTerm": str(data.paymentTerm?.name),
+    "shipment.emergencyPhone": listsDangerousGoods
+      ? str(data.emergencyPhone).trim()
+      : "",
     ...addressVars("customer", {
       name: data.customer?.name,
       addressLine1: a?.addressLine1,
@@ -69,11 +95,11 @@ export function buildPackingSlipVars(
  * (`buildPackingSlipEntityVars`); elsewhere in the row they list every entity.
  */
 export function buildPackingSlipLineVars(
-  line: PackingSlipData["shipmentLines"][number],
+  line: ShipmentLine,
   entities: PackingSlipTrackedEntity[],
   data: Pick<
     PackingSlipData,
-    "partNumberDisplayDraft" | "itemFacts" | "formats"
+    "partNumberDisplayDraft" | "itemFacts" | "formats" | "dangerousGoods"
   >
 ): RowVars<"packingSlip", "line"> &
   Record<`${typeof ITEM_CUSTOM_FIELD_PREFIX.packingSlip}${string}`, string> {
@@ -113,7 +139,8 @@ export function buildPackingSlipLineVars(
       .map((e) => formatDocumentDate(e.expirationDate, data.formats))
       .filter(Boolean)
       .join(", "),
-    "line.shelfLifeType": facts?.shelfLifeType ?? ""
+    "line.shelfLifeType": facts?.shelfLifeType ?? "",
+    "line.dangerousGoods": dangerousGoodsDescription(line, data.dangerousGoods)
   };
 }
 

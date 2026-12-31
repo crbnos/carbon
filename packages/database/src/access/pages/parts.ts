@@ -24,6 +24,7 @@ const ITEM_CHILDREN: readonly Child[] = [
     "configurationRule",
     "customerPartToItem",
     "itemCost",
+    "itemDangerousGoods",
     "itemPlanning",
     "itemReplenishment",
     "itemShelfLife",

@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { JSONContent } from "@carbon/react";
+import type { DangerousGoodsClassification } from "@carbon/utils/dangerous-goods";
 import type {
   DocumentBlock,
   DocumentTheme,
@@ -60,6 +61,10 @@ export interface PackingSlipData {
   itemFacts?: Record<string, PackingSlipItemFacts>;
   /** A rental shipment's units; when present they replace the shipment lines. */
   rentalUnits?: PackingSlipRentalUnit[];
+  /** The classification of each dangerous goods line, by shipment line id. */
+  dangerousGoods?: Record<string, DangerousGoodsClassification>;
+  /** The company's emergency telephone; printed only beside a dangerous good. */
+  emergencyPhone?: string | null;
   thumbnails?: Record<string, string | null>;
   theme: DocumentTheme;
   sections: Record<string, ResolvedSection>;

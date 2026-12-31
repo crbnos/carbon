@@ -6,6 +6,7 @@ import { useCarbon } from "@carbon/auth";
 import { Number, Submit, ValidatedForm } from "@carbon/form";
 import { useAction, useLoaderQuery } from "@carbon/query";
 import {
+  Badge,
   Button,
   Card,
   CardContent,
@@ -41,6 +42,10 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import {
+  type DangerousGoodsClassification,
+  formatDangerousGoodsDescription
+} from "@carbon/utils/dangerous-goods";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -53,7 +58,8 @@ import {
   LuInfo,
   LuQrCode,
   LuSplit,
-  LuTrash
+  LuTrash,
+  LuTriangleAlert
 } from "react-icons/lu";
 import { Outlet, useFetchers, useParams } from "react-router";
 import { Empty, ItemThumbnail, PrintButton } from "~/components";
@@ -94,6 +100,8 @@ const ShipmentLines = () => {
     shipmentLineTracking: ShipmentLineTracking[];
     /** A contract delivery: each line's typed serial. */
     serialNumberByLineId?: Record<string, string | null>;
+    /** The classification of each dangerous goods line, by line id. */
+    dangerousGoods?: Record<string, DangerousGoodsClassification>;
     fixedAssetLines: {
       id: string;
       salesOrderLineId: string;
@@ -277,6 +285,7 @@ const ShipmentLines = () => {
                         serialNumber={
                           routeData?.serialNumberByLineId?.[line.id!] ?? null
                         }
+                        dangerousGoods={routeData?.dangerousGoods?.[line.id!]}
                         hasTrackingLabel={
                           routeData?.shipmentLineTracking?.some((t) => {
                             const attributes =
@@ -480,10 +489,37 @@ function ShipmentRentalLineItem({
   );
 }
 
+/**
+ * Marks a line whose item ships as a dangerous good, in the badge row under
+ * the item. The tooltip is the description the packing slip prints. A posted
+ * shipment shows what it shipped as, whatever the item says now.
+ */
+function ShipmentLineDangerousGoodsBadge({
+  dangerousGoods
+}: {
+  dangerousGoods: DangerousGoodsClassification;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* Focusable, so the description is reachable from the keyboard. */}
+        <Badge variant="orange" className="gap-1" tabIndex={0}>
+          <LuTriangleAlert className="size-3.5 shrink-0" />
+          <Trans>Dangerous goods</Trans>
+        </Badge>
+      </TooltipTrigger>
+      <TooltipContent>
+        {formatDangerousGoodsDescription(dangerousGoods)}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function ShipmentLineItem({
   line,
   shipment,
   serialNumber,
+  dangerousGoods,
   className,
   hasTrackingLabel,
   isReadOnly,
@@ -496,6 +532,8 @@ function ShipmentLineItem({
   shipment?: Shipment;
   /** A contract delivery line's typed serial. */
   serialNumber?: string | null;
+  /** What the line ships as, when its item is a dangerous good. */
+  dangerousGoods?: DangerousGoodsClassification;
   className?: string;
   hasTrackingLabel: boolean;
   isReadOnly: boolean;
@@ -605,13 +643,18 @@ function ShipmentLineItem({
                   </span>
                 )}
               </div>
-              <div className="mt-2">
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <Enumerable
                   value={
                     unitsOfMeasure?.find((u) => u.value === line.unitOfMeasure)
                       ?.label ?? null
                   }
                 />
+                {dangerousGoods && (
+                  <ShipmentLineDangerousGoodsBadge
+                    dangerousGoods={dangerousGoods}
+                  />
+                )}
               </div>
             </VStack>
           </HStack>

@@ -165,6 +165,30 @@ export async function runTier3(ctx: Ctx): Promise<void> {
     }
   }
 
+  ctx.log("item dangerous goods");
+  for (const goods of data.dangerousGoods) {
+    const itemRef = need(ctx.refs.items, goods.item);
+    await insertRow(
+      ctx,
+      "itemDangerousGoods",
+      goods.regulated
+        ? {
+            itemId: itemRef.id,
+            regulated: true,
+            unNumber: goods.unNumber,
+            properShippingName: goods.properShippingName,
+            technicalName: goods.technicalName,
+            hazardClass: goods.hazardClass,
+            compatibilityGroup: goods.compatibilityGroup,
+            subsidiaryHazards: goods.subsidiaryHazards,
+            packingGroup: goods.packingGroup,
+            limitedQuantity: goods.limitedQuantity,
+            marinePollutant: goods.marinePollutant
+          }
+        : { itemId: itemRef.id, regulated: false }
+    );
+  }
+
   ctx.log("kanban cards");
   for (const kb of data.kanbanItems) {
     const itemRef = need(ctx.refs.items, kb.item);

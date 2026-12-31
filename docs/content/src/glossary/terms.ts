@@ -1211,6 +1211,32 @@ export const terms = {
     definition: msg`The code printed on the kanban card that operators scan to mark the job complete; auto-generated when left blank.`
   },
 
+  // ── Dangerous goods (DangerousGoodsForm, the item Details tab) ──────────
+  // Rules verified in packages/utils/src/dangerous-goods.ts: the UN number
+  // pattern (`isUnNumber`), the classes with no packing group
+  // (`allowsPackingGroup`) and the printed order
+  // (`formatDangerousGoodsDescription`).
+  "dangerous-goods": {
+    term: msg`Dangerous Goods`,
+    definition: msg`An item regulated for transport. Its classification on the item builds the description a packing slip prints, such as UN1263, Paint, 3, PG II.`,
+    href: "/docs/reference/items#dangerous-goods"
+  },
+  "un-number": {
+    term: msg`UN Number`,
+    definition: msg`The number that identifies a dangerous good for transport: UN, NA or ID and four digits, such as UN1263. It is the first element of the printed description.`,
+    href: "/docs/reference/items#dangerous-goods"
+  },
+  "proper-shipping-name": {
+    term: msg`Proper Shipping Name`,
+    definition: msg`The name the transport regulations list for a dangerous good, such as Paint. It prints after the UN number, with any technical name in parentheses.`,
+    href: "/docs/reference/items#dangerous-goods"
+  },
+  "packing-group": {
+    term: msg`Packing Group`,
+    definition: msg`I, II or III on a dangerous good, printed as PG II. Class 1, Class 2, Division 6.2 and Class 7 have no packing group.`,
+    href: "/docs/reference/items#dangerous-goods"
+  },
+
   // ── Shipping methods (ShippingMethodForm) ───────────────────────────────
   "shipping-method": {
     term: msg`Shipping Method`,

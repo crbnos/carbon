@@ -57,6 +57,7 @@ export function PartiesBlock({
                 : "customerPoNumber"
             )}
             {row("tracking")}
+            {row("emergencyPhone")}
           </View>
         </View>
       </View>

@@ -89,6 +89,22 @@ export const SAMPLE_PACKING_SLIP = {
       customFields: { demofield01: "Keep dry" }
     }
   },
+  // One line is a dangerous good, so the preview shows its description and
+  // the emergency telephone.
+  dangerousGoods: {
+    "line-2": {
+      unNumber: "UN1263",
+      properShippingName: "Paint",
+      technicalName: null,
+      hazardClass: "3",
+      compatibilityGroup: null,
+      subsidiaryHazards: [],
+      packingGroup: "II",
+      limitedQuantity: false,
+      marinePollutant: false
+    }
+  },
+  emergencyPhone: "+1 800 555 0199",
   thumbnails: {},
   formats: DEFAULT_DOCUMENT_FORMATS
 } as any;

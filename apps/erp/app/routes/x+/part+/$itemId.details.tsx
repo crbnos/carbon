@@ -42,6 +42,7 @@ import {
 import {
   BillOfMaterial,
   BillOfProcess,
+  DangerousGoodsForm,
   ItemDocuments,
   ItemNotes,
   ItemRiskRegister,
@@ -381,6 +382,7 @@ export default function PartDetailsRoute() {
       )}
       {permissions.is("employee") && (
         <>
+          <DangerousGoodsForm itemId={itemId} type="Part" />
           <DeferredFiles resolve={partData?.files}>
             {(resolvedFiles) => (
               <ItemDocuments

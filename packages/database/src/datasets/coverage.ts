@@ -90,6 +90,7 @@ export const COVERAGE_FLOORS: Record<string, number> = {
   invoiceSettlement: 6,
   item: 29, // min 37
   itemCost: 29, // min 37
+  itemDangerousGoods: 2,
   itemInspectionDocumentAssignment: 2,
   itemLedger: 32, // min 40
   itemPlanning: 59, // min 74

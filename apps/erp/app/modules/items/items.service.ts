@@ -62,6 +62,7 @@ import { oncePerRead } from "@carbon/logger/context.server";
 import { NotificationEvent } from "@carbon/notifications";
 import type { JSONContent } from "@carbon/react";
 import { pluckUnique, withPathIds } from "@carbon/utils/arrays";
+import type { DangerousGoodsClassification } from "@carbon/utils/dangerous-goods";
 import { datetime } from "@carbon/utils/datetime";
 import {
   inspectionSpecColumn,
@@ -571,6 +572,64 @@ async function copyItemPlanningAndPurchasing(
     .execute();
 }
 
+// A revision is the same product, so it ships as the same dangerous good: the
+// new revision gets a copy of the source's classification row, in either
+// assessed state. No row (not assessed) copies nothing. The copy is the new
+// revision's own row; a later change to either does not reach the other.
+// Runs in the transaction that inserted the target item, with both sides
+// scoped to the company.
+async function copyItemDangerousGoods(
+  trx: KyselyTx,
+  args: {
+    sourceItemId: string;
+    targetItemId: string;
+    companyId: string;
+    userId: string;
+  }
+) {
+  const { sourceItemId, targetItemId, companyId, userId } = args;
+
+  await trx
+    .insertInto("itemDangerousGoods")
+    .columns([
+      "companyId",
+      "itemId",
+      "regulated",
+      "unNumber",
+      "properShippingName",
+      "technicalName",
+      "hazardClass",
+      "compatibilityGroup",
+      "subsidiaryHazards",
+      "packingGroup",
+      "limitedQuantity",
+      "marinePollutant",
+      "createdBy"
+    ])
+    .expression((eb) =>
+      eb
+        .selectFrom("itemDangerousGoods as source")
+        .select((eb) => [
+          "source.companyId",
+          eb.val(targetItemId).as("itemId"),
+          "source.regulated",
+          "source.unNumber",
+          "source.properShippingName",
+          "source.technicalName",
+          "source.hazardClass",
+          "source.compatibilityGroup",
+          "source.subsidiaryHazards",
+          "source.packingGroup",
+          "source.limitedQuantity",
+          "source.marinePollutant",
+          eb.val(userId).as("createdBy")
+        ])
+        .where("source.itemId", "=", sourceItemId)
+        .where("source.companyId", "=", companyId)
+    )
+    .execute();
+}
+
 export async function createRevision(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -677,6 +736,12 @@ export async function createRevision(
         .executeTakeFirstOrThrow();
 
       await copyItemPlanningAndPurchasing(trx, {
+        sourceItemId: item.id,
+        targetItemId: inserted.id,
+        companyId,
+        userId: createdBy
+      });
+      await copyItemDangerousGoods(trx, {
         sourceItemId: item.id,
         targetItemId: inserted.id,
         companyId,
@@ -3306,6 +3371,104 @@ export async function getRecipeProcessIdsForItem(
     data: pluckUnique(operations.data, (operation) => operation.processId),
     error: null
   };
+}
+
+const DANGEROUS_GOODS_COLUMNS =
+  "regulated, unNumber, properShippingName, technicalName, hazardClass, compatibilityGroup, subsidiaryHazards, packingGroup, limitedQuantity, marinePollutant" as const;
+
+// What "assessed, not dangerous goods" holds: every detail column cleared.
+const NO_DANGEROUS_GOODS_DETAIL = {
+  unNumber: null,
+  properShippingName: null,
+  technicalName: null,
+  hazardClass: null,
+  compatibilityGroup: null,
+  subsidiaryHazards: [] as string[],
+  packingGroup: null,
+  limitedQuantity: false,
+  marinePollutant: false
+};
+
+/**
+ * An item's dangerous goods classification. `data: null` with no error means
+ * the item is not assessed: no row is a state, not a failure. `regulated`
+ * false is "assessed, not dangerous goods" and holds no detail.
+ */
+export async function getItemDangerousGoods(
+  client: SupabaseClient<Database>,
+  itemId: string,
+  companyId: string
+) {
+  return client
+    .from("itemDangerousGoods")
+    .select(DANGEROUS_GOODS_COLUMNS)
+    .eq("itemId", itemId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+}
+
+/**
+ * Make an item "not assessed": delete its classification row. Pass a
+ * transaction: it is two statements. The history names the user of a delete
+ * from the row itself, so the row gets this user first. An update of these
+ * two columns alone is not a change in the history. Deleting no row is not a
+ * failure: the item was not assessed already. Throws on a failed write.
+ */
+export async function deleteItemDangerousGoods(
+  db: Kysely<KyselyDatabase>,
+  args: { itemId: string; companyId: string; userId: string }
+): Promise<void> {
+  const { itemId, companyId, userId } = args;
+
+  await db
+    .updateTable("itemDangerousGoods")
+    .set({ updatedBy: userId, updatedAt: datetime.timestamp() })
+    .where("itemId", "=", itemId)
+    .where("companyId", "=", companyId)
+    .execute();
+  await db
+    .deleteFrom("itemDangerousGoods")
+    .where("itemId", "=", itemId)
+    .where("companyId", "=", companyId)
+    .execute();
+}
+
+/**
+ * Set an item's dangerous goods classification, in one statement.
+ * `regulated: false` keeps a row with no detail, so a stale UN number can
+ * never print. `regulated: true` writes the detail. The caller has checked the
+ * item is the company's and the classification passes
+ * `dangerousGoodsProblems`; the table's CHECK constraints refuse a value
+ * outside the lists. Throws on a failed write.
+ */
+export async function upsertItemDangerousGoods(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    itemId: string;
+    companyId: string;
+    userId: string;
+  } & (
+    | { regulated: false }
+    | { regulated: true; classification: DangerousGoodsClassification }
+  )
+): Promise<void> {
+  const { itemId, companyId, userId } = args;
+
+  const detail = args.regulated
+    ? { regulated: true, ...args.classification }
+    : { regulated: false, ...NO_DANGEROUS_GOODS_DETAIL };
+
+  await db
+    .insertInto("itemDangerousGoods")
+    .values({ itemId, companyId, createdBy: userId, ...detail })
+    .onConflict((oc) =>
+      oc.columns(["itemId", "companyId"]).doUpdateSet({
+        ...detail,
+        updatedBy: userId,
+        updatedAt: datetime.timestamp()
+      })
+    )
+    .execute();
 }
 
 /**

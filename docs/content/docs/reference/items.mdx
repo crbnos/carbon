@@ -38,11 +38,44 @@ A new revision starts as a copy of the revision you created it from, so you don'
 - each location's <Term id="reordering-policy">reordering policy</Term> with its parameters, such as the accumulation period and safety stock
 - the <Term id="item-group">item group</Term>
 - the preferred supplier, and every supplier part with its price breaks
+- the [dangerous goods classification](#dangerous-goods)
 
 Costs, the sale price, and stock are not copied. They belong to the revision they were recorded against. Change anything on the new revision and the old one is left as it was.
 
 <Callout type="info">
 An item's <Term>costing method</Term>, one of *Standard*, *Average*, *FIFO*, or *LIFO*, lives on its cost record, not the item itself, and decides how consumption is valued.
+</Callout>
+
+## Dangerous goods
+
+The **Dangerous Goods** card on the **Details** tab of a part, material, tool, or consumable records how the item is classified for transport. A service has no card, because a service never ships. **Classification** is one of three states:
+
+| Classification | Meaning |
+|---|---|
+| *Not Assessed* | Nobody has classified the item yet. Every item starts here. |
+| *Not Dangerous Goods* | The item was assessed and is not regulated for transport. |
+| *Dangerous Goods* | The item is regulated for transport. Its description prints on the packing slip. |
+
+For <Term id="dangerous-goods">Dangerous Goods</Term>, the card asks for the elements of that description:
+
+<FieldTable>
+  <Field name="UN Number" type="text" required>*UN*, *NA*, or *ID* and four digits, such as `UN1263`. Carbon removes spaces and capitalizes the letters when you save.</Field>
+  <Field name="Proper Shipping Name" type="text" required>The name the regulations list, such as *Paint*. Up to 200 characters.</Field>
+  <Field name="Technical Name" type="text">For a generic name such as "n.o.s.": the substances that make it dangerous. Prints in parentheses after the name. Up to 200 characters.</Field>
+  <Field name="Class or Division" type="enum" required>One of 20 classes and divisions, from *1.1* to *9*.</Field>
+  <Field name="Compatibility Group" type="enum">A letter. The field appears for Class 1 only, where it is required. It prints directly after the class, as in `1.4G`.</Field>
+  <Field name="Subsidiary Hazards" type="enum">Up to three other classes, none of them the item's own class. They print in parentheses, in the order you choose them.</Field>
+  <Field name="Packing Group" type="enum">*I*, *II*, or *III*. Not available for Class 1, Class 2, Division 6.2, or Class 7.</Field>
+  <Field name="Limited Quantity" type="boolean">Adds *Limited Quantity* to the description.</Field>
+  <Field name="Marine Pollutant" type="boolean">Adds *Marine Pollutant* to the description.</Field>
+</FieldTable>
+
+Under the fields, **Prints as** shows the description as you type, for example `UN1263, Paint, 3, PG II`. Carbon puts the elements in one fixed order, so nobody types the text on a document. A [shipment](/docs/reference/shipments#dangerous-goods) of the item prints it on the packing slip.
+
+A new revision starts with a copy of the classification. After that, each revision has its own: a change on one does not change the other. Agents read and set the classification with `items_getItemDangerousGoods` and `items_setItemDangerousGoods`.
+
+<Callout type="warn" title="Your company is responsible for the classification">
+Carbon checks the format of each field. It does not check that a UN number matches its class or packing group, and it prints the description as entered.
 </Callout>
 
 ## Units of measure
@@ -75,4 +108,34 @@ A code keeps its case, so metric units use their SI symbols (`kg`, `mm`). Two un
   <Card title="Jobs" href="/docs/reference/jobs">
     A make-to-order item becomes a job that builds it.
   </Card>
+  <Card title="Shipments" href="/docs/reference/shipments">
+    Where a dangerous goods item shows its badge and prints its description.
+  </Card>
 </Cards>
+
+<AgentContext>
+## Troubleshooting
+
+Messages the Dangerous Goods card and `items_setItemDangerousGoods` return when a classification breaks a rule. Nothing is saved until every rule passes.
+
+### "Enter UN, NA or ID and 4 digits, for example UN1263"
+The UN number is not one of the prefixes UN, NA or ID followed by exactly four digits. Spaces and lower case are fine: `un 1263` is saved as `UN1263`.
+
+### "Class 1 needs a compatibility group" / "Only Class 1 has a compatibility group"
+A compatibility group letter is required for every Class 1 division (1.1 to 1.6) and refused for every other class.
+
+### "Class 2.1 has no packing group"
+The message names the selected class. Class 1, Class 2, Division 6.2 and Class 7 take no packing group. The card disables the field for them.
+
+### "A subsidiary hazard cannot repeat the class" / "At most 3 subsidiary hazards" / "A subsidiary hazard is listed twice"
+Subsidiary hazards are up to three classes other than the item's own, each listed once. Changing the class on the card removes that class from the list.
+
+### The card's fields are disabled
+The user lacks Edit on the page of the item's type (Parts, Materials, Tools or Consumables). Edit on that page is all a save needs, from the card, the API or an agent, for any of the three states. Clearing a classification back to Not Assessed needs no higher level.
+
+### The description is empty or "Prints as" shows a prompt
+The description needs the UN number, the proper shipping name and the class. An item that is Not Assessed or Not Dangerous Goods has no description and prints nothing on a packing slip.
+
+### A posted shipment still prints the old description
+A posted shipment keeps the classification it shipped with. See [Shipments](/docs/reference/shipments#dangerous-goods).
+</AgentContext>

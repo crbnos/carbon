@@ -95,6 +95,8 @@ export const routeMapsToPage = defineCheck({
         "Shared by the five item pages; the item's type picks the page.",
       "/x/items/delete/$itemId":
         "Shared by the five item pages; the item's type picks the page.",
+      "/x/items/dangerous-goods/$itemId":
+        "Shared by the four item pages that have the card; the item's type picks the page.",
       "/x/items/update":
         "Shared by the five item pages; the item's type picks the page.",
       "/x/items/methods/":

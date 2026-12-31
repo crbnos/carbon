@@ -45,10 +45,12 @@ import {
   ValidationError,
   withFailureMessage
 } from "@carbon/errors";
+import { getShipmentLineDangerousGoods } from "@carbon/lib/shipment-dangerous-goods.server";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { DEFAULT_LEAD_TIME_DAYS, runLocationSchedule } from "@carbon/planning";
+import { formatDangerousGoodsDescription } from "@carbon/utils/dangerous-goods";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
 import { getErrorMessage } from "@carbon/utils/errors";
@@ -6843,6 +6845,49 @@ export const getShipmentLines = defineServiceFn({
       ...lines,
       data: lines.data?.filter((line) => line.companyId === ctx.company.id)
     });
+  }
+});
+
+/**
+ * Read the dangerous goods a shipment's lines are classified as.
+ *
+ * @remarks
+ * One entry for each line of a dangerous good, with the line's id, its
+ * classification and the description its packing slip prints
+ * (`UN1263, Paint, 3, PG II`); a line of anything else has no entry. A Posted
+ * or Voided shipment answers with the copies it kept when it posted, so a
+ * later change to the item does not show. A Draft or Pending shipment answers
+ * with its items' classifications as they are now. Read as the system once
+ * the shipment is known to be the company's, so a shipping user needs no
+ * right to read items.
+ *
+ * @mcp read
+ */
+export const getShipmentDangerousGoods = defineServiceFn({
+  input: z.object({ shipmentId: z.string() }),
+  permission: Permissions.Inventory.Shipments.View,
+
+  async run(ctx, { shipmentId }) {
+    const owned = await refuseUnlessOwned(ctx, "shipment", { id: shipmentId });
+    if (owned) return owned;
+
+    const dangerousGoods = await getShipmentLineDangerousGoods(
+      ctx.asSystem.supabase,
+      { shipmentId, companyId: ctx.company.id }
+    );
+    if (dangerousGoods.error) {
+      return new InternalError({
+        message: "Failed to load the shipment's dangerous goods",
+        cause: dangerousGoods.error
+      });
+    }
+    return Object.entries(dangerousGoods.data).map(
+      ([shipmentLineId, classification]) => ({
+        shipmentLineId,
+        ...classification,
+        description: formatDangerousGoodsDescription(classification)
+      })
+    );
   }
 });
 
