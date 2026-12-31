@@ -40,8 +40,18 @@ export function appSettings(
   settings.URL_MES = new URL(settings.MES_URL).host;
   const secrets = Object.entries(settings)
     .filter(([name]) => SECRET_NAME.test(name))
-    .map(([, value]) => value);
+    .flatMap(([, value]) => {
+      // A tool can print the password of a URL without the URL.
+      const password = URL.parse(value)?.password;
+      return password ? [value, password, decodeURIComponent(password)] : value;
+    });
   return { settings, secrets };
+}
+
+/** The variables an sst.config.ts reads. */
+export function configInputs(source: string): string[] {
+  const names = source.matchAll(/process\.env\.([A-Z0-9_]+)/g);
+  return [...new Set([...names].map(([, name]) => name!))].sort();
 }
 
 /** The pooler URL of the running apps, as reached through a local tunnel. */

@@ -3,14 +3,17 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { type AddressInfo, connect, createServer } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import { createClient } from "@supabase/supabase-js";
 import { $ } from "execa";
 
 import {
   appSettings,
+  configInputs,
   loopbackDbUrl,
   redact,
   type TaskEnvironment
@@ -22,11 +25,19 @@ import { withRetry } from "./retry";
 // their own AWS login. CI does the same for every other workspace; this one is
 // paused there (`vars.GOVCLOUD_DEPLOYS`).
 //
-//   pnpm --filter ci ci:govcloud            previews, changes nothing
-//   pnpm --filter ci ci:govcloud --apply    deploys
+//   AWS_PROFILE=<govcloud> pnpm --filter ci ci:govcloud            previews
+//   AWS_PROFILE=<govcloud> pnpm --filter ci ci:govcloud --apply    deploys
+//
+// Needs the AWS CLI with its Session Manager plugin, and `pnpm install`.
 //
 // Settings come from the running apps, never from the `workspaces` table, so
-// whoever runs this needs GovCloud access and nothing else.
+// whoever runs this needs GovCloud access and nothing else. To add or change
+// one, export it and name it, in the preview and in the deploy:
+//
+//   export NEW_KEY=...; pnpm --filter ci ci:govcloud --set NEW_KEY [--apply]
+//
+// Every step is safe to run again. If SST was killed and left its lock:
+//   AWS_REGION=us-gov-east-1 npx sst@3.17.24 unlock --stage prod
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 // Fixed here: a person's AWS profile can default to the other GovCloud region.
@@ -34,7 +45,15 @@ const REGION = "us-gov-east-1";
 const SST = "sst@3.17.24"; // as in deploy.ts
 const FUNCTIONS = "packages/database/supabase/functions";
 
-const apply = process.argv.includes("--apply");
+const { values: options } = parseArgs({
+  options: {
+    apply: { type: "boolean", default: false },
+    set: { type: "string", multiple: true, default: [] }
+  }
+});
+const { apply } = options;
+/** Never printed. Filled once the settings are read. */
+let secrets: string[] = [];
 const run = $({ cwd: ROOT, env: { AWS_REGION: REGION } });
 
 async function aws<T>(...args: string[]): Promise<T> {
@@ -67,9 +86,25 @@ async function isAncestor(older: string, newer: string): Promise<boolean> {
   return result.exitCode === 0;
 }
 
+async function samePath(
+  path: string,
+  from: string,
+  to: string
+): Promise<boolean> {
+  const { exitCode, stderr } = await run({
+    reject: false
+  })`git diff --quiet ${from} ${to} -- ${path}`;
+  if (exitCode !== 0 && exitCode !== 1) stop(stderr);
+  return exitCode === 0;
+}
+
 type Service = { name: string; environment: TaskEnvironment; image: string };
 
-async function runningServices(): Promise<{ erp: Service; mes: Service }> {
+async function runningServices(): Promise<{
+  cluster: string;
+  erp: Service;
+  mes: Service;
+}> {
   const { clusterArns } = await aws<{ clusterArns: string[] }>(
     "ecs",
     "list-clusters"
@@ -103,6 +138,7 @@ async function runningServices(): Promise<{ erp: Service; mes: Service }> {
     };
   };
   return {
+    cluster: clusters[0]!,
     erp: await read("CarbonERPService"),
     mes: await read("CarbonMESService")
   };
@@ -206,9 +242,17 @@ async function withDatabase<T>(
       // Already gone.
     }
   };
+  // Ctrl-C ends the process without running "exit" handlers unless asked to.
+  const interrupt = () => process.exit(130);
   process.once("exit", close);
+  process.once("SIGINT", interrupt);
+  let ended: string | undefined;
+  void session.then(({ stderr, stdout }) => {
+    ended = stderr || stdout || "no output";
+  });
   try {
     for (let second = 0; !(await answers(port)); second++) {
+      if (ended !== undefined) stop(`The database tunnel failed: ${ended}`);
       if (second === 30) stop("The database tunnel did not open in 30 s.");
       await sleep(1_000);
     }
@@ -217,6 +261,7 @@ async function withDatabase<T>(
     close();
     await session;
     process.off("exit", close);
+    process.off("SIGINT", interrupt);
   }
 }
 
@@ -245,8 +290,75 @@ async function onServer(instance: string, command: string): Promise<string> {
   return stop("The server did not finish in 5 minutes.");
 }
 
+/**
+ * SST fills what sst.config.ts reads from the shell and from these files, so a
+ * developer's own keys would go live unless the run stops here.
+ */
+function assertNoLocalSettings(
+  inputs: string[],
+  env: Record<string, string>
+): void {
+  for (const file of [".env", ".env.prod"]) {
+    if (existsSync(`${ROOT}/${file}`)) {
+      stop(`Move ${file} away: SST would deploy its values.`);
+    }
+  }
+  const local = inputs.filter(
+    (name) => env[name] === undefined && process.env[name] !== undefined
+  );
+  if (local.length > 0) {
+    stop(
+      `Your shell sets ${local.join(", ")}, which GovCloud does not have. Unset it, or add it with --set.`
+    );
+  }
+}
+
+/** Updates the edge functions as CI does, and checks what the server has. */
+async function syncFunctions(instance: string): Promise<string> {
+  // Through ubuntu's sudo: git refuses ubuntu's checkout to plain root.
+  await onServer(
+    instance,
+    "cd /home/ubuntu && runuser -u ubuntu -- sudo -n bash /home/ubuntu/supabase/sync-carbon-functions.sh"
+  );
+  const state = await onServer(
+    instance,
+    "docker inspect -f '{{.State.Running}}' supabase-edge-functions"
+  );
+  if (state.trim() !== "true") stop("The edge functions are not running.");
+  return serverCommit(instance);
+}
+
+async function serverCommit(instance: string): Promise<string> {
+  const head = await onServer(
+    instance,
+    "runuser -u ubuntu -- git -C /home/ubuntu/carbon rev-parse HEAD"
+  );
+  return head.trim();
+}
+
+/** Waits for ECS to finish replacing the tasks, or to roll them back. */
+async function assertRolledOut(commit: string): Promise<void> {
+  const { cluster } = await runningServices();
+  const wait = await run({
+    reject: false
+  })`aws ecs wait services-stable --cluster ${cluster} --services CarbonERPService CarbonMESService`;
+  if (wait.exitCode !== 0) {
+    stop(
+      `ECS is still replacing the apps after 10 minutes. The old ones keep serving. ${wait.stderr}`
+    );
+  }
+  const live = await runningServices();
+  for (const { name, environment } of [live.erp, live.mes]) {
+    if (environment.CARBON_COMMIT_SHA !== commit) {
+      stop(
+        `${name} went back to ${environment.CARBON_COMMIT_SHA}: the new version did not start. Read its stopped task's log. The database is already migrated.`
+      );
+    }
+  }
+}
+
 async function deploy(): Promise<void> {
-  console.log(apply ? "🚀 Deploying GovCloud" : "🔎 Preview: changes nothing");
+  console.log(apply ? "🚀 Deploying GovCloud" : "🔎 Preview: deploys nothing");
 
   const identity = await aws<{ Account: string; Arn: string }>(
     "sts",
@@ -274,8 +386,21 @@ async function deploy(): Promise<void> {
   await assertImages(registry, commit);
   console.log("✅ Both app images exist");
 
-  const { settings, secrets } = appSettings(erp.environment, mes.environment);
-  const env = {
+  const inputs = configInputs(
+    (await run`git show ${`${commit}:sst.config.ts`}`).stdout
+  );
+  const { settings, ...recovered } = appSettings(
+    erp.environment,
+    mes.environment
+  );
+  secrets = recovered.secrets;
+  for (const name of options.set) {
+    if (!inputs.includes(name)) stop(`sst.config.ts does not read ${name}.`);
+    const value = process.env[name] || stop(`--set ${name}: export it first.`);
+    settings[name] = value;
+    secrets.push(value);
+  }
+  const env: Record<string, string> = {
     ...settings,
     AWS_ACCOUNT_ID: identity.Account,
     AWS_REGION: REGION,
@@ -284,6 +409,27 @@ async function deploy(): Promise<void> {
     IMAGE_REGISTRY: registry,
     IMAGE_TAG: commit
   };
+  assertNoLocalSettings(inputs, env);
+  if (options.set.length > 0) {
+    console.log(`✅ Changing settings: ${options.set.join(", ")}`);
+  }
+  const before = configInputs(
+    (await run`git show ${`${running}:sst.config.ts`}`).stdout
+  );
+  const unset = inputs.filter((n) => !before.includes(n) && !env[n]);
+  if (unset.length > 0) {
+    console.log(`⚠️  New in this version and not set: ${unset.join(", ")}`);
+  }
+  if (settings.CARBON_FLAGS_ENDPOINT) {
+    console.log("⚠️  Feature flags stay as they are; CI would refresh them");
+  }
+  if (
+    !(await samePath("apps/assembler", running, commit)) ||
+    !(await samePath("crates", running, commit))
+  ) {
+    console.log("⚠️  The assembler changed. This command does not deploy it");
+  }
+
   const supabaseUrl = settings.SUPABASE_URL ?? stop("No SUPABASE_URL.");
   const instance = await databaseInstance(supabaseUrl);
 
@@ -301,22 +447,11 @@ async function deploy(): Promise<void> {
   }
 
   // The server pulls main, so main must hold the same functions as the commit.
-  const server = (
-    await onServer(
-      instance,
-      "git -c safe.directory='*' -C /home/ubuntu/carbon rev-parse HEAD"
-    )
-  ).trim();
-  const sameFunctions = async (from: string, to: string) =>
-    (
-      await run({
-        reject: false
-      })`git diff --quiet ${from} ${to} -- ${FUNCTIONS}`
-    ).exitCode === 0;
-  if (!(await sameFunctions(commit, "origin/main"))) {
+  if (!(await samePath(FUNCTIONS, commit, "origin/main"))) {
     stop("main has newer edge functions than this commit. Deploy a newer one.");
   }
-  const functionsChanged = !(await sameFunctions(server, commit));
+  const server = await serverCommit(instance);
+  const functionsChanged = !(await samePath(FUNCTIONS, server, commit));
 
   const migrate = (...flags: string[]) =>
     withDatabase(
@@ -347,29 +482,27 @@ async function deploy(): Promise<void> {
       all: true
     })`npx --yes ${SST} diff --stage prod --print-logs=false`;
     show(diff.all);
-    console.log("✅ Preview finished. Nothing changed.");
+    console.log("✅ Preview finished. Nothing was deployed.");
     return;
   }
 
+  console.log("🚀 Migrating the database");
   show((await migrate()).all);
-  console.log("✅ Migrated");
-  if (functionsChanged) {
-    await onServer(
-      instance,
-      "cd /home/ubuntu && bash /home/ubuntu/supabase/sync-carbon-functions.sh"
+  console.log("🚀 Updating the edge functions");
+  // Always: an earlier run can have pulled the code and failed after that.
+  const synced = await syncFunctions(instance);
+  if (!(await samePath(FUNCTIONS, synced, commit))) {
+    stop(
+      `main moved: the server has the edge functions of ${synced}. The apps are not deployed. Check out main and run this again.`
     );
-    console.log("✅ Edge functions updated");
   }
   await run({ env, stdio: "inherit" })`npx --yes ${SST} deploy --stage prod`;
+  console.log("🚀 Waiting for ECS to replace the apps");
+  await assertRolledOut(commit);
   await withRetry(
-    () => run`curl --fail --silent --show-error -X PUT ${settings.ERP_URL}/api/inngest`
+    () =>
+      run`curl --fail --silent --show-error -X PUT ${settings.ERP_URL}/api/inngest`
   );
-  const live = await runningServices();
-  for (const service of [live.erp, live.mes]) {
-    if (service.environment.CARBON_COMMIT_SHA !== commit) {
-      stop(`${service.name} is not on ${commit}: AWS rolled it back.`);
-    }
-  }
   for (const url of [settings.ERP_URL, settings.MES_URL]) {
     await withRetry(() => run`curl --fail --silent ${url}/health`);
   }
@@ -377,8 +510,9 @@ async function deploy(): Promise<void> {
 }
 
 deploy().catch((error) => {
-  // execa puts the command line, connection string included, in its message.
+  // execa puts the command line, connection string included, in its message,
+  // and the reason a command failed comes last in its output.
   const message = error instanceof Error ? error.message : String(error);
-  console.error(`🔴 ${redact(message, []).slice(0, 4_000)}`);
+  console.error(`🔴 ${redact(message, secrets).slice(-4_000)}`);
   process.exit(1);
 });

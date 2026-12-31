@@ -5,7 +5,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { appSettings, loopbackDbUrl, redact } from "./govcloud-settings";
+import {
+  appSettings,
+  configInputs,
+  loopbackDbUrl,
+  redact
+} from "./govcloud-settings";
 
 const erp = {
   CARBON_COMMIT_SHA: "abc",
@@ -29,6 +34,14 @@ test("recovers sst.config.ts inputs and leaves out what it derives", () => {
   });
 });
 
+test("treats the password inside a URL as a secret of its own", () => {
+  const url = "redis://u:p%40ss@h:1";
+  assert.deepEqual(
+    appSettings({ ...erp, REDIS_URL: url }, mes).secrets.sort(),
+    ["p%40ss", "p@ss", url, "s3cret"].sort()
+  );
+});
+
 test("refuses apps that disagree on a setting", () => {
   assert.throws(
     () => appSettings(erp, { ...mes, SESSION_SECRET: "other" }),
@@ -47,5 +60,12 @@ test("redacts known secrets and any URL password", () => {
   assert.equal(
     redact("key=s3cret postgresql://a.b:pw@h:1/db https://x.y/z", ["s3cret"]),
     "key=[redacted] postgresql://a.b:[redacted]@h:1/db https://x.y/z"
+  );
+});
+
+test("lists each variable the SST config reads once", () => {
+  assert.deepEqual(
+    configInputs("a: process.env.B_1, b: process.env.A ?? process.env.B_1"),
+    ["A", "B_1"]
   );
 });
