@@ -2,8 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { createQueryId, PostgresQueryCompiler, sql } from "kysely";
 import { describe, expect, it } from "vitest";
-import { localPoolerUrl } from "./client";
+import { localPoolerUrl, values } from "./client";
 
 describe("localPoolerUrl", () => {
   const direct = "postgresql://postgres:postgres@localhost:54322/wt_a";
@@ -32,5 +33,41 @@ describe("localPoolerUrl", () => {
   it("treats a blank or missing pooler URL as unset", () => {
     expect(localPoolerUrl(direct, "")).toBe(direct);
     expect(localPoolerUrl(direct, undefined)).toBe(direct);
+  });
+});
+
+describe("values", () => {
+  const compile = (list: ReturnType<typeof values>) =>
+    new PostgresQueryCompiler().compileQuery(
+      sql`select * from ${list}`.toOperationNode(),
+      createQueryId()
+    );
+
+  it("is a table of parameters, each cast to its column's type", () => {
+    const query = compile(
+      values(
+        [
+          { id: "a", quantity: 5, date: "2027-01-04" },
+          { id: "b", quantity: 7, date: "2027-02-01" }
+        ],
+        "v",
+        { id: "text", quantity: "numeric", date: "date" }
+      )
+    );
+    expect(query.sql).toBe(
+      'select * from (VALUES ($1::text, $2::numeric, $3::date), ($4::text, $5::numeric, $6::date)) as "v"("id", "quantity", "date")'
+    );
+    expect(query.parameters).toEqual([
+      "a",
+      5,
+      "2027-01-04",
+      "b",
+      7,
+      "2027-02-01"
+    ]);
+  });
+
+  it("refuses an empty list, which Postgres cannot type", () => {
+    expect(() => values([] as { id: string }[], "v", { id: "text" })).toThrow();
   });
 });

@@ -18,6 +18,7 @@ import {
   type Kysely,
   type KyselyDatabase,
   type KyselyTx,
+  values,
   withTransaction
 } from "@carbon/database/client";
 import {
@@ -27504,26 +27505,72 @@ export async function keptDeliveryLineIds(
   lineIds: string[]
 ): Promise<Set<string>> {
   if (lineIds.length === 0) return new Set();
-  const named = (table: string, column: string) => sql`EXISTS (
-    SELECT 1 FROM ${sql.table(table)} AS r
-    WHERE r.${sql.ref(column)} = sol."id" AND r."companyId" = ${companyId}
-  )`;
-  const rows = await sql<{ id: string }>`
-    SELECT sol."id" FROM "salesOrderLine" AS sol
-    WHERE sol."id" = ANY(${lineIds}::text[]) AND sol."companyId" = ${companyId}
-      AND (
-        COALESCE(sol."quantitySent", 0) > 0
-        OR COALESCE(sol."quantityInvoiced", 0) > 0
-        OR ${named("job", "salesOrderLineId")}
-        OR ${named("shipmentLine", "lineId")}
-        OR ${named("salesInvoiceLine", "salesOrderLineId")}
-        OR ${named("customerContractLine", "salesOrderLineId")}
-        OR ${named("salesReturnOrderLine", "salesOrderLineId")}
-        OR ${named("nonConformanceSalesOrderLine", "salesOrderLineId")}
-        OR ${named("shipmentFixedAssetLine", "salesOrderLineId")}
-      )
-  `.execute(db);
-  return new Set(rows.rows.map((row) => row.id));
+  const rows = await db
+    .selectFrom("salesOrderLine as sol")
+    .select("sol.id")
+    .where("sol.id", "in", lineIds)
+    .where("sol.companyId", "=", companyId)
+    .where((eb) =>
+      eb.or([
+        eb("sol.quantitySent", ">", 0),
+        eb("sol.quantityInvoiced", ">", 0),
+        eb.exists(
+          eb
+            .selectFrom("job")
+            .select("job.id")
+            .whereRef("job.salesOrderLineId", "=", "sol.id")
+            .where("job.companyId", "=", companyId)
+        ),
+        eb.exists(
+          eb
+            .selectFrom("shipmentLine")
+            .select("shipmentLine.id")
+            .whereRef("shipmentLine.lineId", "=", "sol.id")
+            .where("shipmentLine.companyId", "=", companyId)
+        ),
+        eb.exists(
+          eb
+            .selectFrom("salesInvoiceLine")
+            .select("salesInvoiceLine.id")
+            .whereRef("salesInvoiceLine.salesOrderLineId", "=", "sol.id")
+            .where("salesInvoiceLine.companyId", "=", companyId)
+        ),
+        eb.exists(
+          eb
+            .selectFrom("customerContractLine")
+            .select("customerContractLine.id")
+            .whereRef("customerContractLine.salesOrderLineId", "=", "sol.id")
+            .where("customerContractLine.companyId", "=", companyId)
+        ),
+        eb.exists(
+          eb
+            .selectFrom("salesReturnOrderLine")
+            .select("salesReturnOrderLine.id")
+            .whereRef("salesReturnOrderLine.salesOrderLineId", "=", "sol.id")
+            .where("salesReturnOrderLine.companyId", "=", companyId)
+        ),
+        eb.exists(
+          eb
+            .selectFrom("nonConformanceSalesOrderLine")
+            .select("nonConformanceSalesOrderLine.salesOrderLineId")
+            .whereRef(
+              "nonConformanceSalesOrderLine.salesOrderLineId",
+              "=",
+              "sol.id"
+            )
+            .where("nonConformanceSalesOrderLine.companyId", "=", companyId)
+        ),
+        eb.exists(
+          eb
+            .selectFrom("shipmentFixedAssetLine")
+            .select("shipmentFixedAssetLine.id")
+            .whereRef("shipmentFixedAssetLine.salesOrderLineId", "=", "sol.id")
+            .where("shipmentFixedAssetLine.companyId", "=", companyId)
+        )
+      ])
+    )
+    .execute();
+  return new Set(rows.map((row) => row.id));
 }
 
 /**
@@ -27767,35 +27814,46 @@ export async function writeDeliverySchedule(
   const lineIds: string[] = [];
 
   if (updates.length > 0) {
-    const values = updates.map(
-      (row, i) => sql`(
-        ${replaceable[i]!.id}::text,
-        ${row.quantity}::numeric,
-        ${row.date}::date,
-        ${split[i]!.shippingCost}::numeric,
-        ${split[i]!.addOnCost}::numeric,
-        ${split[i]!.nonTaxableAddOnCost}::numeric,
-        ${i === 0 ? setupPrice : 0}::numeric
-      )`
-    );
-    await sql`
-      UPDATE "salesOrderLine" AS sol SET
-        "saleQuantity" = v."saleQuantity",
-        "promisedDate" = v."date",
-        "requestedDate" = v."date",
-        "shippingCost" = v."shippingCost",
-        "addOnCost" = v."addOnCost",
-        "nonTaxableAddOnCost" = v."nonTaxableAddOnCost",
-        "setupPrice" = v."setupPrice",
-        "deliveryScheduleId" = ${deliveryScheduleId},
-        "updatedBy" = ${userId},
-        "updatedAt" = now()
-      FROM (VALUES ${sql.join(values)}) AS v(
-        "id", "saleQuantity", "date", "shippingCost", "addOnCost",
-        "nonTaxableAddOnCost", "setupPrice"
+    await db
+      .updateTable("salesOrderLine as sol")
+      .from(
+        values(
+          updates.map((row, i) => ({
+            id: replaceable[i]!.id,
+            saleQuantity: row.quantity,
+            date: row.date,
+            shippingCost: split[i]!.shippingCost,
+            addOnCost: split[i]!.addOnCost,
+            nonTaxableAddOnCost: split[i]!.nonTaxableAddOnCost,
+            setupPrice: i === 0 ? setupPrice : 0
+          })),
+          "v",
+          {
+            id: "text",
+            saleQuantity: "numeric",
+            date: "date",
+            shippingCost: "numeric",
+            addOnCost: "numeric",
+            nonTaxableAddOnCost: "numeric",
+            setupPrice: "numeric"
+          }
+        )
       )
-      WHERE sol."id" = v."id" AND sol."companyId" = ${companyId}
-    `.execute(db);
+      .set((eb) => ({
+        saleQuantity: eb.ref("v.saleQuantity"),
+        promisedDate: eb.ref("v.date"),
+        requestedDate: eb.ref("v.date"),
+        shippingCost: eb.ref("v.shippingCost"),
+        addOnCost: eb.ref("v.addOnCost"),
+        nonTaxableAddOnCost: eb.ref("v.nonTaxableAddOnCost"),
+        setupPrice: eb.ref("v.setupPrice"),
+        deliveryScheduleId,
+        updatedBy: userId,
+        updatedAt: sql<string>`now()`
+      }))
+      .whereRef("sol.id", "=", "v.id")
+      .where("sol.companyId", "=", companyId)
+      .execute();
     lineIds.push(...updates.map((_, i) => replaceable[i]!.id));
   }
 
@@ -27821,44 +27879,75 @@ export async function writeDeliverySchedule(
       .where("sortOrder", ">", anchorSortOrder)
       .execute();
 
-    const values = inserts.map((row, j) => {
-      const amount = split[updates.length + j]!;
-      return sql`(
-        ${j}::integer,
-        ${row.quantity}::numeric,
-        ${row.date}::date,
-        ${amount.shippingCost}::numeric,
-        ${amount.addOnCost}::numeric,
-        ${amount.nonTaxableAddOnCost}::numeric,
-        ${anchorSortOrder + j + 1}::integer
-      )`;
-    });
-    // Copied in SQL from the template row, so JSON columns never pass
+    // Copied from the template row in SQL, so JSON columns never pass
     // through JavaScript.
-    const inserted = await sql<{ id: string; sortOrder: number }>`
-      INSERT INTO "salesOrderLine" (
-        ${sql.join(deliveryLineCopiedColumns.map((c) => sql.id(c)))},
-        "companyId", "saleQuantity", "promisedDate", "requestedDate",
-        "shippingCost", "addOnCost", "nonTaxableAddOnCost", "setupPrice",
-        "deliveryScheduleId", "sortOrder", "createdBy"
+    const inserted = await db
+      .insertInto("salesOrderLine")
+      .columns([
+        ...deliveryLineCopiedColumns,
+        "companyId",
+        "saleQuantity",
+        "promisedDate",
+        "requestedDate",
+        "shippingCost",
+        "addOnCost",
+        "nonTaxableAddOnCost",
+        "setupPrice",
+        "deliveryScheduleId",
+        "sortOrder",
+        "createdBy"
+      ])
+      .expression((eb) =>
+        eb
+          .selectFrom("salesOrderLine as t")
+          .crossJoin(
+            values(
+              inserts.map((row, j) => {
+                const amount = split[updates.length + j]!;
+                return {
+                  saleQuantity: row.quantity,
+                  date: row.date,
+                  shippingCost: amount.shippingCost,
+                  addOnCost: amount.addOnCost,
+                  nonTaxableAddOnCost: amount.nonTaxableAddOnCost,
+                  sortOrder: anchorSortOrder + j + 1
+                };
+              }),
+              "v",
+              {
+                saleQuantity: "numeric",
+                date: "date",
+                shippingCost: "numeric",
+                addOnCost: "numeric",
+                nonTaxableAddOnCost: "numeric",
+                sortOrder: "integer"
+              }
+            )
+          )
+          .select([
+            ...deliveryLineCopiedColumns.map(
+              (column) => `t.${column}` as const
+            ),
+            "t.companyId",
+            "v.saleQuantity",
+            "v.date as promisedDate",
+            "v.date as requestedDate",
+            "v.shippingCost",
+            "v.addOnCost",
+            "v.nonTaxableAddOnCost",
+            eb.lit(0).as("setupPrice"),
+            eb.val(deliveryScheduleId).as("deliveryScheduleId"),
+            "v.sortOrder",
+            eb.val(userId).as("createdBy")
+          ])
+          .where("t.id", "=", templateId)
+          .where("t.companyId", "=", companyId)
       )
-      SELECT
-        ${sql.join(deliveryLineCopiedColumns.map((c) => sql.ref(`t.${c}`)))},
-        t."companyId", v."saleQuantity", v."date", v."date",
-        v."shippingCost", v."addOnCost", v."nonTaxableAddOnCost", 0,
-        ${deliveryScheduleId}, v."sortOrder", ${userId}
-      FROM "salesOrderLine" AS t
-      CROSS JOIN (VALUES ${sql.join(values)}) AS v(
-        "position", "saleQuantity", "date", "shippingCost", "addOnCost",
-        "nonTaxableAddOnCost", "sortOrder"
-      )
-      WHERE t."id" = ${templateId} AND t."companyId" = ${companyId}
-      ORDER BY v."position"
-      RETURNING "id", "sortOrder"
-    `.execute(db);
+      .returning(["id", "sortOrder"])
+      .execute();
     lineIds.push(
-      ...[...inserted.rows]
-        .sort((a, b) => a.sortOrder - b.sortOrder)
+      ...inserted
+        .toSorted((a, b) => a.sortOrder - b.sortOrder)
         .map((row) => row.id)
     );
   }
