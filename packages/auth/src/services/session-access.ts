@@ -23,6 +23,13 @@ export type SessionAccess = {
   refusedBy: SessionClaims | null;
 };
 
+export function isConsoleForCompany(
+  consoleCompanyId: string | undefined,
+  companyId: string | undefined
+): boolean {
+  return Boolean(consoleCompanyId) && consoleCompanyId === companyId;
+}
+
 /** A terminal with nobody pinned in acts for no one: refused except on routes that keep it running. */
 export function refusesUnpinnedConsole(input: {
   consoleMode: boolean;

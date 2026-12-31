@@ -5,6 +5,7 @@
 import { userActor, Permissions } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 import {
+  isConsoleForCompany,
   refusalOutcome,
   routeRefusalReason,
   type SessionClaims,
@@ -64,6 +65,17 @@ describe("sessionAccess", () => {
       claims: manager,
       refusedBy: gone
     });
+  });
+});
+
+describe("isConsoleForCompany", () => {
+  it("does not treat a new user without a company as a console", () => {
+    expect(isConsoleForCompany(undefined, undefined)).toBe(false);
+  });
+
+  it("recognizes a console only in its own company", () => {
+    expect(isConsoleForCompany(COMPANY, COMPANY)).toBe(true);
+    expect(isConsoleForCompany(COMPANY, "cmp_2")).toBe(false);
   });
 });
 
