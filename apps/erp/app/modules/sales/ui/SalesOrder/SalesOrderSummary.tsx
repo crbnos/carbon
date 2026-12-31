@@ -88,47 +88,26 @@ import type { SalesOrderDeliverySchedule } from "./DeliveryScheduleModal";
 import { useDeliveryFrequencyLabels } from "./DeliveryScheduleModal";
 import { SalesOrderJobItem } from "./SalesOrderLineJobs";
 
-const SalesOrderSummary = ({
-  onEditShippingCost
-}: {
-  onEditShippingCost: () => void;
-}) => {
-  const { t } = useLingui();
-  const { isPhone } = useViewport();
-  const { orderId } = useParams();
-  if (!orderId) throw new Error("Could not find orderId");
+type SalesOrderSummaryRouteData = {
+  salesOrder: SalesOrder;
+  lines: SalesOrderLine[];
+  deliverySchedules: SalesOrderDeliverySchedule[];
+  customer: Customer;
+  quote: Quotation;
+  invoiceSummary: {
+    invoicedAmount: number;
+    paidAmount: number;
+    currencyMismatchCount: number;
+  };
+};
 
-  const routeData = useRouteData<{
-    salesOrder: SalesOrder;
-    lines: SalesOrderLine[];
-    deliverySchedules: SalesOrderDeliverySchedule[];
-    customer: Customer;
-    quote: Quotation;
-    invoiceSummary: {
-      invoicedAmount: number;
-      paidAmount: number;
-      currencyMismatchCount: number;
-    };
-  }>(path.to.salesOrder(orderId));
-
-  const salesOrderToJobsModal = useDisclosure();
-
-  const { locale } = useLocale();
-  const { company } = useUser();
-  const baseCurrency = company?.baseCurrencyCode ?? "USD";
-  // Base currency: this formats `line.unitPrice`, a base-currency column. The
-  // order-currency figure is `convertedUnitPrice`, rendered above the badge.
-  const formatter = useCurrencyFormatter({ currency: baseCurrency });
-
-  const isEditable = !isSalesOrderLocked(routeData?.salesOrder?.status);
-  // Settlement money at the document currency's configured decimals.
-  const currencyDecimals = useCurrencyDecimals(
-    routeData?.salesOrder?.currencyCode ?? "USD"
-  );
-
-  // Calculate totals
+/** The order's subtotal, tax, header shipping and total, in its currency. */
+function getSalesOrderTotals(
+  salesOrder: SalesOrder | undefined,
+  lines: SalesOrderLine[] | undefined
+) {
   const subtotal =
-    routeData?.lines?.reduce((acc, line) => {
+    lines?.reduce((acc, line) => {
       const lineTotal =
         (line.convertedUnitPrice ?? 0) * (line.saleQuantity ?? 0);
       const addOns =
@@ -139,7 +118,7 @@ const SalesOrderSummary = ({
     }, 0) ?? 0;
 
   const tax =
-    routeData?.lines?.reduce((acc, line) => {
+    lines?.reduce((acc, line) => {
       const lineTotal =
         (line.convertedUnitPrice ?? 0) * (line.saleQuantity ?? 0);
       const taxableAddOns =
@@ -148,14 +127,98 @@ const SalesOrderSummary = ({
     }, 0) ?? 0;
 
   const convertedShippingCost =
-    (routeData?.salesOrder?.exchangeRate ?? 1) *
-    (routeData?.salesOrder?.shippingCost ?? 0);
+    (salesOrder?.exchangeRate ?? 1) * (salesOrder?.shippingCost ?? 0);
   const total = subtotal + tax + convertedShippingCost;
+  return { subtotal, tax, convertedShippingCost, total };
+}
+
+const SalesOrderSummary = ({
+  onEditShippingCost
+}: {
+  onEditShippingCost: () => void;
+}) => {
+  const { orderId } = useParams();
+  if (!orderId) throw new Error("Could not find orderId");
+
+  const routeData = useRouteData<SalesOrderSummaryRouteData>(
+    path.to.salesOrder(orderId)
+  );
+
+  const { locale } = useLocale();
+  const { company } = useUser();
+  const baseCurrency = company?.baseCurrencyCode ?? "USD";
+  // Base currency: this formats `line.unitPrice`, a base-currency column. The
+  // order-currency figure is `convertedUnitPrice`, rendered above the badge.
+  const formatter = useCurrencyFormatter({ currency: baseCurrency });
+
+  const isEditable = !isSalesOrderLocked(routeData?.salesOrder?.status);
+  const currencyCode = routeData?.salesOrder?.currencyCode ?? "USD";
+  // Settlement money at the document currency's configured decimals.
+  const currencyDecimals = useCurrencyDecimals(currencyCode);
+  const totals = getSalesOrderTotals(routeData?.salesOrder, routeData?.lines);
+
+  return (
+    <>
+      <JobsRequiredCard
+        orderId={orderId}
+        salesOrder={routeData?.salesOrder}
+        lines={routeData?.lines}
+      />
+      <Card>
+        <CardHeader>
+          <SalesOrderSummaryHeader
+            salesOrder={routeData?.salesOrder}
+            quote={routeData?.quote}
+            total={
+              <Money
+                value={totals.total}
+                currency={currencyCode}
+                decimalPlaces={currencyDecimals}
+              />
+            }
+          />
+        </CardHeader>
+        <CardContent>
+          <LineItems
+            salesOrder={routeData?.salesOrder}
+            currencyCode={currencyCode}
+            locale={locale}
+            formatter={formatter}
+            lines={routeData?.lines ?? []}
+            deliverySchedules={routeData?.deliverySchedules ?? []}
+          />
+
+          <SalesOrderTotals
+            {...totals}
+            currencyCode={currencyCode}
+            currencyDecimals={currencyDecimals}
+            isEditable={isEditable}
+            invoiceSummary={routeData?.invoiceSummary}
+            onEditShippingCost={onEditShippingCost}
+          />
+        </CardContent>
+      </Card>
+    </>
+  );
+};
+
+/** Prompts for the jobs the order's lines still need, once it is confirmed. */
+function JobsRequiredCard({
+  orderId,
+  salesOrder,
+  lines
+}: {
+  orderId: string;
+  salesOrder: SalesOrder | undefined;
+  lines: SalesOrderLine[] | undefined;
+}) {
+  const { t } = useLingui();
   const permissions = usePermissions();
+  const salesOrderToJobsModal = useDisclosure();
 
   const linesRequireJobs = hasLinesRequiringJobs({
-    jobs: routeData?.salesOrder?.jobs as SalesOrderForProductionCheck["jobs"],
-    lines: routeData?.salesOrder?.lines as SalesOrderForProductionCheck["lines"]
+    jobs: salesOrder?.jobs as SalesOrderForProductionCheck["jobs"],
+    lines: salesOrder?.lines as SalesOrderForProductionCheck["lines"]
   });
 
   // Services never ship, so an all-service order confirms straight to
@@ -163,232 +226,218 @@ const SalesOrderSummary = ({
   // never passes through the "To Ship" states — but its Make to Order
   // service lines still need jobs.
   const hasMakeServiceItems =
-    routeData?.lines?.some(
+    lines?.some(
       (line) =>
         line.methodType === "Make to Order" &&
         line.salesOrderLineType === "Service"
     ) ?? false;
 
   const jobsCardStatusMatches =
-    ["To Ship and Invoice", "To Ship"].includes(
-      routeData?.salesOrder?.status ?? ""
-    ) ||
-    (routeData?.salesOrder?.status === "To Invoice" && hasMakeServiceItems);
+    ["To Ship and Invoice", "To Ship"].includes(salesOrder?.status ?? "") ||
+    (salesOrder?.status === "To Invoice" && hasMakeServiceItems);
+
+  if (
+    !jobsCardStatusMatches ||
+    !permissions.has(Permissions.Production.Jobs.Create) ||
+    !permissions.is("employee") ||
+    !linesRequireJobs
+  ) {
+    return null;
+  }
 
   return (
-    <>
-      {jobsCardStatusMatches &&
-        permissions.has(Permissions.Production.Jobs.Create) &&
-        permissions.is("employee") &&
-        linesRequireJobs && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex flex-row gap-2">
-                <LuTriangleAlert /> <Trans>Jobs Required</Trans>
-              </CardTitle>
-              <CardDescription>
-                <Trans>
-                  This sales order has lines that require jobs to be created
-                </Trans>
-              </CardDescription>
-            </CardHeader>
-            <CardFooter>
-              <Button variant="primary" onClick={salesOrderToJobsModal.onOpen}>
-                <Trans>Create Jobs</Trans>
-              </Button>
-            </CardFooter>
-            <Confirm
-              isOpen={salesOrderToJobsModal.isOpen}
-              title={t`Convert Lines to Jobs`}
-              text={t`Are you sure you want to create jobs for this sales order? This will create jobs for all lines that don't already have jobs.`}
-              confirmText={t`Create Jobs`}
-              onCancel={salesOrderToJobsModal.onClose}
-              onSubmit={salesOrderToJobsModal.onClose}
-              action={path.to.salesOrderLinesToJobs(orderId)}
-            />
-          </Card>
-        )}
-      <Card>
-        <CardHeader>
-          <HStack className="justify-between items-center max-md:min-w-0">
-            <div className="flex flex-col gap-1 max-md:hidden">
-              <CardTitle>{routeData?.salesOrder.salesOrderId}</CardTitle>
-            </div>
-            <div className="flex flex-col gap-1 items-end max-md:w-full max-md:min-w-0 max-md:items-start max-md:[&>*]:max-w-full max-md:[&_span]:truncate">
-              {routeData?.salesOrder?.orderDate && (
-                <span className="text-xs text-muted-foreground tracking-tight">
-                  <Trans>Ordered</Trans>{" "}
-                  <DateTime
-                    value={routeData?.salesOrder.orderDate}
-                    variant="date"
-                  />
-                </span>
-              )}
-              <SummaryHeaderTotal
-                value={
-                  <Money
-                    value={total}
-                    currency={routeData?.salesOrder?.currencyCode ?? "USD"}
-                    decimalPlaces={currencyDecimals}
-                  />
-                }
-              />
-              {routeData?.quote?.digitalQuoteAcceptedBy && (
-                <span className="text-xs text-muted-foreground tracking-tight flex flex-row items-center gap-x-1">
-                  <Trans>via Digital Quote</Trans>
-                  <Tooltip>
-                    <TooltipTrigger>
-                      <LuInfo className="size-4" />
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <div className="flex flex-col gap-y-0">
-                        <span>{routeData?.quote?.digitalQuoteAcceptedBy}</span>
-                        <span>
-                          {routeData?.quote?.digitalQuoteAcceptedByEmail}
-                        </span>
-                      </div>
-                    </TooltipContent>
-                  </Tooltip>
-                </span>
-              )}
-            </div>
-          </HStack>
-        </CardHeader>
-        <CardContent>
-          <LineItems
-            salesOrder={routeData?.salesOrder}
-            currencyCode={routeData?.salesOrder?.currencyCode ?? "USD"}
-            locale={locale}
-            formatter={formatter}
-            lines={routeData?.lines ?? []}
-            deliverySchedules={routeData?.deliverySchedules ?? []}
-          />
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex flex-row gap-2">
+          <LuTriangleAlert /> <Trans>Jobs Required</Trans>
+        </CardTitle>
+        <CardDescription>
+          <Trans>
+            This sales order has lines that require jobs to be created
+          </Trans>
+        </CardDescription>
+      </CardHeader>
+      <CardFooter>
+        <Button variant="primary" onClick={salesOrderToJobsModal.onOpen}>
+          <Trans>Create Jobs</Trans>
+        </Button>
+      </CardFooter>
+      <Confirm
+        isOpen={salesOrderToJobsModal.isOpen}
+        title={t`Convert Lines to Jobs`}
+        text={t`Are you sure you want to create jobs for this sales order? This will create jobs for all lines that don't already have jobs.`}
+        confirmText={t`Create Jobs`}
+        onCancel={salesOrderToJobsModal.onClose}
+        onSubmit={salesOrderToJobsModal.onClose}
+        action={path.to.salesOrderLinesToJobs(orderId)}
+      />
+    </Card>
+  );
+}
 
-          <VStack spacing={2} className="mt-8">
-            <HStack className="justify-between text-sm text-muted-foreground w-full">
-              <span>
-                <Trans>Subtotal:</Trans>
-              </span>
-              <Money
-                value={subtotal}
-                currency={routeData?.salesOrder?.currencyCode ?? "USD"}
-                decimalPlaces={currencyDecimals}
-              />
-            </HStack>
-            <HStack className="justify-between text-sm text-muted-foreground w-full">
-              <span>
-                <Trans>Tax:</Trans>
-              </span>
-              <Money
-                value={tax}
-                currency={routeData?.salesOrder?.currencyCode ?? "USD"}
-                decimalPlaces={currencyDecimals}
-              />
-            </HStack>
-            {isPhone ? (
-              // Phones: one tappable Shipping row in place of the Add / Edit
-              // Shipping links.
-              convertedShippingCost > 0 || isEditable ? (
-                <button
-                  type="button"
-                  className="flex min-h-11 w-full items-center justify-between text-sm text-muted-foreground"
+/** The order's number, order date, total and how it was accepted. */
+function SalesOrderSummaryHeader({
+  salesOrder,
+  quote,
+  total
+}: {
+  salesOrder: SalesOrder | undefined;
+  quote: Quotation | undefined;
+  total: ReactNode;
+}) {
+  return (
+    <HStack className="justify-between items-center max-md:min-w-0">
+      <div className="flex flex-col gap-1 max-md:hidden">
+        <CardTitle>{salesOrder?.salesOrderId}</CardTitle>
+      </div>
+      <div className="flex flex-col gap-1 items-end max-md:w-full max-md:min-w-0 max-md:items-start max-md:[&>*]:max-w-full max-md:[&_span]:truncate">
+        {salesOrder?.orderDate && (
+          <span className="text-xs text-muted-foreground tracking-tight">
+            <Trans>Ordered</Trans>{" "}
+            <DateTime value={salesOrder.orderDate} variant="date" />
+          </span>
+        )}
+        <SummaryHeaderTotal value={total} />
+        {quote?.digitalQuoteAcceptedBy && (
+          <span className="text-xs text-muted-foreground tracking-tight flex flex-row items-center gap-x-1">
+            <Trans>via Digital Quote</Trans>
+            <Tooltip>
+              <TooltipTrigger>
+                <LuInfo className="size-4" />
+              </TooltipTrigger>
+              <TooltipContent>
+                <div className="flex flex-col gap-y-0">
+                  <span>{quote?.digitalQuoteAcceptedBy}</span>
+                  <span>{quote?.digitalQuoteAcceptedByEmail}</span>
+                </div>
+              </TooltipContent>
+            </Tooltip>
+          </span>
+        )}
+      </div>
+    </HStack>
+  );
+}
+
+/** The order's totals, its shipping, and what has been invoiced and paid. */
+function SalesOrderTotals({
+  subtotal,
+  tax,
+  convertedShippingCost,
+  total,
+  currencyCode,
+  currencyDecimals,
+  isEditable,
+  invoiceSummary,
+  onEditShippingCost
+}: ReturnType<typeof getSalesOrderTotals> & {
+  currencyCode: string;
+  currencyDecimals: number;
+  isEditable: boolean;
+  invoiceSummary: SalesOrderSummaryRouteData["invoiceSummary"] | undefined;
+  onEditShippingCost: () => void;
+}) {
+  const { isPhone } = useViewport();
+  const money = (value: number) => (
+    <Money
+      value={value}
+      currency={currencyCode}
+      decimalPlaces={currencyDecimals}
+    />
+  );
+
+  return (
+    <VStack spacing={2} className="mt-8">
+      <HStack className="justify-between text-sm text-muted-foreground w-full">
+        <span>
+          <Trans>Subtotal:</Trans>
+        </span>
+        {money(subtotal)}
+      </HStack>
+      <HStack className="justify-between text-sm text-muted-foreground w-full">
+        <span>
+          <Trans>Tax:</Trans>
+        </span>
+        {money(tax)}
+      </HStack>
+      {isPhone ? (
+        // Phones: one tappable Shipping row in place of the Add / Edit
+        // Shipping links.
+        convertedShippingCost > 0 || isEditable ? (
+          <button
+            type="button"
+            className="flex min-h-11 w-full items-center justify-between text-sm text-muted-foreground"
+            onClick={onEditShippingCost}
+          >
+            <span>
+              <Trans>Shipping:</Trans>
+            </span>
+            <span className="flex items-center gap-1">
+              {money(convertedShippingCost)}
+              <LuChevronRight className="size-4" />
+            </span>
+          </button>
+        ) : null
+      ) : (
+        <HStack className="justify-between text-sm text-muted-foreground w-full">
+          {convertedShippingCost > 0 ? (
+            <>
+              <VStack spacing={0}>
+                <span>
+                  <Trans>Shipping:</Trans>
+                </span>
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="text-muted-foreground"
                   onClick={onEditShippingCost}
                 >
-                  <span>
-                    <Trans>Shipping:</Trans>
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Money
-                      value={convertedShippingCost}
-                      currency={routeData?.salesOrder?.currencyCode ?? "USD"}
-                      decimalPlaces={currencyDecimals}
-                    />
-                    <LuChevronRight className="size-4" />
-                  </span>
-                </button>
-              ) : null
-            ) : (
-              <HStack className="justify-between text-sm text-muted-foreground w-full">
-                {convertedShippingCost > 0 ? (
-                  <>
-                    <VStack spacing={0}>
-                      <span>
-                        <Trans>Shipping:</Trans>
-                      </span>
-                      <Button
-                        variant="link"
-                        size="sm"
-                        className="text-muted-foreground"
-                        onClick={onEditShippingCost}
-                      >
-                        <Trans>Edit Shipping</Trans>
-                      </Button>
-                    </VStack>
-                    <Money
-                      value={convertedShippingCost}
-                      currency={routeData?.salesOrder?.currencyCode ?? "USD"}
-                      decimalPlaces={currencyDecimals}
-                    />
-                  </>
-                ) : isEditable ? (
-                  <Button
-                    variant="link"
-                    size="sm"
-                    className="text-primary"
-                    onClick={onEditShippingCost}
-                  >
-                    <Trans>Add Shipping</Trans>
-                  </Button>
-                ) : null}
-              </HStack>
-            )}
-            <HStack className="justify-between text-xl font-semibold w-full">
-              <span>
-                <Trans>Total:</Trans>
-              </span>
-              <Money
-                value={total}
-                currency={routeData?.salesOrder?.currencyCode ?? "USD"}
-                decimalPlaces={currencyDecimals}
-              />
-            </HStack>
-            <div className="h-px bg-border my-2 w-full" />
-            <HStack className="justify-between text-sm text-muted-foreground w-full">
-              <span>
-                <Trans>Invoiced Amount:</Trans>
-              </span>
-              <Money
-                value={routeData?.invoiceSummary?.invoicedAmount ?? 0}
-                currency={routeData?.salesOrder?.currencyCode ?? "USD"}
-                decimalPlaces={currencyDecimals}
-              />
-            </HStack>
-            <HStack className="justify-between text-sm text-muted-foreground w-full">
-              <span>
-                <Trans>Paid Amount:</Trans>
-              </span>
-              <Money
-                value={routeData?.invoiceSummary?.paidAmount ?? 0}
-                currency={routeData?.salesOrder?.currencyCode ?? "USD"}
-                decimalPlaces={currencyDecimals}
-              />
-            </HStack>
-            {(routeData?.invoiceSummary?.currencyMismatchCount ?? 0) > 0 && (
-              <span className="text-xs text-muted-foreground">
-                Excludes {routeData?.invoiceSummary?.currencyMismatchCount}{" "}
-                invoice
-                {(routeData?.invoiceSummary?.currencyMismatchCount ?? 0) > 1
-                  ? "s"
-                  : ""}{" "}
-                in a different currency.
-              </span>
-            )}
-          </VStack>
-        </CardContent>
-      </Card>
-    </>
+                  <Trans>Edit Shipping</Trans>
+                </Button>
+              </VStack>
+              {money(convertedShippingCost)}
+            </>
+          ) : isEditable ? (
+            <Button
+              variant="link"
+              size="sm"
+              className="text-primary"
+              onClick={onEditShippingCost}
+            >
+              <Trans>Add Shipping</Trans>
+            </Button>
+          ) : null}
+        </HStack>
+      )}
+      <HStack className="justify-between text-xl font-semibold w-full">
+        <span>
+          <Trans>Total:</Trans>
+        </span>
+        {money(total)}
+      </HStack>
+      <div className="h-px bg-border my-2 w-full" />
+      <HStack className="justify-between text-sm text-muted-foreground w-full">
+        <span>
+          <Trans>Invoiced Amount:</Trans>
+        </span>
+        {money(invoiceSummary?.invoicedAmount ?? 0)}
+      </HStack>
+      <HStack className="justify-between text-sm text-muted-foreground w-full">
+        <span>
+          <Trans>Paid Amount:</Trans>
+        </span>
+        {money(invoiceSummary?.paidAmount ?? 0)}
+      </HStack>
+      {(invoiceSummary?.currencyMismatchCount ?? 0) > 0 && (
+        <span className="text-xs text-muted-foreground">
+          Excludes {invoiceSummary?.currencyMismatchCount} invoice
+          {(invoiceSummary?.currencyMismatchCount ?? 0) > 1 ? "s" : ""} in a
+          different currency.
+        </span>
+      )}
+    </VStack>
   );
-};
+}
 
 function LineItems({
   currencyCode,
