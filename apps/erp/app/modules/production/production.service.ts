@@ -19289,6 +19289,33 @@ const CORRECTION_STEP_COLUMNS = [
 ] as const;
 
 /**
+ * The outside processing costs a job operation takes from an item's routing:
+ * the routing's price, and its minimum unless left at 0, which takes the
+ * supplier's. Lead time is the supplier's. Its order line at release is
+ * priced from these, so a routing's price never reaches the job as 0.
+ */
+function routingOutsideCosts(
+  supplierRates: ReturnType<typeof getRatesFromSupplierProcesses>,
+  processId: string,
+  operation: {
+    operationSupplierProcessId: string | null;
+    operationUnitCost: number | null;
+    operationMinimumCost: number | null;
+  }
+) {
+  const supplier = supplierRates(
+    processId,
+    operation.operationSupplierProcessId
+  );
+  return {
+    operationLeadTime: supplier.operationLeadTime,
+    operationMinimumCost:
+      operation.operationMinimumCost || supplier.operationMinimumCost,
+    operationUnitCost: operation.operationUnitCost ?? 0
+  };
+}
+
+/**
  * Snapshots one make method level's corrections onto the job, with the result
  * mappings moved onto the job's own steps (`stepMap`: method step id -> job
  * step id). Replaces the level's earlier snapshot, so getting a job's method
@@ -19424,9 +19451,10 @@ async function snapshotJobCorrections(
             assemblyInstructionId: operation.assemblyInstructionId,
             inspectionDocumentId: operation.inspectionDocumentId,
             operationSupplierProcessId: operation.operationSupplierProcessId,
-            ...args.outsideOperationRates(
+            ...routingOutsideCosts(
+              args.outsideOperationRates,
               operation.processId,
-              operation.operationSupplierProcessId
+              operation
             ),
             workInstruction: operation.workInstruction ?? {},
             tags: operation.tags
@@ -20514,11 +20542,14 @@ async function saveBackMethod(
       procedureId: operation.procedureId,
       assemblyInstructionId: operation.assemblyInstructionId,
       inspectionDocumentId: operation.inspectionDocumentId,
-      // Whole-job save-back preserves the supplier choice, while a saved
-      // subassembly or quote preserves its work center (existing behavior).
+      // A whole-job save-back drops the work center (existing behavior). Every
+      // save but a job's sub-assembly keeps the supplier: a job made from the
+      // item takes it, so its outside processing line needs none picked again.
       workCenterId: args.type === "jobToItem" ? null : operation.workCenterId,
       operationSupplierProcessId:
-        args.type === "jobToItem" ? operation.operationSupplierProcessId : null,
+        args.type === "jobMakeMethodToItem"
+          ? null
+          : operation.operationSupplierProcessId,
       description: operation.description ?? "",
       setupTime: operation.setupTime ?? 0,
       setupUnit: operation.setupUnit ?? "Total Minutes",
@@ -21771,10 +21802,7 @@ export async function getMethod(
                 assemblyInstructionId: op.assemblyInstructionId,
                 inspectionDocumentId: op.inspectionDocumentId,
                 operationSupplierProcessId: op.operationSupplierProcessId,
-                ...getOutsideOperationRates(
-                  processId,
-                  op.operationSupplierProcessId
-                ),
+                ...routingOutsideCosts(getOutsideOperationRates, processId, op),
                 workInstruction: toJson(
                   !node.data.isRoot || parts.workInstructions
                     ? op.workInstruction
@@ -22712,11 +22740,11 @@ export async function getMethod(
               // animated instruction player on jobs made from a synced method.
               assemblyInstructionId: op.assemblyInstructionId,
               inspectionDocumentId: op.inspectionDocumentId,
-              operationUnitCost: op.operationUnitCost ?? 0,
               operationSupplierProcessId: op.operationSupplierProcessId,
-              ...getOutsideOperationRates(
+              ...routingOutsideCosts(
+                getOutsideOperationRates,
                 op.processId,
-                op.operationSupplierProcessId
+                op
               ),
               tags: op.tags ?? [],
               workInstruction: toJson(
