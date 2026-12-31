@@ -31454,6 +31454,186 @@ export default {
         tags: ["configurationParameter"]
       }
     },
+    "/salesOrderDeliverySchedule": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.salesOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.frequency"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.startDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.endDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/salesOrderDeliverySchedule"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["salesOrderDeliverySchedule"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.salesOrderDeliverySchedule"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["salesOrderDeliverySchedule"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.salesOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.frequency"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.startDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.endDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["salesOrderDeliverySchedule"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.salesOrderId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.frequency"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.startDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.endDate"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderDeliverySchedule.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.salesOrderDeliverySchedule"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["salesOrderDeliverySchedule"]
+      }
+    },
     "/nonConformanceReceiptLine": {
       get: {
         parameters: [
@@ -83313,6 +83493,9 @@ export default {
             $ref: "#/parameters/rowFilter.salesOrderLines.customerPartRevision"
           },
           {
+            $ref: "#/parameters/rowFilter.salesOrderLines.deliveryScheduleId"
+          },
+          {
             $ref: "#/parameters/rowFilter.salesOrderLines.itemReadableId"
           },
           {
@@ -97830,6 +98013,9 @@ export default {
             $ref: "#/parameters/rowFilter.salesOrderLine.customerPartRevision"
           },
           {
+            $ref: "#/parameters/rowFilter.salesOrderLine.deliveryScheduleId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -98066,6 +98252,9 @@ export default {
             $ref: "#/parameters/rowFilter.salesOrderLine.customerPartRevision"
           },
           {
+            $ref: "#/parameters/rowFilter.salesOrderLine.deliveryScheduleId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -98254,6 +98443,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.salesOrderLine.customerPartRevision"
+          },
+          {
+            $ref: "#/parameters/rowFilter.salesOrderLine.deliveryScheduleId"
           },
           {
             $ref: "#/parameters/body.salesOrderLine"
@@ -164418,6 +164610,72 @@ export default {
       },
       type: "object"
     },
+    salesOrderDeliverySchedule: {
+      required: [
+        "id",
+        "companyId",
+        "salesOrderId",
+        "frequency",
+        "startDate",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('sods'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        salesOrderId: {
+          description:
+            "Note:\nThis is a Foreign Key to `salesOrder.id`.<fk table='salesOrder' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        frequency: {
+          enum: ["Week", "2 Weeks", "Month", "Quarter"],
+          format: 'public."deliveryScheduleFrequency"',
+          type: "string"
+        },
+        startDate: {
+          format: "date",
+          type: "string"
+        },
+        endDate: {
+          format: "date",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     nonConformanceReceiptLine: {
       required: [
         "id",
@@ -188539,6 +188797,10 @@ export default {
           format: "text",
           type: "string"
         },
+        deliveryScheduleId: {
+          format: "text",
+          type: "string"
+        },
         itemReadableId: {
           format: "text",
           type: "string"
@@ -195978,6 +196240,10 @@ export default {
           type: "string"
         },
         customerPartRevision: {
+          format: "text",
+          type: "string"
+        },
+        deliveryScheduleId: {
           format: "text",
           type: "string"
         }
@@ -227614,6 +227880,75 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.salesOrderDeliverySchedule": {
+      name: "salesOrderDeliverySchedule",
+      description: "salesOrderDeliverySchedule",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/salesOrderDeliverySchedule"
+      }
+    },
+    "rowFilter.salesOrderDeliverySchedule.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderDeliverySchedule.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderDeliverySchedule.salesOrderId": {
+      name: "salesOrderId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderDeliverySchedule.frequency": {
+      name: "frequency",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderDeliverySchedule.startDate": {
+      name: "startDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderDeliverySchedule.endDate": {
+      name: "endDate",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderDeliverySchedule.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderDeliverySchedule.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderDeliverySchedule.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderDeliverySchedule.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.nonConformanceReceiptLine": {
       name: "nonConformanceReceiptLine",
       description: "nonConformanceReceiptLine",
@@ -254486,6 +254821,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.salesOrderLines.deliveryScheduleId": {
+      name: "deliveryScheduleId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "rowFilter.salesOrderLines.itemReadableId": {
       name: "itemReadableId",
       required: false,
@@ -262754,6 +263095,12 @@ export default {
     },
     "rowFilter.salesOrderLine.customerPartRevision": {
       name: "customerPartRevision",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.salesOrderLine.deliveryScheduleId": {
+      name: "deliveryScheduleId",
       required: false,
       in: "query",
       type: "string"

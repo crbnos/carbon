@@ -3,10 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database, Json } from "@carbon/database";
+import { Constants } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
 import { Permissions } from "@carbon/database/access";
 import { invoiceLinePricing } from "@carbon/database/contract-schedule";
-import { equals, round } from "@carbon/database/precision";
+import { equals, round, SCALE } from "@carbon/database/precision";
 import type { TaxCodeInput } from "@carbon/database/tax-components";
 import {
   type ValueEdits,
@@ -28,6 +29,8 @@ import type {
 } from "@carbon/utils/rental-periods";
 import { defaultRentalRates } from "@carbon/utils/rental-periods";
 import {
+  type CalendarDate,
+  getDayOfWeek,
   parseAbsolute,
   parseDate,
   toCalendarDate,
@@ -1566,4 +1569,341 @@ export function contractBackBillingRefusal(args: {
     return null;
   }
   return `Confirming would invoice every billing period from ${firstUnbilled.toString()} to today at once. Correct the start date, or set Billed Through to the last day already invoiced.`;
+}
+
+/** How often a sales order line's deliveries come. Mirrors the Postgres enum
+ *  "deliveryScheduleFrequency". */
+export const deliveryScheduleFrequencies =
+  Constants.public.Enums.deliveryScheduleFrequency;
+
+/**
+ * The line types a delivery schedule splits: goods counted in units. A
+ * service is not shipped, a comment has no quantity, and a fixed asset is one
+ * asset that cannot be sold twice.
+ */
+export const schedulableLineTypes = [
+  "Part",
+  "Material",
+  "Tool",
+  "Fixture",
+  "Consumable"
+] as const satisfies readonly Database["public"]["Enums"]["salesOrderLineType"][];
+
+export const LOCKED_SALES_ORDER_MESSAGE =
+  "Cannot change a locked sales order. Reopen it first.";
+export type DeliveryScheduleFrequency =
+  (typeof deliveryScheduleFrequencies)[number];
+
+export type PlannedDelivery = {
+  /** The ISO date the delivery is due, after a move off a non-working day. */
+  date: string;
+  /** The ISO date the frequency gives, before any move. */
+  calculatedDate: string;
+  quantity: number;
+};
+
+export const MIN_DELIVERIES = 2;
+export const MAX_DELIVERIES = 120;
+
+/**
+ * Why a schedule cannot be planned. A code, not a sentence: the dialog words
+ * each one in the user's language.
+ */
+export type DeliveryPlanError =
+  | {
+      code:
+        | "firstDate"
+        | "quantity"
+        | "frequency"
+        | "countNotWhole"
+        | "countRange"
+        | "endDate"
+        | "endBeforeFirst"
+        | "tooSmall";
+    }
+  | { code: "noWorkingDay"; date: string };
+// A year of holidays in a row is a data error, not a schedule to search past.
+const MAX_WORKING_DAY_SEARCH = 366;
+
+function parseIsoDate(value: string): CalendarDate | null {
+  try {
+    const date = parseDate(value);
+    // parseDate constrains an out-of-range day; a date that does not
+    // round-trip was not a real date.
+    return date.toString() === value ? date : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Delivery `k`, always added from the anchor (never chained), so a 31 May
+ *  anchor clamps to 30 June and returns to 31 July. */
+function scheduledDeliveryDate(
+  anchor: CalendarDate,
+  frequency: DeliveryScheduleFrequency,
+  k: number
+): CalendarDate {
+  switch (frequency) {
+    case "Week":
+      return anchor.add({ weeks: k });
+    case "2 Weeks":
+      return anchor.add({ weeks: 2 * k });
+    case "Month":
+      return anchor.add({ months: k });
+    case "Quarter":
+      return anchor.add({ months: 3 * k });
+  }
+}
+
+function isWorkingDay(date: CalendarDate, holidays: ReadonlySet<string>) {
+  const day = getDayOfWeek(date, "en-US");
+  return day !== 0 && day !== 6 && !holidays.has(date.toString());
+}
+
+function nearestWorkingDay(
+  date: CalendarDate,
+  direction: 1 | -1,
+  holidays: ReadonlySet<string>
+): CalendarDate | null {
+  for (let days = 1; days <= MAX_WORKING_DAY_SEARCH; days++) {
+    const candidate = date.add({ days: days * direction });
+    if (isWorkingDay(candidate, holidays)) return candidate;
+  }
+  return null;
+}
+
+/**
+ * The deliveries of a scheduled sales order line: dates from `firstDate` at
+ * `frequency`, until `end`, with `totalQuantity` split as evenly as its unit
+ * allows (the first rows carry the remainder).
+ *
+ * A date on a Saturday, Sunday or holiday moves to the working day before, so
+ * the customer is not let down. The first delivery moves to the day after
+ * instead (before would precede the date typed), as does any delivery whose
+ * day before would reach the previous delivery, so the order is kept.
+ */
+export function planDeliverySchedule(args: {
+  firstDate: string;
+  frequency: DeliveryScheduleFrequency;
+  end: { endDate: string } | { count: number };
+  totalQuantity: number;
+  holidays: ReadonlySet<string>;
+}):
+  | { data: PlannedDelivery[]; error: null }
+  | { data: null; error: DeliveryPlanError } {
+  const refuse = (error: DeliveryPlanError) => ({ data: null, error }) as const;
+  const { frequency, end, totalQuantity, holidays } = args;
+
+  const anchor = parseIsoDate(args.firstDate);
+  if (!anchor) return refuse({ code: "firstDate" });
+  if (!Number.isFinite(totalQuantity) || totalQuantity <= 0) {
+    return refuse({ code: "quantity" });
+  }
+  if (!deliveryScheduleFrequencies.includes(frequency)) {
+    return refuse({ code: "frequency" });
+  }
+
+  const calculated: CalendarDate[] = [];
+  if ("count" in end) {
+    if (!Number.isInteger(end.count)) {
+      return refuse({ code: "countNotWhole" });
+    }
+    if (end.count < MIN_DELIVERIES || end.count > MAX_DELIVERIES) {
+      return refuse({ code: "countRange" });
+    }
+    for (let k = 0; k < end.count; k++) {
+      calculated.push(scheduledDeliveryDate(anchor, frequency, k));
+    }
+  } else {
+    const endDate = parseIsoDate(end.endDate);
+    if (!endDate) return refuse({ code: "endDate" });
+    if (endDate.compare(anchor) < 0) {
+      return refuse({ code: "endBeforeFirst" });
+    }
+    // One row past the most allowed, so a longer schedule is refused rather
+    // than cut short.
+    for (let k = 0; k <= MAX_DELIVERIES; k++) {
+      const date = scheduledDeliveryDate(anchor, frequency, k);
+      if (date.compare(endDate) > 0) break;
+      calculated.push(date);
+    }
+    if (
+      calculated.length < MIN_DELIVERIES ||
+      calculated.length > MAX_DELIVERIES
+    ) {
+      return refuse({ code: "countRange" });
+    }
+  }
+
+  // A whole total stays in whole units; a decimal one splits in the smallest
+  // unit a quantity is stored in. Counting in integer steps keeps the rows
+  // summing to the total exactly.
+  const rows = calculated.length;
+  const step = Number.isInteger(totalQuantity) ? 1 : 10 ** -SCALE;
+  const steps = round(totalQuantity / step, 0);
+  const extra = steps % rows;
+  const stepsPerRow = (steps - extra) / rows;
+  if (stepsPerRow === 0) {
+    return refuse({ code: "tooSmall" });
+  }
+
+  const data: PlannedDelivery[] = [];
+  let previous: CalendarDate | null = null;
+  for (const [index, calculatedDate] of calculated.entries()) {
+    let date: CalendarDate | null = calculatedDate;
+    if (!isWorkingDay(calculatedDate, holidays)) {
+      const before: CalendarDate | null =
+        previous === null
+          ? null
+          : nearestWorkingDay(calculatedDate, -1, holidays);
+      date =
+        before && previous && before.compare(previous) > 0
+          ? before
+          : nearestWorkingDay(calculatedDate, 1, holidays);
+      if (!date) {
+        return refuse({
+          code: "noWorkingDay",
+          date: calculatedDate.toString()
+        });
+      }
+    }
+    data.push({
+      date: date.toString(),
+      calculatedDate: calculatedDate.toString(),
+      quantity: round((stepsPerRow + (index < extra ? 1 : 0)) * step)
+    });
+    previous = date;
+  }
+  return { data, error: null };
+}
+
+/**
+ * A delivery of a scheduled sales order line promised after `dueBy` waits for
+ * a later shipment. Past-due and undated deliveries ship, and so does every
+ * line outside a delivery schedule (`dueBy` is null for an unscheduled order).
+ */
+export function isDeliveryAfterDueBy(
+  line: { deliveryScheduleId: string | null; promisedDate: string | null },
+  dueBy: string | null
+): boolean {
+  return (
+    dueBy !== null &&
+    !!line.deliveryScheduleId &&
+    !!line.promisedDate &&
+    line.promisedDate.slice(0, 10) > dueBy
+  );
+}
+
+/**
+ * A goods line with quantity left to ship: what a shipment from its order
+ * takes. Quantities may arrive as NUMERIC strings from the database.
+ */
+export function isOpenGoodsLine(line: {
+  salesOrderLineType: string | null;
+  saleQuantity: number | string | null;
+  quantitySent: number | string | null;
+}): boolean {
+  return (
+    (schedulableLineTypes as readonly string[]).includes(
+      line.salesOrderLineType ?? ""
+    ) && Number(line.saleQuantity ?? 0) > Number(line.quantitySent ?? 0)
+  );
+}
+
+/** What ordering and grouping deliveries reads from a sales order line. */
+type DeliveryLineFields = {
+  deliveryScheduleId: string | null;
+  promisedDate: string | null;
+  sortOrder: number;
+};
+
+/** The deliveries of a schedule in order: by promised date, then line order. */
+export function compareDeliveries(
+  a: DeliveryLineFields,
+  b: DeliveryLineFields
+) {
+  return (
+    (a.promisedDate ?? "\uffff").localeCompare(b.promisedDate ?? "\uffff") ||
+    a.sortOrder - b.sortOrder
+  );
+}
+
+export type ScheduledLineEntry<L> =
+  | { type: "line"; line: L }
+  | { type: "schedule"; scheduleId: string; lines: L[] };
+
+/**
+ * Unscheduled lines in their order; the deliveries of a schedule together,
+ * where its first line sits, by promised date then line order.
+ */
+export function groupLinesBySchedule<L extends DeliveryLineFields>(
+  lines: L[]
+): ScheduledLineEntry<L>[] {
+  const byScheduleId = new Map<string, L[]>();
+  for (const line of lines) {
+    if (!line.deliveryScheduleId) continue;
+    const group = byScheduleId.get(line.deliveryScheduleId) ?? [];
+    group.push(line);
+    byScheduleId.set(line.deliveryScheduleId, group);
+  }
+  const entries: ScheduledLineEntry<L>[] = [];
+  const placed = new Set<string>();
+  for (const line of lines) {
+    const scheduleId = line.deliveryScheduleId;
+    if (!scheduleId) {
+      entries.push({ type: "line", line });
+      continue;
+    }
+    if (placed.has(scheduleId)) continue;
+    placed.add(scheduleId);
+    entries.push({
+      type: "schedule",
+      scheduleId,
+      lines: (byScheduleId.get(scheduleId) ?? []).toSorted(compareDeliveries)
+    });
+  }
+  return entries;
+}
+
+type DeliveryLineAmounts = Record<
+  "shippingCost" | "addOnCost" | "nonTaxableAddOnCost",
+  number
+>;
+
+/**
+ * A line's shipping and add-on costs split over its deliveries in proportion
+ * to their quantities, each part rounded to the currency's `decimals`. The
+ * last part takes what the others leave, so the parts sum to the amount.
+ */
+export function splitLineAmounts(
+  amounts: DeliveryLineAmounts,
+  quantities: number[],
+  decimals: number
+): DeliveryLineAmounts[] {
+  if (quantities.length === 0) return [];
+  const totalQuantity = quantities.reduce((sum, quantity) => sum + quantity, 0);
+  const parts: DeliveryLineAmounts[] = quantities.map(() => ({
+    shippingCost: 0,
+    addOnCost: 0,
+    nonTaxableAddOnCost: 0
+  }));
+  const last = quantities.length - 1;
+  for (const key of [
+    "shippingCost",
+    "addOnCost",
+    "nonTaxableAddOnCost"
+  ] as const) {
+    let placed = 0;
+    for (let index = 0; index < last; index++) {
+      // With no quantity to weigh by, the last part takes the whole amount.
+      const part =
+        totalQuantity > 0
+          ? round((amounts[key] * quantities[index]!) / totalQuantity, decimals)
+          : 0;
+      parts[index]![key] = part;
+      placed += part;
+    }
+    parts[last]![key] = round(amounts[key] - placed, decimals);
+  }
+  return parts;
 }

@@ -1879,6 +1879,9 @@ type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
  * order's location, or from the caller's default location when one of the
  * order's lines ships from there.
  *
+ * On a sales order with a delivery schedule, only deliveries due by `dueBy`
+ * ship; without it, those due by the end of the current planning week.
+ *
  * A return order or rental agreement with a Draft shipment already returns
  * that shipment instead of a second one.
  *
@@ -1891,11 +1894,15 @@ type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";
 export const createShipment = defineServiceFn({
   input: z.object({
     sourceDocument: z.enum(shipmentSourceDocumentType).optional(),
-    sourceDocumentId: z.string().default("")
+    sourceDocumentId: z.string().default(""),
+    dueBy: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Must be a date (YYYY-MM-DD)")
+      .optional()
   }),
   permission: Permissions.Inventory.Shipments.Create,
 
-  async run(ctx, { sourceDocument, sourceDocumentId }) {
+  async run(ctx, { sourceDocument, sourceDocumentId, dueBy }) {
     let locationId = await service.defaultLocationOf(ctx);
     if (sourceDocument === "Sales Order") {
       const location = await service.salesOrderShipmentLocationOf(
@@ -1953,7 +1960,8 @@ export const createShipment = defineServiceFn({
             type: "shipmentFromSalesOrder",
             locationId: locationId!,
             salesOrderId: sourceDocumentId,
-            shipmentId: undefined
+            shipmentId: undefined,
+            dueBy
           });
         case "Sales Return Order":
           return invokeCreate(ctx, {

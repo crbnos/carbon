@@ -30,7 +30,7 @@ AS $function$
   )
 $function$;
 
--- Forked from 20261229161000_partial-job-receipt.sql.
+-- Forked from 20261231183000_partial-job-receipt.sql.
 CREATE OR REPLACE FUNCTION util.job_finished_serial_state(p_job_id text, p_company_id text)
 RETURNS TABLE(unit_ids text[], inconsistent boolean)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public'
@@ -137,7 +137,7 @@ AS $function$
   FROM verdict v
 $function$;
 
--- Forked from 20261229161200_job-receipt-holds-and-cost.sql.
+-- Forked from 20261231183200_job-receipt-holds-and-cost.sql.
 CREATE OR REPLACE FUNCTION util.job_receipt_preview_state(p_job_id text, p_company_id text)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public'
 AS $function$
@@ -196,7 +196,7 @@ AS $function$
   WHERE j.id = p_job_id AND j."companyId" = p_company_id
 $function$;
 
--- Forked from 20261229161900_keep-unit-cost-on-uncosted-jobs.sql.
+-- Forked from 20261231183900_keep-unit-cost-on-uncosted-jobs.sql.
 CREATE OR REPLACE FUNCTION util.receive_job_output(p_job_id text, p_quantity_complete numeric, p_storage_unit_id text, p_location_id text, p_company_id text, p_user_id text, p_worked_unit_ids text[], p_complete_job boolean DEFAULT true)
  RETURNS void
  LANGUAGE plpgsql

@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261229162312",
+  "schemaVersion": "20261231184000",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-31T05:38:15.254Z",
+  "exportedAt": "2026-12-31T18:32:15.433Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -4820,6 +4820,22 @@
       ]
     },
     {
+      "name": "salesOrderDeliverySchedule",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "salesOrderId",
+        "frequency",
+        "startDate",
+        "endDate",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "salesOrderFavorite",
       "rows": 0,
       "columns": ["salesOrderId", "userId"]
@@ -8604,7 +8620,8 @@
         "taxCodeId",
         "partNumberDisplay",
         "customerPartId",
-        "customerPartRevision"
+        "customerPartRevision",
+        "deliveryScheduleId"
       ]
     },
     {

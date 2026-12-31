@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { parseDate } from "@internationalized/date";
+import { getDayOfWeek, parseDate } from "@internationalized/date";
 import {
   applyContractMovement,
   EMPTY_POSITION
@@ -19,6 +19,7 @@ import {
   planInvoiceSchedule
 } from "../../contract-schedule.ts";
 import { round } from "../../precision.ts";
+import type { Database } from "../../types.ts";
 import {
   anchorWeekday,
   resolveDate,
@@ -27,16 +28,28 @@ import {
   workdayBefore
 } from "../dates.ts";
 import { bootstrapIdByName } from "../helpers/bootstrap-lookup.ts";
+import { planSeedDeliveries } from "../helpers/delivery-schedule.ts";
 import { copyMethodToQuoteLine } from "../helpers/method-copy.ts";
 import { seedReturnCredit } from "../helpers/return-credit.ts";
-import { insertId, insertRow, need, nextSequence, RICH } from "../sql.ts";
+import {
+  insertId,
+  insertRow,
+  kyselyOn,
+  need,
+  nextSequence,
+  RICH
+} from "../sql.ts";
 import type {
   Ctx,
   PriceBreak,
   SalesOpportunitySpec,
+  SalesOrderDeliveryScheduleSpec,
+  SalesOrderLineSpec,
   SalesReturnLineSpec,
   ServiceJobSpec
 } from "../types.ts";
+
+type SalesOrderLineStatus = Database["public"]["Enums"]["salesOrderLineStatus"];
 
 async function insertPriceBreaks(
   ctx: Ctx,
@@ -298,6 +311,19 @@ export async function runTier4(ctx: Ctx): Promise<void> {
           );
         }
         const item = need(ctx.refs.items, line.item);
+        if (line.deliverySchedule) {
+          const firstId = await insertScheduledOrderLine(ctx, {
+            salesOrderId: orderId,
+            line,
+            schedule: line.deliverySchedule,
+            itemId: item.id,
+            description: line.description ?? item.name,
+            locationId: plantId
+          });
+          orderLineIdByItem[line.item] = firstId;
+          ctx.refs.documents[line.ref] = firstId;
+          continue;
+        }
         const lineId = await insertId(ctx, "salesOrderLine", {
           salesOrderId: orderId,
           salesOrderLineType: "Part",
@@ -942,6 +968,89 @@ export async function runTier4(ctx: Ctx): Promise<void> {
   }
 
   await seedServiceJobs(ctx);
+}
+
+/**
+ * A scheduled order line, as `scheduleSalesOrderLineDeliveries` leaves it: one
+ * schedule row and one ordinary line per delivery, each with its own promised
+ * date and quantity, all at the line's unit price. Ended by a count, so the
+ * schedule has no end date. A first delivery on a weekend moves to the Monday
+ * after, so weekly deliveries keep one weekday; unlike the app, which keeps
+ * the date the user typed, the seed stores that Monday as the start date.
+ * Returns the first line's id.
+ */
+async function insertScheduledOrderLine(
+  ctx: Ctx,
+  args: {
+    salesOrderId: string;
+    line: SalesOrderLineSpec;
+    schedule: SalesOrderDeliveryScheduleSpec;
+    itemId: string;
+    description: string;
+    locationId: string;
+  }
+): Promise<string> {
+  const { line, schedule } = args;
+  if (line.promisedDateOffset === undefined) {
+    throw new Error(
+      `Seed: scheduled order line "${line.ref}" has no promisedDateOffset`
+    );
+  }
+  const promised = ctx.anchor.add({ days: line.promisedDateOffset });
+  const weekday = getDayOfWeek(promised, "en-US"); // 0 = Sunday, 6 = Saturday
+  const first =
+    weekday === 6
+      ? promised.add({ days: 2 })
+      : weekday === 0
+        ? promised.add({ days: 1 })
+        : promised;
+  const deliveries = planSeedDeliveries({
+    first,
+    frequency: schedule.frequency,
+    deliveries: schedule.deliveries,
+    quantity: line.saleQuantity
+  });
+  ctx.log(
+    `  ${line.ref} — ${deliveries.length} deliveries every ${schedule.frequency} from ${first}`
+  );
+
+  const scheduleId = await insertId(ctx, "salesOrderDeliverySchedule", {
+    salesOrderId: args.salesOrderId,
+    frequency: schedule.frequency,
+    startDate: first.toString()
+  });
+  const sortOrder = line.sortOrder ?? 1;
+  const inserted = await kyselyOn(ctx.client)
+    .insertInto("salesOrderLine")
+    .values(
+      deliveries.map((delivery, index) => ({
+        companyId: ctx.companyId,
+        createdBy: ctx.userId,
+        salesOrderId: args.salesOrderId,
+        deliveryScheduleId: scheduleId,
+        salesOrderLineType: "Part" as const,
+        itemId: args.itemId,
+        description: args.description,
+        saleQuantity: delivery.quantity,
+        unitPrice: line.unitPrice,
+        exchangeRate: 1,
+        unitOfMeasureCode: "EA",
+        locationId: args.locationId,
+        methodType: "Make to Order" as const,
+        status: line.status as SalesOrderLineStatus,
+        promisedDate: delivery.date,
+        sortOrder: sortOrder + index
+      }))
+    )
+    .returning(["id", "sortOrder"])
+    .execute();
+  const firstLine = inserted.find((row) => row.sortOrder === sortOrder);
+  if (!firstLine) {
+    throw new Error(
+      `Seed: scheduled order line "${line.ref}" inserted no rows`
+    );
+  }
+  return firstLine.id;
 }
 
 function isServiceLine(line: SalesReturnLineSpec): boolean {

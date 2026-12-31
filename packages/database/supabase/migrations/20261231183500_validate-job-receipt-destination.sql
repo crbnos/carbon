@@ -1,4 +1,4 @@
--- Forked from 20261229161500_validate-job-receipt-destination.sql.
+-- Forked from 20261231183200_job-receipt-holds-and-cost.sql.
 CREATE OR REPLACE FUNCTION util.receive_job_output(p_job_id text, p_quantity_complete numeric, p_storage_unit_id text, p_location_id text, p_company_id text, p_user_id text, p_worked_unit_ids text[], p_complete_job boolean DEFAULT true)
  RETURNS void
  LANGUAGE plpgsql
@@ -1459,21 +1459,6 @@ BEGIN
   -- the next receipt; the per-unit cost below would otherwise divide by zero.
   IF v_item_tracking_type IS DISTINCT FROM 'Non-Inventory'
      AND v_quantity_received_to_inventory <= 0 THEN
-    RETURN;
-  END IF;
-
-  -- A job completed in one go with no recorded cost opens no layer and leaves
-  -- the existing unit cost alone. A receipt on an open job always opens one,
-  -- even at zero: cost can still reach the job, and it belongs to the units
-  -- received after it. Without a layer, the units already received would be
-  -- sold at the later units' cost. Once a job has a layer, so do the rest of
-  -- its receipts. A prior quantity alone can come from an uncosted receipt.
-  IF v_accumulated_wip_cost = 0 AND p_complete_job AND NOT EXISTS (
-    SELECT 1 FROM "costLedger"
-    WHERE "companyId" = p_company_id AND "itemId" = v_item_id
-      AND "documentType" = 'Job Receipt' AND "documentId" = p_job_id
-      AND "itemLedgerType" = 'Output'
-  ) THEN
     RETURN;
   END IF;
 

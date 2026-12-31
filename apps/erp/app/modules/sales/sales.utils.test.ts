@@ -6,6 +6,7 @@ import type {
   TaxCodeInput,
   TaxComponentInput
 } from "@carbon/database/tax-components";
+import { parseDate } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
 import {
   applyPriceRules,
@@ -24,10 +25,14 @@ import {
   decideRecalcPricing,
   deliveryCheckRounds,
   getEffectiveDefaultMarkups,
+  groupLinesBySchedule,
   holdsDeposit,
+  isDeliveryAfterDueBy,
+  isOpenGoodsLine,
   leaseCommencementPreview,
   leaseTermMonths,
   nextDeliveryDateRecord,
+  planDeliverySchedule,
   plannedContractInvoices,
   previewLeaseClassification,
   priceListOverrideScopes,
@@ -42,6 +47,7 @@ import {
   resolveJobConfiguration,
   resolvePreservedQuoteLinePriceFields,
   saveIsCurrent,
+  splitLineAmounts,
   toMatchedRule,
   untaxedContractInvoices,
   withBasePriceSource
@@ -1328,5 +1334,442 @@ describe("contractBackBillingRefusal", () => {
         today
       })
     ).toBeNull();
+  });
+});
+
+describe("planDeliverySchedule", () => {
+  const NO_HOLIDAYS: ReadonlySet<string> = new Set();
+  const base = (
+    overrides: Partial<Parameters<typeof planDeliverySchedule>[0]> = {}
+  ): Parameters<typeof planDeliverySchedule>[0] => ({
+    firstDate: "2027-01-04",
+    frequency: "Week",
+    end: { count: 2 },
+    totalQuantity: 10,
+    holidays: NO_HOLIDAYS,
+    ...overrides
+  });
+  // A row that did not move: its date is its calculated date.
+  const row = (date: string, quantity: number, calculatedDate = date) => ({
+    date,
+    calculatedDate,
+    quantity
+  });
+
+  it("spreads a whole total evenly, the first deliveries carrying the remainder", () => {
+    // 1,000 = 13 × 76 + 12: the first 12 deliveries carry one more.
+    const mondays = [
+      "2027-01-04",
+      "2027-01-11",
+      "2027-01-18",
+      "2027-01-25",
+      "2027-02-01",
+      "2027-02-08",
+      "2027-02-15",
+      "2027-02-22",
+      "2027-03-01",
+      "2027-03-08",
+      "2027-03-15",
+      "2027-03-22",
+      "2027-03-29"
+    ];
+    expect(
+      planDeliverySchedule(base({ end: { count: 13 }, totalQuantity: 1000 }))
+    ).toEqual({
+      data: mondays.map((date, index) => row(date, index < 12 ? 77 : 76)),
+      error: null
+    });
+  });
+
+  it("clamps a month-end anchor and moves a Saturday back: 31 May, 30 June, 30 July 2027", () => {
+    expect(
+      planDeliverySchedule(
+        base({
+          firstDate: "2027-05-31",
+          frequency: "Month",
+          end: { count: 3 },
+          totalQuantity: 300
+        })
+      )
+    ).toEqual({
+      data: [
+        row("2027-05-31", 100),
+        row("2027-06-30", 100),
+        // 31 July 2027 is a Saturday.
+        row("2027-07-30", 100, "2027-07-31")
+      ],
+      error: null
+    });
+  });
+
+  it("every 2 weeks counts two weeks from the first delivery", () => {
+    expect(
+      planDeliverySchedule(
+        base({ frequency: "2 Weeks", end: { count: 3 }, totalQuantity: 30 })
+      )
+    ).toEqual({
+      data: [
+        row("2027-01-04", 10),
+        row("2027-01-18", 10),
+        row("2027-02-01", 10)
+      ],
+      error: null
+    });
+  });
+
+  it("quarterly deliveries keep the first delivery's day of the month, clamped to a shorter month", () => {
+    // Every date a weekday: 31 August, then 30 November and 29 February
+    // (2028 is a leap year), and back to 31 May.
+    expect(
+      planDeliverySchedule(
+        base({
+          firstDate: "2027-08-31",
+          frequency: "Quarter",
+          end: { count: 4 },
+          totalQuantity: 40
+        })
+      )
+    ).toEqual({
+      data: [
+        row("2027-08-31", 10),
+        row("2027-11-30", 10),
+        row("2028-02-29", 10),
+        row("2028-05-31", 10)
+      ],
+      error: null
+    });
+    // From 30 November 2026: 28 February and 30 May 2027 are Sundays, so
+    // they move back to the Friday; 30 August 2027 is a Monday.
+    expect(
+      planDeliverySchedule(
+        base({
+          firstDate: "2026-11-30",
+          frequency: "Quarter",
+          end: { count: 4 },
+          totalQuantity: 40
+        })
+      )
+    ).toEqual({
+      data: [
+        row("2026-11-30", 10),
+        row("2027-02-26", 10, "2027-02-28"),
+        row("2027-05-28", 10, "2027-05-30"),
+        row("2027-08-30", 10)
+      ],
+      error: null
+    });
+  });
+
+  it("moves a delivery on a company holiday to the working day before", () => {
+    expect(
+      planDeliverySchedule(base({ holidays: new Set(["2027-01-11"]) }))
+    ).toEqual({
+      data: [row("2027-01-04", 5), row("2027-01-08", 5, "2027-01-11")],
+      error: null
+    });
+  });
+
+  it("moves a first delivery typed on a Sunday to the Monday after", () => {
+    // Moving back would put it before the date typed; later rows move back.
+    expect(planDeliverySchedule(base({ firstDate: "2027-01-03" }))).toEqual({
+      data: [
+        row("2027-01-04", 5, "2027-01-03"),
+        row("2027-01-08", 5, "2027-01-10")
+      ],
+      error: null
+    });
+  });
+
+  it("moves a date forward when the day before reaches the previous delivery", () => {
+    // Tuesday 5 to Monday 11 January are holidays: the working day before the
+    // second delivery is the first delivery's own day.
+    const holidays = new Set([
+      "2027-01-05",
+      "2027-01-06",
+      "2027-01-07",
+      "2027-01-08",
+      "2027-01-11"
+    ]);
+    expect(planDeliverySchedule(base({ holidays }))).toEqual({
+      data: [row("2027-01-04", 5), row("2027-01-12", 5, "2027-01-11")],
+      error: null
+    });
+  });
+
+  it("stops at the last date on or before the end date", () => {
+    const three = {
+      data: [
+        row("2027-01-04", 10),
+        row("2027-01-11", 10),
+        row("2027-01-18", 10)
+      ],
+      error: null
+    };
+    expect(
+      planDeliverySchedule(
+        base({ end: { endDate: "2027-01-24" }, totalQuantity: 30 })
+      )
+    ).toEqual(three);
+    expect(
+      planDeliverySchedule(
+        base({ end: { endDate: "2027-01-18" }, totalQuantity: 30 })
+      )
+    ).toEqual(three);
+  });
+
+  it("splits a decimal total in steps of the smallest unit", () => {
+    expect(
+      planDeliverySchedule(
+        base({ end: { count: 4 }, totalQuantity: 10.5 })
+      ).data?.map((delivery) => delivery.quantity)
+    ).toEqual([2.625, 2.625, 2.625, 2.625]);
+    // 1.00001 is 100,001 steps of 0.00001: 33,334 + 33,334 + 33,333.
+    expect(
+      planDeliverySchedule(
+        base({ end: { count: 3 }, totalQuantity: 1.00001 })
+      ).data?.map((delivery) => delivery.quantity)
+    ).toEqual([0.33334, 0.33334, 0.33333]);
+  });
+
+  it("refuses fewer than 2 and more than 120 deliveries", () => {
+    const refused = {
+      data: null,
+      error: { code: "countRange" }
+    };
+    expect(planDeliverySchedule(base({ end: { count: 1 } }))).toEqual(refused);
+    expect(
+      planDeliverySchedule(base({ end: { count: 121 }, totalQuantity: 1000 }))
+    ).toEqual(refused);
+    expect(
+      planDeliverySchedule(base({ end: { endDate: "2027-01-10" } }))
+    ).toEqual(refused);
+    // 4 January 2027 to 31 December 2029 is 157 weeks.
+    expect(
+      planDeliverySchedule(
+        base({ end: { endDate: "2029-12-31" }, totalQuantity: 1000 })
+      )
+    ).toEqual(refused);
+    expect(
+      planDeliverySchedule(base({ end: { count: 120 }, totalQuantity: 120 }))
+        .data
+    ).toHaveLength(120);
+  });
+
+  it("refuses a total smaller than one unit per delivery", () => {
+    const refused = {
+      data: null,
+      error: { code: "tooSmall" }
+    };
+    expect(planDeliverySchedule(base({ totalQuantity: 1 }))).toEqual(refused);
+    expect(planDeliverySchedule(base({ totalQuantity: 0.00001 }))).toEqual(
+      refused
+    );
+  });
+
+  it("refuses a count or total that is not a positive number", () => {
+    const wholeNumber = {
+      data: null,
+      error: { code: "countNotWhole" }
+    };
+    const positiveTotal = {
+      data: null,
+      error: { code: "quantity" }
+    };
+    expect(planDeliverySchedule(base({ end: { count: Number.NaN } }))).toEqual(
+      wholeNumber
+    );
+    expect(planDeliverySchedule(base({ end: { count: 2.5 } }))).toEqual(
+      wholeNumber
+    );
+    for (const totalQuantity of [0, -5, Number.NaN]) {
+      expect(planDeliverySchedule(base({ totalQuantity }))).toEqual(
+        positiveTotal
+      );
+    }
+    expect(planDeliverySchedule(base({ firstDate: "not a date" }))).toEqual({
+      data: null,
+      error: { code: "firstDate" }
+    });
+    expect(
+      planDeliverySchedule(base({ end: { endDate: "2027-13-45" } }))
+    ).toEqual({ data: null, error: { code: "endDate" } });
+    expect(
+      planDeliverySchedule(base({ end: { endDate: "2027-01-03" } }))
+    ).toEqual({
+      data: null,
+      error: { code: "endBeforeFirst" }
+    });
+    expect(planDeliverySchedule(base({ frequency: "Day" as never }))).toEqual({
+      data: null,
+      error: { code: "frequency" }
+    });
+  });
+
+  it("refuses a date with no working day within a year of it", () => {
+    // Every day of 2027 and 2028 a holiday: the Sunday first delivery cannot move.
+    const holidays = new Set(
+      Array.from({ length: 731 }, (_, day) =>
+        parseDate("2027-01-01").add({ days: day }).toString()
+      )
+    );
+    expect(
+      planDeliverySchedule(base({ firstDate: "2027-01-03", holidays }))
+    ).toEqual({
+      data: null,
+      error: { code: "noWorkingDay", date: "2027-01-03" }
+    });
+  });
+});
+
+describe("isDeliveryAfterDueBy", () => {
+  const delivery = (promisedDate: string | null) => ({
+    deliveryScheduleId: "ds-1",
+    promisedDate
+  });
+
+  it("a scheduled delivery promised after the due-by date waits", () => {
+    expect(isDeliveryAfterDueBy(delivery("2027-01-05"), "2027-01-04")).toBe(
+      true
+    );
+    // A timestamp is compared by its date.
+    expect(
+      isDeliveryAfterDueBy(delivery("2027-01-05T00:00:00+00:00"), "2027-01-04")
+    ).toBe(true);
+  });
+
+  it("a scheduled delivery promised on or before the due-by date ships", () => {
+    expect(isDeliveryAfterDueBy(delivery("2027-01-04"), "2027-01-04")).toBe(
+      false
+    );
+    expect(
+      isDeliveryAfterDueBy(delivery("2027-01-04T23:59:59+00:00"), "2027-01-04")
+    ).toBe(false);
+    expect(isDeliveryAfterDueBy(delivery("2026-12-01"), "2027-01-04")).toBe(
+      false
+    );
+  });
+
+  it("an undated delivery, an unscheduled line and an order with no due-by date ship", () => {
+    expect(isDeliveryAfterDueBy(delivery(null), "2027-01-04")).toBe(false);
+    expect(
+      isDeliveryAfterDueBy(
+        { deliveryScheduleId: null, promisedDate: "2099-12-31" },
+        "2027-01-04"
+      )
+    ).toBe(false);
+    expect(isDeliveryAfterDueBy(delivery("2099-12-31"), null)).toBe(false);
+  });
+});
+
+describe("isOpenGoodsLine", () => {
+  const line = (
+    salesOrderLineType: string | null,
+    saleQuantity: number | string | null,
+    quantitySent: number | string | null = 0
+  ) => ({ salesOrderLineType, saleQuantity, quantitySent });
+
+  it("a goods line with quantity left to ship is open", () => {
+    for (const type of ["Part", "Material", "Tool", "Fixture", "Consumable"]) {
+      expect(isOpenGoodsLine(line(type, 10, 3))).toBe(true);
+    }
+  });
+
+  it("a goods line shipped in full, or with no quantity, is not open", () => {
+    expect(isOpenGoodsLine(line("Part", 10, 10))).toBe(false);
+    expect(isOpenGoodsLine(line("Part", 10, 12))).toBe(false);
+    expect(isOpenGoodsLine(line("Part", null, null))).toBe(false);
+    expect(isOpenGoodsLine(line("Part", 0))).toBe(false);
+  });
+
+  it("a service, comment or fixed asset line is never open", () => {
+    expect(isOpenGoodsLine(line("Service", 10))).toBe(false);
+    expect(isOpenGoodsLine(line("Comment", null))).toBe(false);
+    expect(isOpenGoodsLine(line("Fixed Asset", 1))).toBe(false);
+    expect(isOpenGoodsLine(line(null, 10))).toBe(false);
+  });
+
+  it("reads quantities given as NUMERIC strings", () => {
+    expect(isOpenGoodsLine(line("Part", "10.00000", "9.50000"))).toBe(true);
+    expect(isOpenGoodsLine(line("Part", "10.00000", "10.00000"))).toBe(false);
+  });
+});
+
+describe("groupLinesBySchedule", () => {
+  const line = (
+    id: string,
+    sortOrder: number,
+    deliveryScheduleId: string | null = null,
+    promisedDate: string | null = null
+  ) => ({ id, sortOrder, deliveryScheduleId, promisedDate });
+
+  it("keeps unscheduled lines in their order and puts a schedule's deliveries together where its first line sits", () => {
+    const a = line("a", 1);
+    const late = line("late", 2, "ds-1", "2027-02-01");
+    const b = line("b", 3);
+    const early = line("early", 4, "ds-1", "2027-01-04");
+    const other = line("other", 5, "ds-2", "2027-01-11");
+
+    expect(groupLinesBySchedule([a, late, b, early, other])).toEqual([
+      { type: "line", line: a },
+      { type: "schedule", scheduleId: "ds-1", lines: [early, late] },
+      { type: "line", line: b },
+      { type: "schedule", scheduleId: "ds-2", lines: [other] }
+    ]);
+  });
+
+  it("orders a schedule's deliveries by promised date, then line order, undated last", () => {
+    const undated = line("undated", 1, "ds-1");
+    const second = line("second", 3, "ds-1", "2027-01-04");
+    const first = line("first", 2, "ds-1", "2027-01-04");
+
+    expect(groupLinesBySchedule([undated, second, first])).toEqual([
+      { type: "schedule", scheduleId: "ds-1", lines: [first, second, undated] }
+    ]);
+  });
+
+  it("returns nothing for no lines", () => {
+    expect(groupLinesBySchedule([])).toEqual([]);
+  });
+});
+
+describe("splitLineAmounts", () => {
+  const amounts = (
+    overrides: Partial<Parameters<typeof splitLineAmounts>[0]> = {}
+  ) => ({
+    shippingCost: 0,
+    addOnCost: 0,
+    nonTaxableAddOnCost: 0,
+    ...overrides
+  });
+
+  it("splits 100.00 of shipping over 3 equal deliveries as 33.33, 33.33 and 33.34", () => {
+    expect(
+      splitLineAmounts(amounts({ shippingCost: 100 }), [10, 10, 10], 2)
+    ).toEqual([
+      amounts({ shippingCost: 33.33 }),
+      amounts({ shippingCost: 33.33 }),
+      amounts({ shippingCost: 33.34 })
+    ]);
+  });
+
+  it("splits amounts in proportion to quantity", () => {
+    // 90 × 1/3 = 30; 10 × 1/3 = 3.333 → 3.33, the rest 6.67; 7 × 1/3 = 2.333.
+    expect(
+      splitLineAmounts(
+        amounts({ shippingCost: 90, addOnCost: 10, nonTaxableAddOnCost: 7 }),
+        [1, 2],
+        2
+      )
+    ).toEqual([
+      amounts({ shippingCost: 30, addOnCost: 3.33, nonTaxableAddOnCost: 2.33 }),
+      amounts({ shippingCost: 60, addOnCost: 6.67, nonTaxableAddOnCost: 4.67 })
+    ]);
+  });
+
+  it("returns no parts for no deliveries, and the whole amount on the last when no delivery has a quantity", () => {
+    expect(splitLineAmounts(amounts({ shippingCost: 100 }), [], 2)).toEqual([]);
+    expect(splitLineAmounts(amounts({ shippingCost: 100 }), [0, 0], 2)).toEqual(
+      [amounts(), amounts({ shippingCost: 100 })]
+    );
   });
 });
