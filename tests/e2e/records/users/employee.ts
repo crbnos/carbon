@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { magicLinkValidator } from "@carbon/auth";
 import {
   any,
   expect,
@@ -12,7 +13,6 @@ import {
   TestRecord,
   type TestFormInput
 } from "@carbon/testing/helpers";
-import type { Page } from "@playwright/test";
 import type { createEmployeeValidator } from "~/modules/users/users.models";
 import type { Browser, Context } from "../../context.ts";
 import { newestMail } from "../../mail.ts";
@@ -20,6 +20,7 @@ import { newestMail } from "../../mail.ts";
 type Input = TestFormInput<typeof createEmployeeValidator>;
 
 const newEmployee = form<Input>("employee");
+const signInForm = form<TestFormInput<typeof magicLinkValidator>>("login");
 
 async function create({ app, ui }: RecordContext, input: Input = {}) {
   await app.goto("/x/users/employees/new");
@@ -65,7 +66,8 @@ export class Employee extends TestRecord<Made<typeof create>, Context> {
    */
   async join(into?: Browser): Promise<Browser> {
     const at = into ?? (await this.context.browser.new());
-    await join(at.page, await this.inviteLink(), {
+    await join(at, await this.inviteLink(), {
+      email: this.made.entered.email ?? "",
       someoneElseSignedIn: at.signedIn
     });
     at.signedIn = true;
@@ -102,15 +104,20 @@ export class Employee extends TestRecord<Made<typeof create>, Context> {
 }
 
 /**
- * Joins the company from an invite's link in `page`, as its person does.
- * Where someone else is signed in, Join signs them out and opens the invite
- * again; Join then signs the invited person in.
+ * Joins the company from an invite's link in `at`, as its person does. Where
+ * someone else is signed in, Join signs them out and opens the invite again;
+ * signed out, Join sends the person to sign in with the code mailed to them,
+ * and accepting the invite brings them into the app.
  */
 async function join(
-  page: Page,
+  at: Browser,
   link: string,
-  { someoneElseSignedIn = false } = {}
+  {
+    email,
+    someoneElseSignedIn = false
+  }: { email: string; someoneElseSignedIn?: boolean }
 ) {
+  const { page, ui } = at;
   await page.goto(link);
   const joinButton = page.getByRole("button", { name: /^Join / });
   if (someoneElseSignedIn) {
@@ -126,6 +133,17 @@ async function join(
     await expect(joinButton).toBeVisible();
   }
   await joinButton.click();
+  await expect
+    .poll(() => new URL(page.url()).pathname, {
+      message: "Join did not send the signed-out person to sign in"
+    })
+    .toBe("/login");
+  await ui.save(signInForm, { email });
+  const mail = await newestMail(email, /sign-in (link|code)/i);
+  const [code] = mail.text.match(/\b\d{6}\b/) ?? [];
+  if (!code) throw new Error("the sign-in mail holds no code");
+  await page.getByRole("textbox", { name: "Sign-in code" }).click();
+  await page.keyboard.type(code);
   await expect
     .poll(() => new URL(page.url()).pathname, {
       message: "joining did not sign the person in",

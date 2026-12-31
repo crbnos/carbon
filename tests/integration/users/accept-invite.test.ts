@@ -9,7 +9,7 @@
 // what they already hold, or nothing changed. A controlled environment is on,
 // where an invite also expires after seven days.
 
-import { getAuthSession } from "@carbon/auth/session.server";
+import { getAuthSession, setAuthSession } from "@carbon/auth/session.server";
 import type { TwoCompanies } from "@tests/helpers/callers";
 import { type Company, USER } from "@tests/helpers/company";
 import {
@@ -23,7 +23,10 @@ import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { vi } from "vitest";
 import { acceptInvite } from "~/modules/users/users.service";
-import { action as joinRoute } from "~/routes/_public+/invite.$code";
+import {
+  action as joinRoute,
+  loader as invitePage
+} from "~/routes/_public+/invite.$code";
 
 type Role = "employee" | "customer" | "supplier";
 
@@ -189,7 +192,7 @@ test("accepting makes the employee active, a member, and in their type's group, 
       .execute()
   );
 
-  const result = await acceptInvite(client, company.db, code);
+  const result = await acceptInvite(client, company.db, code, pat.email);
 
   expect(result).toMatchObject({ data: { code }, error: null });
   expect(await stateIn(company, pat)).toEqual({
@@ -216,7 +219,7 @@ test.for([
     const permissions = { sales_view: [company.companyId] };
     const code = await invite(company, pat, { role, permissions });
 
-    await acceptInvite(client, company.db, code);
+    await acceptInvite(client, company.db, code, pat.email);
 
     expect(await stateIn(company, pat)).toEqual({
       accounts: [{ table, active: true }],
@@ -253,10 +256,10 @@ test("an invite is accepted once", async ({ companies }) => {
   const { company, client } = companies;
   const pat = await person(companies);
   const code = await invite(company, pat);
-  await acceptInvite(client, company.db, code);
+  await acceptInvite(client, company.db, code, pat.email);
   const before = await stateIn(company, pat);
 
-  const again = await acceptInvite(client, company.db, code);
+  const again = await acceptInvite(client, company.db, code, pat.email);
 
   expect(again).toMatchObject({ data: null, error: expect.anything() });
   expect(await stateIn(company, pat)).toEqual(before);
@@ -267,7 +270,7 @@ test("a revoked invite is refused", async ({ companies }) => {
   const pat = await person(companies);
   const code = await invite(company, pat, { revoked: true });
 
-  const result = await acceptInvite(client, company.db, code);
+  const result = await acceptInvite(client, company.db, code, pat.email);
 
   expect(result).toMatchObject({ data: null, error: expect.anything() });
   expect(await stateIn(company, pat)).toEqual(NOTHING_DONE);
@@ -281,11 +284,13 @@ test("in a controlled environment an invite is refused after seven days", async 
   const expired = await invite(company, pat, { daysOld: 8 });
   const fresh = await invite(otherCompany, pat, { daysOld: 6 });
 
-  const refused = await acceptInvite(client, company.db, expired);
+  const refused = await acceptInvite(client, company.db, expired, pat.email);
   expect(refused).toMatchObject({ data: null, error: expect.anything() });
   expect(await stateIn(company, pat)).toEqual(NOTHING_DONE);
 
-  expect((await acceptInvite(client, company.db, fresh)).error).toBeNull();
+  expect(
+    (await acceptInvite(client, company.db, fresh, pat.email)).error
+  ).toBeNull();
 });
 
 /** Starts every acceptance, each on a connection of its own, while another holds
@@ -336,7 +341,7 @@ test("a revoke while the acceptance runs wins, and nothing of it remains", async
   const [result] = await acceptAtOnce(
     connect,
     pat,
-    [(db) => acceptInvite(client, db, code)],
+    [(db) => acceptInvite(client, db, code, pat.email)],
     () =>
       company.db
         .updateTable("invite")
@@ -367,7 +372,7 @@ test("first acceptances in two companies at once keep both companies' permission
   const results = await acceptAtOnce(
     connect,
     pat,
-    codes.map((code) => (db) => acceptInvite(client, db, code))
+    codes.map((code) => (db) => acceptInvite(client, db, code, pat.email))
   );
 
   expect(results.map(({ error }) => error)).toEqual([null, null]);
@@ -402,6 +407,54 @@ const keptCookies = (response: Response) => ({
     .join("; ")
 });
 
+// The invite code travels through the inviting company's mailbox and backups,
+// so holding it is not proof of the invited address: signed out, Join accepts
+// nothing and sends the visitor to sign in.
+test("a signed-out Join sends the visitor to sign in and accepts nothing", async ({
+  companies
+}) => {
+  const { company } = companies;
+  const pat = await person(companies);
+  const code = await invite(company, pat);
+
+  const refused = await join(code);
+
+  expect(refused.status).toBe(302);
+  expect(refused.headers.get("Location")).toBe(
+    `/login?redirectTo=${encodeURIComponent(`/invite/${code}`)}`
+  );
+  expect(await stateIn(company, pat)).toEqual(NOTHING_DONE);
+});
+
+/** A browser signed in as the person: the session Join reads the email from. */
+async function signedInAs(person: Person) {
+  const cookie = await setAuthSession(new Request("http://localhost"), {
+    authSession: {
+      accessToken: "test",
+      refreshToken: "test",
+      userId: person.id,
+      companyId: "",
+      companyGroupId: "",
+      email: person.email,
+      expiresIn: 3600,
+      expiresAt: Number.MAX_SAFE_INTEGER,
+      mfaVerified: true
+    }
+  });
+  return { Cookie: cookie.split(";")[0]! };
+}
+
+/** Opens the invite page with the browser's cookies; answers a redirect. */
+async function openInvite(code: string, headers: Record<string, string> = {}) {
+  const request = new Request(`http://localhost/invite/${code}`, { headers });
+  return invitePage({ request, params: { code } } as never).then(
+    () => {
+      throw new Error("the invite page answered without a redirect");
+    },
+    (response: Response) => response
+  );
+}
+
 // Someone else signed in on the invitee's browser (a shared machine, an admin
 // trying the link) must not end up holding the invite, nor see an error: they
 // are signed out and the invite opens again for the invitee.
@@ -425,11 +478,19 @@ test("joining while signed in as someone else signs them out and leaves the invi
   expect(await getAuthSession(after)).toBeUndefined();
   expect(await stateIn(company, pat)).toEqual(NOTHING_DONE);
 
-  // Signed out, Join accepts it for the invited address.
-  const joined = await join(code);
+  // Signed in as the invited address, Join accepts it.
+  const joined = await join(code, await signedInAs(pat));
   expect(joined.status).toBe(302);
+  expect(joined.headers.get("Location")).toBe("/x");
   expect(await stateIn(company, pat)).toMatchObject({
     accounts: [{ table: "employee", active: true }],
     accepted: true
   });
+
+  // Opening the invite again after signing in returns the person to the app.
+  const returned = await openInvite(code, await signedInAs(pat));
+  expect(returned.status).toBe(302);
+  expect(returned.headers.get("Location")).toBe(
+    `/api/link?companyId=${company.companyId}`
+  );
 });

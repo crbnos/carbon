@@ -37,11 +37,13 @@ const catalog = (tables: TableInfo[]): Catalog => ({
 
 describe("selectExportableTables", () => {
   it("splits the catalog into what travels and what does not", () => {
+    // An invite code is mailed only to the invitee; a backup that carried it
+    // would hand another company a live invite.
     const { exportable, excludedTables } = selectExportableTables(
-      catalog([table("job"), table("apiKey"), table("item")])
+      catalog([table("job"), table("apiKey"), table("invite"), table("item")])
     );
     expect(exportable.map((t) => t.name)).toEqual(["job", "item"]);
-    expect(excludedTables).toEqual(["apiKey"]);
+    expect(excludedTables).toEqual(["apiKey", "invite"]);
   });
 
   // The old duplicated copy in check-backups.ts listed the whole SECRET_TABLES
