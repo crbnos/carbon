@@ -32,6 +32,7 @@ Applies when you change how the managed deployment builds images, deploys the ap
 - Copy the assembler image into each AWS account's own ECR before it deploys there: a Lambda pulls only from its own account.
 - Run migrations as their own step (`ci/src/migrations.ts`). SST does not run them.
 - Pause or resume GovCloud with `vars.GOVCLOUD_DEPLOYS`. Unless it is `true`, CI skips the `aws` workspaces' apps, assembler, edge functions and migrations together, so their code and schema stay in step.
+- Deploy GovCloud by hand while it is paused, from a clean checkout of a built commit on `main`: `pnpm --filter ci ci:govcloud` previews, `--apply` deploys. It runs as your own AWS login, takes the settings from the running apps, and never moves to an older commit.
 - Keep both Inngest syncs: the ERP's boot self-sync (`scheduleInngestSelfSync`) and the post-deploy PUT to every workspace's `url_erp` (`ci/src/post-deploy.ts`). MES has no `/api/inngest` route.
 - Retry the post-deploy Inngest PUT with backoff (`withRetry`, `ci/src/retry.ts`). Inngest answers 400 to a PUT that overlaps another.
 
