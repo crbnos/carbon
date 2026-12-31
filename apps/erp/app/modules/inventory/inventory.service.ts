@@ -71,6 +71,7 @@ import {
   inspectionStatus,
   inventoryCountStatus,
   jobOperationStatus,
+  jobStatus,
   MoveRefusedError,
   pickingListLineStatus,
   pickingListStatus,
@@ -312,6 +313,7 @@ import {
   STOCK_CORRECTION_BEFORE_CUTOVER_ERROR,
   serialUnitCost,
   type UnitCostChild,
+  unitsWithoutLayer,
   updatePickMethodDefaultStorageUnitIfNeeded,
   updatePickMethodDefaultStorageUnits,
   valueMovement,
@@ -22948,18 +22950,33 @@ export async function trackedShipmentSourceBins(
   return sourceBin;
 }
 
-// Shipment changes fulfillment, never what the shop floor produced or
-// whether the job has been completed. A void cannot reopen a finished job.
+/**
+ * Adds or takes back what a shipment ships from its jobs. Once a job has
+ * received units, shipping changes neither what the floor made nor whether the
+ * job is complete, and a void cannot reopen it. A job shipped before it
+ * receives anything keeps the older rule: shipping all of it completes it, and
+ * voiding that reopens it. Returns the items an open job ships beyond what it
+ * has received.
+ */
 async function applyJobShipment(
   trx: KyselyTx,
   companyId: string,
   quantities: Map<string, number>,
   type: "post" | "void"
 ) {
-  if (!quantities.size) return;
+  const beyondReceipts = new Set<string>();
+  if (!quantities.size) return beyondReceipts;
   const jobs = await trx
     .selectFrom("job")
-    .select(["id", "quantityShipped"])
+    .select([
+      "id",
+      "itemId",
+      "status",
+      "quantity",
+      "quantityComplete",
+      "quantityReceivedToInventory",
+      "quantityShipped"
+    ])
     .where("companyId", "=", companyId)
     .where("id", "in", [...quantities.keys()])
     .orderBy("id")
@@ -22967,39 +22984,56 @@ async function applyJobShipment(
     .execute();
   if (jobs.length !== quantities.size)
     throw new NotFoundError({ message: "Shipment job not found" });
-  await updateRowsById(
-    trx,
-    "job",
-    companyId,
-    jobs.map((job) => {
-      const delta = quantities.get(job.id)!;
-      return {
-        id: job.id,
-        data: {
-          quantityShipped: Math.max(
-            0,
-            round(
-              (job.quantityShipped ?? 0) + (type === "post" ? delta : -delta)
-            )
-          )
-        }
-      };
-    })
-  );
+  const updates = jobs.map((job) => {
+    const delta = quantities.get(job.id)!;
+    const received = job.quantityReceivedToInventory ?? 0;
+    const quantityShipped = Math.max(
+      0,
+      round((job.quantityShipped ?? 0) + (type === "post" ? delta : -delta))
+    );
+    const data: Database["public"]["Tables"]["job"]["Update"] = {
+      quantityShipped
+    };
+    if (received > 0) {
+      if (
+        type === "post" &&
+        jobStatus.is("active", job.status) &&
+        quantityShipped > received
+      )
+        beyondReceipts.add(job.itemId);
+    } else if (type === "post") {
+      if (job.status !== "Completed")
+        data.quantityComplete = Math.max(job.quantityComplete ?? 0, delta);
+      if (
+        quantityShipped >= (job.quantity ?? 0) &&
+        jobStatus.can(job.status, "Completed")
+      )
+        data.status = "Completed";
+    } else if (
+      job.status === "Completed" &&
+      quantityShipped < (job.quantity ?? 0)
+    ) {
+      data.status = "In Progress";
+    }
+    return { id: job.id, data };
+  });
+  await updateRowsById(trx, "job", companyId, updates, jobStatus);
+  return beyondReceipts;
 }
 
-// All make-to-order sales draw common inventory. Include any other lines
-// drawing the same stock. Output reported but not yet received has no cost
-// layer, so a bin warning must never authorize a negative location balance.
+// An open job ships more than it has received only from stock already there.
+// All make-to-order sales draw common inventory, so count every line drawing
+// the item. Output reported but not yet received has no cost layer: a bin
+// warning must not let it take the location below zero.
 async function requireJobShipmentStock(
   trx: KyselyTx,
   companyId: string,
-  jobItems: Set<string>,
+  itemIds: Set<string>,
   movements: ItemLedgerInsert[]
 ) {
   const need = new Map<string, Map<string, number>>();
   for (const row of movements) {
-    if (!jobItems.has(row.itemId) || row.trackedEntityId || row.quantity >= 0)
+    if (!itemIds.has(row.itemId) || row.trackedEntityId || row.quantity >= 0)
       continue;
     if (!row.locationId)
       throw new ValidationError({ message: "Choose a shipment location." });
@@ -23014,7 +23048,7 @@ async function requireJobShipmentStock(
     .where("companyId", "=", companyId)
     .where("projectId", "=", "")
     .where("locationId", "in", [...need.keys()])
-    .where("itemId", "in", [...jobItems])
+    .where("itemId", "in", [...itemIds])
     .orderBy("locationId")
     .orderBy("itemId")
     .forUpdate()
@@ -23120,7 +23154,6 @@ export async function postShipment(
     }, []);
 
     const jobQuantities = new Map<string, number>();
-    const jobItems = new Set<string>();
     for (const line of shipmentLines.data) {
       if (line.fulfillment?.type !== "Job" || !line.fulfillment.jobId) continue;
       const id = line.fulfillment.jobId;
@@ -23128,7 +23161,6 @@ export async function postShipment(
         id,
         (jobQuantities.get(id) ?? 0) + (line.shippedQuantity ?? 0)
       );
-      if (line.itemId) jobItems.add(line.itemId);
     }
 
     const [items, itemCosts] = await inOrder([
@@ -23736,7 +23768,12 @@ export async function postShipment(
                 shippedLinesRead,
                 "A sales order line changed while this shipment was posting. Post the shipment again."
               );
-              await applyJobShipment(trx, companyId, jobQuantities, "post");
+              const beyondReceipts = await applyJobShipment(
+                trx,
+                companyId,
+                jobQuantities,
+                "post"
+              );
               await sourceBin.confirm(trx);
               // confirm locked the selected units in id order. Take a fresh
               // snapshot of their holds after waiting for Quality to finish.
@@ -23766,13 +23803,12 @@ export async function postShipment(
                   });
                 }
               }
-              // Recheck the whole draw for each job item under the stock
-              // lock, even if the operator accepted a bin warning.
-              if (jobItems.size)
+              // Under the stock lock, even if the operator accepted a warning.
+              if (beyondReceipts.size)
                 await requireJobShipmentStock(
                   trx,
                   companyId,
-                  jobItems,
+                  beyondReceipts,
                   itemLedgerInserts
                 );
               await fixedAssetWrites.apply(trx, companyId);
@@ -26403,6 +26439,9 @@ export async function postShipment(
                 // Return exactly the value the shipment relieved, even if a
                 // later receipt changed the unit cost. Keep the original
                 // relief intact and open a new layer for the returned stock.
+                const returnedItemIds = [
+                  ...new Set(itemLedgerInserts.map((row) => row.itemId))
+                ];
                 const relief = await trx
                   .selectFrom("costLedger")
                   .select([
@@ -26420,10 +26459,10 @@ export async function postShipment(
                   // Stock corrections share this document ID. Their adjustment
                   // entries stand on their own when the sale is reversed.
                   .where("itemLedgerType", "=", "Sale")
-                  .where("itemId", "in", [
-                    ...new Set(itemLedgerInserts.map((row) => row.itemId))
-                  ])
+                  .where("itemId", "in", returnedItemIds)
                   .where(isCostRelief)
+                  // A serial's own cost first, the rest of the sale last.
+                  .orderBy("trackedEntityId")
                   .$narrowType<{ itemId: string }>()
                   .execute();
                 await applyAverageCostChanges(trx, {
@@ -26435,31 +26474,41 @@ export async function postShipment(
                     value: -cost
                   }))
                 });
-                for (const rows of chunked(relief)) {
-                  await trx
-                    .insertInto("costLedger")
-                    .values(
-                      rows.map((row) => ({
-                        ...row,
-                        costLedgerType: "Direct Cost" as const,
-                        adjustment: false,
-                        documentType: "Sales Shipment" as const,
-                        documentId: shipmentId,
-                        quantity: -row.quantity,
-                        cost: -row.cost,
-                        nominalCost: -row.nominalCost,
-                        remainingQuantity: -row.quantity,
-                        postingDate: today,
-                        companyId
-                      }))
-                    )
-                    .execute();
-                }
                 await trx
                   .insertInto("itemLedger")
                   .values(withStripe(itemLedgerInserts, null))
                   .returning(["id"])
                   .execute();
+                // No layer held the units a sale took below zero, and what was
+                // received since has its own. Leave only the units on hand open
+                // to relief, or their value outlives the stock.
+                const uncovered = await unitsWithoutLayer(trx, {
+                  companyId,
+                  itemIds: returnedItemIds
+                });
+                const returned = relief.map((row) => {
+                  const left = Math.max(0, uncovered.get(row.itemId) ?? 0);
+                  const remainingQuantity = round(
+                    Math.min(-row.quantity, left)
+                  );
+                  uncovered.set(row.itemId, left - remainingQuantity);
+                  return {
+                    ...row,
+                    costLedgerType: "Direct Cost" as const,
+                    adjustment: false,
+                    documentType: "Sales Shipment" as const,
+                    documentId: shipmentId,
+                    quantity: -row.quantity,
+                    cost: -row.cost,
+                    nominalCost: -row.nominalCost,
+                    remainingQuantity,
+                    postingDate: today,
+                    companyId
+                  };
+                });
+                for (const rows of chunked(returned)) {
+                  await trx.insertInto("costLedger").values(rows).execute();
+                }
               }
 
               // Create reversing journal entries
@@ -38350,7 +38399,15 @@ export async function issueMaterial(
             .executeTakeFirst();
           if (!entity)
             throw new NotFoundError({ message: "Tracked entity not found" });
-          await assertSerialsOffQualityHold(trx, companyId, [scrapEntityId]);
+          // With unit holds off, an issue closed as Scrap or Return to Supplier
+          // still keeps the unit out of stock. The floor can log its scrap.
+          const settings = await trx
+            .selectFrom("companySettings")
+            .select("holdUnitsWithOpenIssues")
+            .where("id", "=", companyId)
+            .executeTakeFirst();
+          if (settings?.holdUnitsWithOpenIssues)
+            await assertSerialsOffQualityHold(trx, companyId, [scrapEntityId]);
           if (entity.status === "Consumed" || entity.status === "Scrapped") {
             throw new Error("Tracked entity is not in progress");
           }

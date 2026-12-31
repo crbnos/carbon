@@ -44,7 +44,7 @@ With the setting on, Carbon divides current WIP among the planned units still to
 
 With no further costs, closing the job moves $200 to Production Variance. Shipping all 18 units debits cost of goods sold and credits finished goods for $1,800. If the job incurs new labor or material costs, the next receipt includes them in the WIP it allocates.
 
-**"Complete Job"** transfers the remaining positive WIP when it receives units. If an earlier receipt already transferred the entire balance, the next units enter stock at zero cost. They still count toward the average unit cost and have their own FIFO layer. A FIFO or LIFO item keeps its last unit cost. Shipping them cannot charge the original cost a second time.
+**"Complete Job"** transfers the remaining positive WIP when it receives units. If an earlier receipt already transferred the entire balance, the next units enter stock at zero cost. They still count toward the average unit cost and have their own FIFO layer. A FIFO or LIFO item keeps its last unit cost. Shipping them cannot charge the original cost a second time. Units you receive before any cost reaches the job also stay at zero cost. The cost that arrives later goes to the units you receive next.
 
 Batch-tracked jobs, jobs that make a fixed asset, jobs that consume to a project and jobs for non-stocked items have no early receipt. Use **"Complete Job"** for these jobs.
 
@@ -52,7 +52,7 @@ Batch-tracked jobs, jobs that make a fixed asset, jobs that consume to a project
 
 A make-to-order job links to a <Term>sales order</Term> line and follows the same costing flow as a stock job. If you receive 15 of 20 and ship those 15, the open job still covers the remaining five. Voiding the shipment restores the 15 units and their cost to inventory. The job still has five units to receive.
 
-Suppose a customer orders 25 units. You have five in stock and start a job for 20. When you report 15 good units and receive ten, you can ship 15 from inventory. The job still covers the last ten units on the order. If you had no starting stock, you could ship only the ten you received. Acknowledging a stock warning cannot release the other five.
+Suppose a customer orders 25 units. You have five in stock and start a job for 20. When you report 15 good units and receive ten, the shipment drafts those ten. Raise it to 15 to ship the five from stock as well. The job still covers the last ten units on the order. If you had no starting stock, you could ship only the ten you received. Acknowledging a stock warning cannot release the other five.
 
 <Callout tone="amber" badge="MTO = MTS, FOR COSTING" title="A make-to-order job receives to stock, then ships from stock.">
 Finished goods never ship directly from a job. Stock and make-to-order jobs both receive units into inventory before shipment.

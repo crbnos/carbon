@@ -739,12 +739,15 @@ async function orderOutput(company: Company, job: OpenJob, quantity: number) {
   return { salesOrderId, salesOrderLineId };
 }
 
+/** Ship `quantity` for the order. The draft offers `drafted`; when that is
+ *  less, a person raises it to include stock the job did not make. */
 async function shipOutput(
   company: Company,
   salesOrderId: string,
   periodId: string,
   quantity: number,
-  cost: number
+  cost: number,
+  drafted = quantity
 ) {
   const { id: shipmentId } = unwrap(
     await invokeCreate(handlesOf(company.ctx), {
@@ -753,6 +756,18 @@ async function shipOutput(
       locationId: company.locationId
     })
   );
+  const line = company.db
+    .updateTable("shipmentLine")
+    .where("companyId", "=", company.companyId)
+    .where("shipmentId", "=", shipmentId);
+  if (drafted !== quantity)
+    expect(
+      await line
+        .set({ shippedQuantity: quantity })
+        .where("shippedQuantity", "=", drafted)
+        .returning("shippedQuantity")
+        .execute()
+    ).toEqual([{ shippedQuantity: quantity }]);
   const journals = await newJournals(company, async () => {
     unwrap(
       await invokePosting(
@@ -780,7 +795,7 @@ async function shipOutput(
   return shipmentId;
 }
 
-test("a cost-free early receipt and its completion keep the item cost without opening layers", async ({
+test("a cost-free early receipt and its completion open layers at no cost and keep the item cost", async ({
   company
 }) => {
   const job = await openJob(company, 10, { serial: false });
@@ -802,8 +817,14 @@ test("a cost-free early receipt and its completion keep the item cost without op
   expect(
     await receive(company, { jobId: job.jobId, quantityComplete: 6 })
   ).toBeOk();
+  const layers = [
+    { quantity: 6, cost: 0, remaining: 6 },
+    { quantity: 4, cost: 0, remaining: 4 }
+  ];
   expect.soft(await outputCost(company)).toBe(50);
-  expect.soft((await valuation(company, job)).layers).toEqual([]);
+  expect
+    .soft((await valuation(company, job)).layers)
+    .toEqual(layers.slice(0, 1));
 
   await reportFinished(company, job, 4);
   expect(
@@ -811,8 +832,45 @@ test("a cost-free early receipt and its completion keep the item cost without op
   ).toBeOk();
   expect(await receivedQuantities(company, job.jobId)).toEqual([6, 4]);
   expect.soft(await outputCost(company)).toBe(50);
-  expect((await valuation(company, job)).layers).toEqual([]);
+  expect((await valuation(company, job)).layers).toEqual(layers);
 });
+
+test.for(["FIFO", "LIFO", "Average"] as const)(
+  "20 units sell for the 1,200 their job cost when 15 were received before any of it under %s",
+  async (method, { company }) => {
+    const periodId = await stampCutover(company);
+    const job = await openJob(company, 20, { serial: false });
+    const { jobId } = job;
+    const workCenterId = await createWorkCenter(company);
+    await seedBatch(company, async (trx) => {
+      await trx
+        .updateTable("jobMaterial")
+        .set({ quantity: 0, estimatedQuantity: 0 })
+        .where("companyId", "=", company.companyId)
+        .where("id", "=", job.materialId)
+        .execute();
+      await trx
+        .updateTable("itemCost")
+        .set({ costingMethod: method, unitCost: 90 })
+        .where("companyId", "=", company.companyId)
+        .where("itemId", "=", company.assemblyId)
+        .execute();
+      await trx
+        .updateTable("accountDefault")
+        .set({ laborAbsorptionAccount: company.account("labor-absorption") })
+        .where("companyId", "=", company.companyId)
+        .execute();
+    });
+    const { salesOrderId } = await orderOutput(company, job, 20);
+    await reportFinished(company, job, 15);
+    expect(await receive(company, { jobId, quantityComplete: 15 })).toBeOk();
+    // 20 hours at 60 an hour, logged after the receipt.
+    await addLabor(company, { ...job, workCenterId }, "00:00", "20:00");
+    await reportFinished(company, job, 5);
+    expect(await complete(company, { jobId, quantityComplete: 20 })).toBeOk();
+    await shipOutput(company, salesOrderId, periodId, 20, 1200);
+  }
+);
 
 describe("proportional job receipt cost", () => {
   async function setProportionalCost(as: TwoCompanies["as"], enabled: boolean) {
@@ -1082,7 +1140,7 @@ describe("proportional job receipt cost", () => {
     }
   );
 
-  test("two jobs share earlier stock once across order and line drafts", async ({
+  test("two jobs on one order line each draft what they put in stock", async ({
     company,
     as
   }) => {
@@ -1145,7 +1203,7 @@ describe("proportional job receipt cost", () => {
           .select(sql<number>`sum("shippedQuantity")`.as("total"))
           .executeTakeFirstOrThrow()
       ).total;
-    expect(await drafted(id)).toBe(20);
+    expect(await drafted(id)).toBe(15);
     unwrap(await moveOutput(company, id, "post"));
     const left = async () => {
       const { rows } = await sql<{
@@ -1161,11 +1219,11 @@ describe("proportional job receipt cost", () => {
       `.execute(db);
       return rows[0];
     };
-    expect(await left()).toEqual({ stock: 0, production: 15, uncovered: 0 });
+    expect(await left()).toEqual({ stock: 5, production: 15, uncovered: 5 });
     unwrap(await moveOutput(company, id, "void"));
     expect(await left()).toEqual({ stock: 20, production: 15, uncovered: 20 });
     const next = await draftOutput(company, salesOrderId);
-    expect(await drafted(next.shipmentId)).toBe(20);
+    expect(await drafted(next.shipmentId)).toBe(15);
     unwrap(await moveOutput(company, next.shipmentId, "post"));
     expect(
       await complete(company, { jobId: first.jobId, quantityComplete: 20 })
@@ -1173,13 +1231,74 @@ describe("proportional job receipt cost", () => {
     expect(
       await complete(company, { jobId: second.jobId, quantityComplete: 10 })
     ).toBeOk();
-    expect(await left()).toEqual({ stock: 15, production: 0, uncovered: 15 });
+    expect(await left()).toEqual({ stock: 20, production: 0, uncovered: 20 });
     const last = await draftOutput(company, salesOrderId);
     expect(await drafted(last.shipmentId)).toBe(15);
     unwrap(await moveOutput(company, last.shipmentId, "post"));
     unwrap(await moveOutput(company, last.shipmentId, "void"));
     expect((await jobState(company, first.jobId)).status).toBe("Completed");
     expect((await jobState(company, second.jobId)).status).toBe("Completed");
+  });
+
+  test.for([
+    { action: "receive", quantity: 15 },
+    { action: "complete", quantity: 20 }
+  ] as const)(
+    "all $quantity units a job put in stock can ship when earlier sales left the location short ($action)",
+    async ({ action, quantity }, { company }) => {
+      const job = await fundedJob(company, "FIFO");
+      const { jobId } = job;
+      const { salesOrderId } = await orderOutput(company, job, 20);
+      await company.db
+        .insertInto("itemLedger")
+        .values({
+          companyId: company.companyId,
+          itemId: company.assemblyId,
+          locationId: company.locationId,
+          quantity: -5,
+          entryType: "Negative Adjmt.",
+          postingDate: company.today,
+          createdBy: USER
+        })
+        .execute();
+      await reportFinished(company, job, quantity);
+      const post = action === "receive" ? receive : complete;
+      expect(
+        await post(company, { jobId, quantityComplete: quantity })
+      ).toBeOk();
+      const draft = await draftOutput(company, salesOrderId);
+      expect.soft(draft.shippedQuantity).toBe(quantity);
+      unwrap(await moveOutput(company, draft.shipmentId, "post"));
+    }
+  );
+
+  test("a job that has received nothing ships what the floor reported, and completes once all of it has", async ({
+    company
+  }) => {
+    const job = await fundedJob(company, "FIFO");
+    const { jobId } = job;
+    const { salesOrderId } = await orderOutput(company, job, 20);
+    await reportFinished(company, job, 8);
+    const first = await draftOutput(company, salesOrderId);
+    expect(first.shippedQuantity).toBe(8);
+    unwrap(await moveOutput(company, first.shipmentId, "post"));
+    expect(await jobState(company, jobId)).toEqual({
+      status: "In Progress",
+      quantityComplete: 8,
+      quantityReceivedToInventory: 0
+    });
+    const rest = await draftOutput(company, salesOrderId);
+    expect(rest.shippedQuantity).toBe(0);
+    await company.db
+      .updateTable("shipmentLine")
+      .set({ shippedQuantity: 12 })
+      .where("companyId", "=", company.companyId)
+      .where("shipmentId", "=", rest.shipmentId)
+      .execute();
+    unwrap(await moveOutput(company, rest.shipmentId, "post"));
+    expect((await jobState(company, jobId)).status).toBe("Completed");
+    unwrap(await moveOutput(company, rest.shipmentId, "void"));
+    expect((await jobState(company, jobId)).status).toBe("In Progress");
   });
 
   const allocationCases = [
@@ -1536,7 +1655,8 @@ describe("proportional job receipt cost", () => {
         salesOrderId,
         periodId,
         15,
-        existing ? 1500 : 2000
+        existing ? 1500 : 2000,
+        15 - existing
       );
       expect((await jobState(company, jobId)).status).toBe("In Progress");
       expect.soft(await supply()).toEqual({
@@ -1610,7 +1730,8 @@ describe("proportional job receipt cost", () => {
         salesOrderId,
         periodId,
         20 + existing,
-        2000 + existing * 100
+        2000 + existing * 100,
+        20
       );
     }
   );
@@ -2250,6 +2371,53 @@ test("a unit on hold stays out of an early receipt", async ({ company }) => {
     await receive(company, { jobId: job.jobId, quantityComplete: 14 })
   ).toBeOk();
   expect(await receivedUnits(company, job.jobId)).toEqual(upTo(14));
+});
+
+test("the floor can log the scrap of a serial Quality rejected while issue holds are off", async ({
+  company
+}) => {
+  const { companyId, db } = company;
+  const job = await openJob(company, 3);
+  await finishUnits(company, job, [1]);
+  await rejectUnits(company, [2, 3], "Scrap");
+  const { id: scrapReasonId } = await db
+    .insertInto("scrapReason")
+    .values({ name: "Cracked", companyId, createdBy: USER })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const log = async (
+    entry:
+      | { type: "jobOperationScrap"; scrapReasonId: string }
+      | { type: "jobOperationSerialComplete" }
+  ) =>
+    (
+      await invokePosting(
+        handlesOf(company.ctx),
+        "issue",
+        {
+          ...entry,
+          jobOperationId: job.operationId,
+          trackedEntityId: unit(company, 2),
+          quantity: 1
+        },
+        issueMaterial
+      )
+    ).error?.message;
+  const finish = { type: "jobOperationSerialComplete" } as const;
+  const scrap = { type: "jobOperationScrap", scrapReasonId } as const;
+  const onHold = expect.stringMatching(/on hold for issue .* \(Scrap\)/);
+  expect(await log(scrap)).toEqual(onHold);
+  await holdUnits(company, false);
+  expect(await log(finish)).toEqual(onHold);
+  expect(await log(scrap)).toBeUndefined();
+  expect(
+    await db
+      .selectFrom("trackedEntity")
+      .select("status")
+      .where("companyId", "=", companyId)
+      .where("id", "=", unit(company, 2))
+      .executeTakeFirst()
+  ).toEqual({ status: "Scrapped" });
 });
 
 describe("a manual inspection holds a finished serial independently of issue holds", () => {
@@ -5185,6 +5353,71 @@ describe("posted job receipts survive production corrections", () => {
         .where("documentId", "=", jobId)
         .execute();
       expect(receipts).toEqual([{ locationId, storageUnitId: null }]);
+    }
+  );
+
+  test.for([
+    { action: "receive", bin: "job" },
+    { action: "receive", bin: "item" },
+    { action: "complete", bin: "job" },
+    { action: "report the last unit of", bin: "job" }
+  ] as const)(
+    "can $action a job moved before its bin was cleared (the $bin's default is at the old site)",
+    async ({ action, bin }, { company }) => {
+      const job = await openJob(company, 5, { serial: false });
+      const { jobId } = job;
+      const { companyId, assemblyId, otherLocationId: locationId } = company;
+      const oldBin = await createBin(company, "old-bin");
+      await seedBatch(company, async (trx) => {
+        await trx
+          .updateTable("job")
+          .set({ locationId, storageUnitId: bin === "job" ? oldBin : null })
+          .where("companyId", "=", companyId)
+          .where("id", "=", jobId)
+          .execute();
+        if (bin === "item")
+          await trx
+            .insertInto("pickMethod")
+            .values({
+              itemId: assemblyId,
+              locationId,
+              defaultStorageUnitId: oldBin,
+              companyId,
+              createdBy: USER
+            })
+            .onConflict((oc) =>
+              oc
+                .columns(["itemId", "locationId"])
+                .doUpdateSet({ defaultStorageUnitId: oldBin })
+            )
+            .execute();
+      });
+      if (action === "report the last unit of") {
+        await reportFinished(company, job, 5);
+      } else {
+        await reportFinished(company, job, 4);
+        // What the dialogs send.
+        const sent = { locationId, storageUnitId: oldBin };
+        const post = action === "receive" ? receive : complete;
+        expect(
+          await post(company, { jobId, quantityComplete: 4, ...sent })
+        ).toBeOk();
+      }
+      expect(
+        await company.db
+          .selectFrom("itemLedger")
+          .select(["locationId", "storageUnitId", "quantity"])
+          .where("companyId", "=", companyId)
+          .where("documentType", "=", "Job Receipt")
+          .where("documentId", "=", jobId)
+          .execute()
+      ).toEqual([
+        {
+          locationId,
+          storageUnitId: null,
+          quantity: action === "report the last unit of" ? 5 : 4
+        }
+      ]);
     }
   );
 

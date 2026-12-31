@@ -209,6 +209,47 @@ test.for(["FIFO", "LIFO"] as const)(
   }
 );
 
+test.for(["FIFO", "LIFO"] as const)(
+  "voiding a %s sale that took stock below zero leaves no layer without stock",
+  async (method, { company: f }) => {
+    const { db, companyId, partId: itemId } = f;
+    await stampCutover(f);
+    await db
+      .updateTable("itemCost")
+      .set({ costingMethod: method })
+      .where("companyId", "=", companyId)
+      .where("itemId", "=", itemId)
+      .execute();
+    // 10 in stock at 10. The sale takes 15, the last five at the unit cost.
+    await receiveFromPurchaseOrder(f, "first", 10);
+    const oversold = await sale(f, "oversold", 15);
+    await move(f, oversold, "post", 150);
+    await receiveFromPurchaseOrder(f, "second", 20);
+    await move(f, oversold, "void", -150);
+    // 20 are on hand: the 10 received since, and 10 of the 15 returned.
+    const open = async () =>
+      (
+        await db
+          .selectFrom("costLedger")
+          .select(["cost", "quantity", "remainingQuantity"])
+          .where("companyId", "=", companyId)
+          .where("itemId", "=", itemId)
+          .where("remainingQuantity", ">", 0)
+          .orderBy("entryNumber")
+          .execute()
+      ).map((layer) => ({
+        units: layer.remainingQuantity,
+        each: round(layer.cost / layer.quantity)
+      }));
+    expect.soft(await open()).toEqual([
+      { units: 10, each: 20 },
+      { units: 10, each: 10 }
+    ]);
+    await move(f, await sale(f, "rest", 20), "post", 300);
+    expect(await open()).toEqual([]);
+  }
+);
+
 test.for([1, 10])(
   "Average retains the value of %i small voids against a large receipt",
   async (count, { company: f }) => {

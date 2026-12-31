@@ -94,6 +94,7 @@ import { toJson } from "@carbon/database/json";
 import type { AccountType } from "@carbon/database/ledger";
 import { accountTypeFromClass, isAccountClass } from "@carbon/database/ledger";
 import {
+  jobStatus,
   makeMethodStatus,
   quoteStatus,
   salesRfqStatus,
@@ -12567,91 +12568,6 @@ async function jobUnitsForShipment(
   return units.map((unit) => unit.id);
 }
 
-// A floor report does not put units in stock. Reserve each draft's share
-// of the nettable common stock once, across all of the order's jobs. Stock
-// that predates these jobs can cover the part of the order they do not make.
-async function jobShipmentStock(
-  trx: KyselyTx,
-  companyId: string,
-  locationId: string,
-  itemIds: string[]
-) {
-  const stock = new Map(itemIds.map((id) => [id, 0]));
-  if (stock.size) {
-    const rows = await trx
-      .selectFrom("itemStockQuantities")
-      .select(["itemId", "quantityOnHand", "quantityNonNettable"])
-      .where("companyId", "=", companyId)
-      .where("locationId", "=", locationId)
-      .where("projectId", "=", "")
-      .where("itemId", "in", itemIds)
-      .execute();
-    for (const row of rows)
-      stock.set(
-        row.itemId,
-        Math.max(0, round(row.quantityOnHand - row.quantityNonNettable))
-      );
-  }
-  return stock;
-}
-
-function allocateJobStock(
-  stock: Map<string, number>,
-  itemId: string,
-  outstanding: number,
-  jobs: {
-    id: string;
-    quantity: number;
-    quantityReceivedToInventory: number;
-    quantityShipped: number | null;
-    status: string;
-  }[]
-) {
-  const quantities = new Map<string, number>();
-  if (!jobs.length || !stock.has(itemId)) return quantities;
-  const available = stock.get(itemId)!;
-  const remaining = jobs.reduce(
-    (sum, job) =>
-      sum +
-      (["Completed", "Closed"].includes(job.status)
-        ? 0
-        : Math.max(0, job.quantity - job.quantityReceivedToInventory)),
-    0
-  );
-  const received = jobs.reduce(
-    (sum, job) =>
-      sum +
-      Math.max(0, job.quantityReceivedToInventory - (job.quantityShipped ?? 0)),
-    0
-  );
-  let left = Math.max(
-    0,
-    Math.min(
-      available,
-      outstanding,
-      round(Math.max(received, outstanding - remaining))
-    )
-  );
-  stock.set(itemId, round(available - left));
-  for (const job of jobs) {
-    const qty = Math.min(
-      left,
-      Math.max(
-        0,
-        round(job.quantityReceivedToInventory - (job.quantityShipped ?? 0))
-      )
-    );
-    quantities.set(job.id, qty);
-    left = round(left - qty);
-  }
-  // The order may need more than the jobs' output. Attribute the extra
-  // draw to just one line so the same existing stock cannot ship twice.
-  const first = jobs[0];
-  if (first && left > 0)
-    quantities.set(first.id, round(quantities.get(first.id)! + left));
-  return quantities;
-}
-
 /**
  * Adds a sales order line's shipment line filled from one of its jobs, with
  * its fulfillment, and tags the job's units on it. The units are picked first:
@@ -12671,9 +12587,9 @@ async function addJobShipmentLine(
       status: string;
       productionQuantity: number | null;
       quantityComplete: number | null;
+      quantityReceivedToInventory: number | null;
       quantityShipped: number | null;
     };
-    stockQuantity?: number;
     tracking: "Serial" | "Batch" | null;
     salesOrderLine: {
       id: string;
@@ -12691,12 +12607,17 @@ async function addJobShipmentLine(
   }
 ) {
   const { companyId, userId, salesOrderLine } = args;
-  const quantityToShip =
-    args.stockQuantity ??
-    Math.max(
-      0,
-      (args.job.quantityComplete ?? 0) - (args.job.quantityShipped ?? 0)
-    );
+  // A job still open after a receipt offers what it put in stock, not the
+  // output the floor has reported since. A tracked line picks its units below.
+  const received = args.job.quantityReceivedToInventory ?? 0;
+  const shippable =
+    !args.tracking && received > 0 && jobStatus.is("active", args.job.status)
+      ? received
+      : (args.job.quantityComplete ?? 0);
+  const quantityToShip = Math.max(
+    0,
+    shippable - (args.job.quantityShipped ?? 0)
+  );
   const unitIds = args.tracking
     ? await jobUnitsForShipment(trx, {
         companyId,
@@ -16139,18 +16060,6 @@ export async function createDocument(
             }))
         });
 
-        const jobStock = await jobShipmentStock(
-          trx,
-          companyId,
-          locationId,
-          salesOrderLines.data.flatMap((line) =>
-            line.methodType === "Make to Order" &&
-            line.itemId &&
-            untrackedItemIds.has(line.itemId)
-              ? [line.itemId]
-              : []
-          )
-        );
         const skippedJobItemIds = new Set<string>();
         // Process each sales order line
         for await (const salesOrderLine of salesOrderLines.data) {
@@ -16166,20 +16075,13 @@ export async function createDocument(
           const isBatch = batchItems.has(salesOrderLine.itemId);
 
           if (salesOrderLine.methodType === "Make to Order") {
-            const jobsForLine = jobsBySalesOrderLine[salesOrderLine.id] ?? [];
-            const allocated = allocateJobStock(
-              jobStock,
-              salesOrderLine.itemId,
-              salesOrderLine.quantityToSend ?? salesOrderLine.saleQuantity,
-              jobsForLine
-            );
-            for (const job of jobsForLine) {
+            for await (const job of jobsBySalesOrderLine[salesOrderLine.id] ??
+              []) {
               const skipped = await addJobShipmentLine(trx, {
                 companyId,
                 userId,
                 locationId,
                 shipmentId,
-                stockQuantity: allocated.get(job.id),
                 job,
                 tracking: isSerial ? "Serial" : isBatch ? "Batch" : null,
                 salesOrderLine: {
@@ -16345,7 +16247,6 @@ export async function createDocument(
 
       const isSerial = item.data.itemTrackingType === "Serial";
       const isBatch = item.data.itemTrackingType === "Batch";
-      const untracked = item.data.itemTrackingType === "Inventory";
 
       // A supplied id that is not this company's shipment is a 404, not a
       // silent create-new.
@@ -16416,27 +16317,12 @@ export async function createDocument(
           const itemId = salesOrderLine.data.itemId;
           const skippedJobItemIds = new Set<string>();
           if (itemId) {
-            const stock = await jobShipmentStock(
-              trx,
-              companyId,
-              locationId,
-              untracked ? [itemId] : []
-            );
-            const allocated = allocateJobStock(
-              stock,
-              itemId,
-              salesOrderLine.data.quantityToSend ??
-                (salesOrderLine.data.saleQuantity ?? 0) -
-                  previouslyShippedQuantity,
-              jobs.data ?? []
-            );
             for await (const job of jobs.data ?? []) {
               const skipped = await addJobShipmentLine(trx, {
                 companyId,
                 userId,
                 locationId,
                 shipmentId,
-                stockQuantity: allocated.get(job.id),
                 job,
                 tracking: isSerial ? "Serial" : isBatch ? "Batch" : null,
                 salesOrderLine: {
@@ -17478,6 +17364,46 @@ export async function calculateCOGS(
       throw new Error(`Unsupported costing method: ${costingMethod}`);
   }
 }
+
+/**
+ * How many of each item's units in common stock no open cost layer covers.
+ * Fewer than zero when stock was sold below zero: no layer held those units,
+ * and the receipts that followed opened layers for all of theirs.
+ */
+export async function unitsWithoutLayer(
+  trx: Transaction<DB>,
+  { companyId, itemIds }: { companyId: string; itemIds: string[] }
+): Promise<Map<string, number>> {
+  // One statement: a concurrent posting shows in both sums or in neither.
+  const rows = await trx
+    .with("layers", (db) =>
+      db
+        .selectFrom("costLedger")
+        .select("itemId")
+        .select((eb) => eb.fn.sum<number>("remainingQuantity").as("quantity"))
+        .where("companyId", "=", companyId)
+        .where("itemId", "in", itemIds)
+        .where("projectId", "is", null)
+        .where("remainingQuantity", ">", 0)
+        .where(isCostLayer)
+        .groupBy("itemId")
+    )
+    .selectFrom("itemLedger as stock")
+    .leftJoin("layers", "layers.itemId", "stock.itemId")
+    .select("stock.itemId")
+    .select(
+      sql<number>`sum(stock.quantity) - coalesce(max(layers.quantity), 0)`.as(
+        "quantity"
+      )
+    )
+    .where("stock.companyId", "=", companyId)
+    .where("stock.itemId", "in", itemIds)
+    .where("stock.projectId", "is", null)
+    .groupBy("stock.itemId")
+    .execute();
+  return new Map(rows.map((row) => [row.itemId, Number(row.quantity)]));
+}
+
 /**
  * Serializes every writer of one company's contract positions. A movement is
  * computed from the position as read, so two writers interleaving on one line

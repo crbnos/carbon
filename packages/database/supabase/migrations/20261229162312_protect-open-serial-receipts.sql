@@ -409,7 +409,21 @@ BEGIN
       AND "locationId" = p_location_id
     FOR SHARE;
     IF NOT FOUND THEN
-      RAISE EXCEPTION 'Storage unit % is not at the location of job %', p_storage_unit_id, v_job_id_readable;
+      -- MES Finish and the dialogs send the job's own bin, or the item's
+      -- default, without anyone choosing it. On a job moved before its bin was
+      -- cleared, that bin is still at the old site: receive without a bin, as
+      -- above. Refuse only a bin somebody chose.
+      IF NOT EXISTS (
+        SELECT 1 FROM "job"
+        WHERE id = p_job_id AND "companyId" = p_company_id AND "storageUnitId" = p_storage_unit_id
+        UNION ALL
+        SELECT 1 FROM "pickMethod"
+        WHERE "itemId" = v_item_id AND "companyId" = p_company_id
+          AND "locationId" = p_location_id AND "defaultStorageUnitId" = p_storage_unit_id
+      ) THEN
+        RAISE EXCEPTION 'Storage unit % is not at the location of job %', p_storage_unit_id, v_job_id_readable;
+      END IF;
+      p_storage_unit_id := NULL;
     END IF;
   END IF;
 
@@ -1687,14 +1701,17 @@ BEGIN
     RETURN;
   END IF;
 
-  -- A job with no recorded cost leaves the existing unit cost alone. Only
-  -- give zero-cost output a layer when a prior receipt took this job's WIP.
-  -- A prior quantity alone can also come from an uncosted receipt.
-  IF v_accumulated_wip_cost = 0 AND NOT EXISTS (
+  -- A job completed in one go with no recorded cost opens no layer and leaves
+  -- the existing unit cost alone. A receipt on an open job always opens one,
+  -- even at zero: cost can still reach the job, and it belongs to the units
+  -- received after it. Without a layer, the units already received would be
+  -- sold at the later units' cost. Once a job has a layer, so do the rest of
+  -- its receipts. A prior quantity alone can come from an uncosted receipt.
+  IF v_accumulated_wip_cost = 0 AND p_complete_job AND NOT EXISTS (
     SELECT 1 FROM "costLedger"
     WHERE "companyId" = p_company_id AND "itemId" = v_item_id
       AND "documentType" = 'Job Receipt' AND "documentId" = p_job_id
-      AND "itemLedgerType" = 'Output' AND cost > 0
+      AND "itemLedgerType" = 'Output'
   ) THEN
     RETURN;
   END IF;

@@ -1462,14 +1462,17 @@ BEGIN
     RETURN;
   END IF;
 
-  -- A job with no recorded cost leaves the existing unit cost alone. Only
-  -- give zero-cost output a layer when a prior receipt took this job's WIP.
-  -- A prior quantity alone can also come from an uncosted receipt.
-  IF v_accumulated_wip_cost = 0 AND NOT EXISTS (
+  -- A job completed in one go with no recorded cost opens no layer and leaves
+  -- the existing unit cost alone. A receipt on an open job always opens one,
+  -- even at zero: cost can still reach the job, and it belongs to the units
+  -- received after it. Without a layer, the units already received would be
+  -- sold at the later units' cost. Once a job has a layer, so do the rest of
+  -- its receipts. A prior quantity alone can come from an uncosted receipt.
+  IF v_accumulated_wip_cost = 0 AND p_complete_job AND NOT EXISTS (
     SELECT 1 FROM "costLedger"
     WHERE "companyId" = p_company_id AND "itemId" = v_item_id
       AND "documentType" = 'Job Receipt' AND "documentId" = p_job_id
-      AND "itemLedgerType" = 'Output' AND cost > 0
+      AND "itemLedgerType" = 'Output'
   ) THEN
     RETURN;
   END IF;
