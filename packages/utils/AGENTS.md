@@ -26,6 +26,7 @@ cd packages/utils && pnpm exec vitest list
 - Why a call failed, as data: `describeCause` (`packages/database/src/error-reason.ts`, re-exported as `@carbon/utils/error-reason`).
 - Bounded parallel work and work a request leaves running: `src/async.ts`.
 - The rule engine: `src/rules.ts`, `src/field-registry.ts`, `src/rules-schema.ts`.
+- Dangerous goods: the class and packing group lists, the rules between the fields (`dangerousGoodsProblems`) and the printed description (`formatDangerousGoodsDescription`): `src/dangerous-goods.ts`. The lists are also CHECK constraints of `itemDangerousGoods`: change both together.
 
 ## Domain terms
 

@@ -44,6 +44,20 @@ A shipment from a rental agreement delivers fleet units. It lists one row per un
 
 <Screenshot label="Draft rental shipment listing fleet units with tick boxes and Meter fields" caption="A rental shipment from an agreement: untick the units that stay, then post." />
 
+## Dangerous goods
+
+A line whose item is classified as <Term id="dangerous-goods">Dangerous Goods</Term> shows an orange **"Dangerous goods"** badge beside its unit of measure. Hover over the badge, or focus it with the keyboard, to read the description, for example `UN1263, Paint, 3, PG II`. You set the classification on the [item](/docs/reference/items#dangerous-goods), not on the shipment.
+
+The packing slip prints that description under the line's own description, for each dangerous goods line with a shipped quantity. This applies to shipments from a sales order, sales invoice, purchase order, or outbound transfer. A rental **Delivery Ticket** prints no description.
+
+<Callout type="info" title="A posted shipment keeps what it shipped as">
+While a shipment is **"Draft"** or **"Pending"**, the badge and the packing slip read the item's current classification. Posting copies the classification of each dangerous goods line onto the shipment. A **"Posted"** or **"Voided"** shipment shows that copy, so a later change to the item does not change a reprint. A shipment posted before its item was classified prints no description.
+</Callout>
+
+To print an emergency response number, open **Settings → Inventory** and enter it under **Dangerous Goods**, in **Telephone Number** (up to 40 characters). A packing slip that lists a dangerous goods line then prints *Emergency Phone* and the number in its **Shipment Details**. Other packing slips do not print it. Clear the field to stop printing it.
+
+You can add words around either text, or remove it, in the packing slip's [document template](/docs/reference/document-templates). Agents read a shipment's dangerous goods lines with `inventory_getShipmentDangerousGoods`.
+
 ## Related
 
 <Cards>
@@ -104,6 +118,18 @@ A unit row on a rental shipment was edited after the shipment left Draft. The me
 
 ### "…: no finished units are in stock at … yet. Complete them to inventory on the job first."
 A sales order line filled from a serial-tracked job has no finished unit of the job in common stock at the shipment's location (`skippedJobLineMessages`, `apps/erp/app/modules/shared/shared.service.ts`). When no line is left, the shipment is not created (or a rebuilt Draft is rolled back). When other lines remain, the shipment is made and the toast "Some lines were left off the shipment" carries this text. Complete the units to inventory on the job, then ship again.
+
+### The packing slip prints no dangerous goods description
+Check, in order: the line's item is classified **Dangerous Goods** on its Details tab (Not Assessed and Not Dangerous Goods print nothing); the line has a shipped quantity above zero; the document is a packing slip (a Delivery Ticket and a Receiving Report print none); the packing slip template still prints its Dangerous Goods Description value in the line items. If the shipment is Posted or Voided, it prints the copy taken when it posted: a shipment posted before the item was classified has no copy, and classifying the item afterwards does not add one.
+
+### A posted shipment prints an old description
+By design. Posting copies each dangerous goods line's classification onto the shipment, and a Posted or Voided shipment reads only that copy. A new Draft shipment of the item prints the current classification.
+
+### The packing slip prints no "Emergency Phone"
+The number prints only when a line with a shipped quantity above zero is a dangerous good, and a number is set under Settings → Inventory → Dangerous Goods → Telephone Number. The setting needs access to the Inventory settings page.
+
+### The shipment page shows no "Dangerous goods" badge but the packing slip prints the description
+The page shows no badge when its read of the classifications fails; the page still loads. Reload it. The packing slip reads the classifications itself and fails instead of printing without them.
 
 ### "Failed to post shipment"
 Generic wrapper when the posting function fails. Common underlying causes: the [accounting period](/docs/reference/accounting) for the posting date is closed or locked, or default accounts are missing ("Error getting account defaults"). Ask the user for the full error text if available.
