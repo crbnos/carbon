@@ -339,19 +339,23 @@ async function serverCommit(instance: string): Promise<string> {
 /** Waits for ECS to finish replacing the tasks, or to roll them back. */
 async function assertRolledOut(commit: string): Promise<void> {
   const { cluster } = await runningServices();
-  const wait = await run({
-    reject: false
-  })`aws ecs wait services-stable --cluster ${cluster} --services CarbonERPService CarbonMESService`;
-  if (wait.exitCode !== 0) {
+  const wait = () =>
+    run({
+      reject: false
+    })`aws ecs wait services-stable --cluster ${cluster} --services CarbonERPService CarbonMESService`;
+  // One wait gives up after 10 minutes, and draining old tasks can take 5.
+  let waited = await wait();
+  if (waited.exitCode !== 0) waited = await wait();
+  if (waited.exitCode !== 0) {
     stop(
-      `ECS is still replacing the apps after 10 minutes. The old ones keep serving. ${wait.stderr}`
+      `ECS is still replacing the apps after 20 minutes. The old ones keep serving. ${waited.stderr}`
     );
   }
   const live = await runningServices();
   for (const { name, environment } of [live.erp, live.mes]) {
     if (environment.CARBON_COMMIT_SHA !== commit) {
       stop(
-        `${name} went back to ${environment.CARBON_COMMIT_SHA}: the new version did not start. Read its stopped task's log. The database is already migrated.`
+        `${name} went back to ${environment.CARBON_COMMIT_SHA}: the new version did not start, now or in an earlier run. Read its stopped task's log, then deploy a newer commit. The database is already migrated.`
       );
     }
   }
@@ -389,17 +393,19 @@ async function deploy(): Promise<void> {
   const inputs = configInputs(
     (await run`git show ${`${commit}:sst.config.ts`}`).stdout
   );
-  const { settings, ...recovered } = appSettings(
-    erp.environment,
-    mes.environment
-  );
-  secrets = recovered.secrets;
+  const changed: Record<string, string> = {};
   for (const name of options.set) {
     if (!inputs.includes(name)) stop(`sst.config.ts does not read ${name}.`);
-    const value = process.env[name] || stop(`--set ${name}: export it first.`);
-    settings[name] = value;
-    secrets.push(value);
+    changed[name] = process.env[name] || stop(`--set ${name}: export it first.`);
   }
+  // Changed before they are compared: a rollback of one app leaves the two with
+  // different values, and --set is how to repair that.
+  const { settings, ...recovered } = appSettings(
+    { ...erp.environment, ...changed },
+    { ...mes.environment, ...changed }
+  );
+  Object.assign(settings, changed);
+  secrets = [...recovered.secrets, ...Object.values(changed)];
   const env: Record<string, string> = {
     ...settings,
     AWS_ACCOUNT_ID: identity.Account,
@@ -491,6 +497,8 @@ async function deploy(): Promise<void> {
   console.log("🚀 Updating the edge functions");
   // Always: an earlier run can have pulled the code and failed after that.
   const synced = await syncFunctions(instance);
+  // The server pulled main, which can be newer than the last fetch here.
+  await run`git fetch --quiet origin main`;
   if (!(await samePath(FUNCTIONS, synced, commit))) {
     stop(
       `main moved: the server has the edge functions of ${synced}. The apps are not deployed. Check out main and run this again.`
