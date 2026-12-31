@@ -624,10 +624,8 @@ function PickingListLineItem({
           {isPicked && pickedFrom
             ? pickedFrom
             : liveBins.length > 0
-              ? liveBins
-                  .map((bin) => bin.name ?? t`Location not known`)
-                  .join(", ")
-              : (pickedFrom ?? <Trans>Location not known</Trans>)}
+              ? liveBins.map((bin) => bin.name ?? t`No storage unit`).join(", ")
+              : (pickedFrom ?? <Trans>No stock at this location</Trans>)}
         </div>
         {isShortStock && !isPicked && (
           <Tooltip>
