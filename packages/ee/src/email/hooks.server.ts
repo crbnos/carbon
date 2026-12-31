@@ -3,7 +3,10 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { SERVER_MAIL_CONFIGURED } from "@carbon/lib/email.server";
+import {
+  createSmtpTransport,
+  SERVER_MAIL_CONFIGURED
+} from "@carbon/lib/email.server";
 import { getLogger } from "@carbon/logger";
 import { Gmail } from "../gmail/config";
 import { readConnection } from "../integrations/connections";
@@ -25,9 +28,8 @@ const logger = getLogger("ee", "email");
  *   A 2xx means the key is valid and has read access; a 401
  *   `restricted_api_key` means a valid "Sending access" key, also healthy.
  *   Anything else means the credentials are wrong or the account is suspended.
- * - `smtp`:   dynamically imports `nodemailer`, builds a transport from the
- *   stored host/port/username/password/secure and calls `.verify()`, which
- *   performs a handshake without sending mail.
+ * - `smtp`:   builds the transport that sends would use and calls `.verify()`,
+ *   which performs a handshake without sending mail.
  * - `gmail`:  the picked connection is this company's Gmail account and is
  *   Active. An Expired or Revoked one needs a reconnect on the Gmail card.
  *
@@ -78,17 +80,13 @@ export async function emailHealthcheck(
     }
 
     if (data.provider === "smtp") {
-      const nodemailer = await import("nodemailer");
-      const transporter = nodemailer.createTransport({
+      await createSmtpTransport({
         host: data.host,
         port: data.port,
         secure: data.secure,
-        auth: {
-          user: data.username,
-          pass: data.password
-        }
-      });
-      await transporter.verify();
+        user: data.username,
+        pass: data.password
+      }).verify();
       return true;
     }
 

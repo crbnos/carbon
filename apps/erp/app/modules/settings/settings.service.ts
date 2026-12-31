@@ -21,6 +21,7 @@ import {
   type OAuthStateExtras,
   type OAuthStatePayload
 } from "@carbon/auth/oauth-state.server";
+import { ssoOwnsMfa } from "@carbon/auth/sso-session";
 import type { Database, Json, WeekStartDay } from "@carbon/database";
 import {
   activeJobStatuses,
@@ -6241,10 +6242,10 @@ export async function getOnshapePanelAccountGate(
     companyId: string;
     userId: string;
     email: string;
-    ssoProviderId?: string;
+    ssoCompanyId?: string;
   }
 ): Promise<"open" | "setup-required" | "unavailable"> {
-  const { companyId, userId, email, ssoProviderId } = account;
+  const { companyId, userId, email } = account;
   const [companySettings, itar] = await Promise.all([
     getCompanySettings(client, companyId),
     CONTROLLED_ENVIRONMENT
@@ -6259,7 +6260,7 @@ export async function getOnshapePanelAccountGate(
       !itar.userCertified);
   const mfaRequired =
     (CONTROLLED_ENVIRONMENT || companySettings.data?.requireMfa === true) &&
-    !ssoProviderId;
+    !ssoOwnsMfa(account);
   return itarBlocked ||
     (mfaRequired && !(await userHasVerifiedTotpFactor(userId)))
     ? "setup-required"

@@ -9,6 +9,7 @@ import {
   isAllowedRedirectUri,
   isRefreshTokenIdle,
   isRegisteredRedirectUri,
+  mayConsentIn,
   supportedScope
 } from "./oauth.server";
 
@@ -125,5 +126,22 @@ describe("companiesToAuthorize", () => {
         claimsOf
       )
     ).toEqual([]);
+  });
+});
+
+describe("mayConsentIn", () => {
+  const sso = { ssoCompanyId: "c1" };
+  it.each([
+    ["the active company of an SSO session", "c1", sso, true],
+    ["another company of an SSO session", "c2", sso, false],
+    [
+      "another company after the person's own code",
+      "c2",
+      { ...sso, mfaVerified: true },
+      true
+    ],
+    ["another company of any other session", "c2", {}, true]
+  ])("answers for %s", (_, companyId, session, allowed) => {
+    expect(mayConsentIn(companyId, "c1", session)).toBe(allowed);
   });
 });

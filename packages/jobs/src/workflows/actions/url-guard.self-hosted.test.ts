@@ -4,8 +4,9 @@
 
 // @vitest-environment-options {"WEBHOOK_ALLOWED_PRIVATE_ADDRESSES":"10.20.0.0/16,mes.plant.local"}
 import dns from "node:dns";
+import { guardedLookup } from "@carbon/lib/private-address.server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkWebhookUrl, guardedLookup } from "./url-guard";
+import { checkWebhookUrl } from "./url-guard";
 
 function resolvesTo(address: string) {
   vi.spyOn(dns.promises, "lookup").mockResolvedValue([

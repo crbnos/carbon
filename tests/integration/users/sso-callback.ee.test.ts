@@ -288,10 +288,14 @@ test("an invited email on a proven domain is signed in to the connection's compa
 
   expect(response.status).toBe(302);
   expect(response.headers.get("Location")).toBe("/x");
-  expect(await sessionAfter(response)).toMatchObject({
+  const session = await sessionAfter(response);
+  expect(session).toMatchObject({
     userId,
-    companyId: company.companyId
+    companyId: company.companyId,
+    ssoCompanyId: company.companyId
   });
+  // Not the person's own code, which their other companies ask for.
+  expect(session?.mfaVerified).toBeUndefined();
   const invite = await db
     .selectFrom("invite")
     .select("acceptedAt")

@@ -16,9 +16,7 @@ const senders = {
   mailLibrary: {
     files: [
       "packages/lib/src/email.server.ts",
-      "packages/lib/src/resend.server.ts",
-      // Verifies SMTP credentials when they are saved; sends nothing.
-      "packages/ee/src/email/hooks.server.ts"
+      "packages/lib/src/resend.server.ts"
     ],
     message:
       "Only @carbon/lib reaches a mail library. Send company mail with sendCompanyEmail or the carbon/send-email event"
@@ -27,7 +25,9 @@ const senders = {
     files: [
       "packages/lib/src/email.server.ts",
       "packages/jobs/src/email/company-email.ts",
-      "packages/jobs/src/email/gmail.ts"
+      "packages/jobs/src/email/gmail.ts",
+      // Verifies SMTP credentials when they are saved; sends nothing.
+      "packages/ee/src/email/hooks.server.ts"
     ],
     message:
       "Send company mail with sendCompanyEmail: it applies the sandbox gate (filterOutbound)"

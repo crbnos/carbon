@@ -3,16 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import dns from "node:dns";
+import {
+  canonicalAddress,
+  createGuardedLookup,
+  guardedLookup,
+  parsePrivateAllowList
+} from "@carbon/lib/private-address.server";
 import { fetch } from "undici";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  canonicalAddress,
   checkOutboundUrl,
   checkWebhookUrl,
-  createGuardedLookup,
-  guardedLookup,
-  outboundDispatcher,
-  parsePrivateAllowList
+  outboundDispatcher
 } from "./url-guard";
 
 /** Stubbed so no test performs real DNS. */

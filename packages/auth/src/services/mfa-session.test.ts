@@ -235,4 +235,41 @@ describe("requireAuthSession MFA re-check", () => {
     expect(session.userId).toBe(USER_ID);
     expect(gotrue.paths).toEqual([]);
   });
+
+  const sso = { ssoProviderId: "provider_1", ssoCompanyId: "company_1" };
+
+  it("passes an SSO session in its connection's company", async () => {
+    gotrue.factors = verifiedTotp;
+    const cookie = await signedIn(sso);
+
+    const session = await requireAuthSession(requestWithCookie(cookie));
+
+    expect(session.companyId).toBe("company_1");
+    expect(gotrue.paths).toEqual([]);
+  });
+
+  it("asks an SSO session for the person's own code in another company", async () => {
+    gotrue.factors = verifiedTotp;
+    const cookie = await signedIn({ ...sso, companyId: "company_2" });
+
+    const refusal = await requireAuthSession(requestWithCookie(cookie)).catch(
+      (thrown: unknown) => thrown
+    );
+
+    expect(refusal).toBeInstanceOf(Response);
+    expect((refusal as Response).headers.get("Location")).toMatch(/^\/mfa\?/);
+  });
+
+  it("ends an SSO session that names no company", async () => {
+    const cookie = await signedIn({
+      ssoProviderId: "provider_1",
+      mfaVerified: true
+    });
+
+    const refusal = await requireAuthSession(requestWithCookie(cookie)).catch(
+      (thrown: unknown) => thrown
+    );
+
+    expect((refusal as Response).headers.get("Location")).toBe("/login");
+  });
 });

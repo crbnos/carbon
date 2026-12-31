@@ -42,7 +42,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     companyId,
     userId,
     email: authSession.email,
-    ssoProviderId: authSession.ssoProviderId
+    ssoCompanyId: authSession.ssoCompanyId
   });
   if (gate === "setup-required") {
     return page(

@@ -150,7 +150,7 @@ export const SINGLE_TENANT = TENANT_TYPE === "single";
 
 export const SYSTEM_STATUS_URL = getEnv("SYSTEM_STATUS_URL");
 
-/** Parsed and enforced by the outbound URL guard (`@carbon/jobs`, `url-guard.ts`). */
+/** Parsed and enforced by the outbound address guard (`@carbon/lib`, `private-address.server.ts`). */
 export const WEBHOOK_ALLOWED_PRIVATE_ADDRESSES = getEnv(
   "WEBHOOK_ALLOWED_PRIVATE_ADDRESSES"
 );

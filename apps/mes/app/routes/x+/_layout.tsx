@@ -27,6 +27,7 @@ import {
   destroyAuthSession,
   requireAuthSession
 } from "@carbon/auth/session.server";
+import { ssoOwnsMfa } from "@carbon/auth/sso-session";
 import { holdsGate } from "@carbon/database/access";
 import { isConsoleModeEnabledForCompany } from "@carbon/ee/console.server";
 import { getLogger } from "@carbon/logger";
@@ -325,9 +326,9 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const mfaRequired =
     !consoleMode &&
     (CONTROLLED_ENVIRONMENT || companySettings.data?.requireMfa === true);
-  // SSO sessions trust the IdP for MFA in all environments, including
+  // In its connection's company an SSO session trusts the IdP for MFA, including
   // controlled — user decision, mirroring the ERP shell.
-  const ssoMfaExempt = Boolean(authSession.ssoProviderId);
+  const ssoMfaExempt = ssoOwnsMfa(authSession);
   const mfaEnrollmentRequired =
     mfaRequired && !ssoMfaExempt
       ? !(await userHasVerifiedTotpFactor(userId))

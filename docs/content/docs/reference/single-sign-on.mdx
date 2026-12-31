@@ -70,7 +70,7 @@ UPDATE "ssoConnection" SET "requireSso" = false WHERE "companyId" = '<id>';
 ```
 </Callout>
 
-SSO sessions bypass Carbon's [two-factor challenge](/docs/reference/two-factor), including in controlled deployments, because the IdP enforces its own MFA policy. Magic-link logins still use Carbon's challenge.
+In the company that owns the connection, SSO sessions bypass Carbon's [two-factor challenge](/docs/reference/two-factor), including in controlled deployments, because the IdP enforces its own MFA policy. When a person switches to another of their companies, Carbon asks for their authenticator code if they have one, and that company's two-factor requirement applies. Magic-link logins still use Carbon's challenge.
 
 <AgentContext>
 ## Behavior details and exact messages
