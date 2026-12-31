@@ -249,6 +249,8 @@ const PACKING_SLIP_MERGE_FIELDS = [
   value("shipment.customerReference", "Customer PO Number", "Shipment"),
   value("shipment.method", "Shipping Method", "Shipment"),
   value("shipment.paymentTerm", "Payment Terms", "Shipment"),
+  // Filled only when the slip lists a dangerous good.
+  value("shipment.emergencyPhone", "Emergency Phone", "Shipment"),
   ...addressFields("customer", "Customer"),
   ...COMPANY_MERGE_FIELDS
 ] as const satisfies readonly MergeField[];
@@ -388,6 +390,12 @@ const LINE = {
   trackedEntityId: locked("line.trackedEntityId", "Tracked Entity ID", "Line"),
   expirationDate: locked("line.expirationDate", "Expiry Date", "Line"),
   shelfLifeType: value("line.shelfLifeType", "Shelf Life Type", "Line"),
+  // Built from the classification, whose wording and order the regulations fix.
+  dangerousGoods: locked(
+    "line.dangerousGoods",
+    "Dangerous Goods Description",
+    "Line"
+  ),
   // A summary row per tax component (`taxComponent`).
   taxName: locked("tax.name", "Tax Component", "Tax"),
   taxRate: locked("tax.rate", "Tax Component Rate", "Tax"),
@@ -559,6 +567,7 @@ const PACKING_SLIP_LINE_MERGE_FIELDS = [
   LINE.trackedEntityId,
   LINE.expirationDate,
   LINE.shelfLifeType,
+  LINE.dangerousGoods,
   value("unit.name", "Rental Unit Name", "Rental Unit"),
   value("unit.assetId", "Rental Asset ID", "Rental Unit"),
   figure("unit.quantity", "Rental Quantity", "Rental Unit"),

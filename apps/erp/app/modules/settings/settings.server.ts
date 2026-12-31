@@ -335,7 +335,9 @@ export const writeMissingJournals = defineServiceFn({
  * (when the job completes, or when each operation is done), and whether a
  * new receipt's lines start at a received quantity of 0 instead of the
  * quantity still to receive, and whether a purchase order receipt numbers
- * its batches from the purchase order and the day received.
+ * its batches from the purchase order and the day received, and the
+ * emergency response telephone a packing slip prints for a shipment that has
+ * dangerous goods (null clears it).
  *
  * @mcp
  */
@@ -356,7 +358,14 @@ export const updateInventorySettings = defineServiceFn({
       .optional(),
     returnPickedMaterialTiming: z.enum(returnPickedMaterialTimings).optional(),
     receiptQuantitiesStartAtZero: z.boolean().optional(),
-    receiptBatchNumbersFromPurchaseOrder: z.boolean().optional()
+    receiptBatchNumbersFromPurchaseOrder: z.boolean().optional(),
+    dangerousGoodsEmergencyPhone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .nullable()
+      .optional()
   }),
   permission: Permissions.Settings.Inventory.Edit,
   async run(ctx, input) {

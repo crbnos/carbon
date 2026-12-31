@@ -18,6 +18,7 @@ import { materialValidator } from "~/modules/items/items.models";
 import { updateMaterial } from "~/modules/items/items.service";
 import type { ItemFile, MaterialSummary } from "~/modules/items/types";
 import {
+  DangerousGoodsForm,
   ItemDocuments,
   ItemNotes,
   ItemRiskRegister
@@ -90,6 +91,7 @@ export default function MaterialDetailsRoute() {
       />
       {permissions.is("employee") && (
         <>
+          <DangerousGoodsForm itemId={itemId} type="Material" />
           <DeferredFiles resolve={materialData?.files}>
             {(resolvedFiles) => (
               <ItemDocuments

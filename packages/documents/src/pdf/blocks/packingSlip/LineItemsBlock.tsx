@@ -12,6 +12,7 @@ import {
   makeText,
   packingSlipTexts
 } from "../../../template";
+import { breakLongNotesWord } from "../../notesText";
 import { Cell, TextCell } from "../Cell";
 import { columnWidths } from "../columns";
 import { breakLongItemWord, itemTextOverflowStyle } from "../itemText";
@@ -206,6 +207,18 @@ export function LineItemsBlock({
               >
                 {t("descriptionCell", row)}
               </Text>
+              {t.prints("dangerousGoodsCell", row) ? (
+                // Never cut short, whatever the layout's text overflow is:
+                // a description that ends in "…" has lost its class and
+                // packing group. It breaks at spaces, so no hyphen is put
+                // in a name.
+                <Text
+                  style={tw("text-[8px] text-gray-600 font-bold mt-0.5")}
+                  hyphenationCallback={breakLongNotesWord}
+                >
+                  {t("dangerousGoodsCell", row)}
+                </Text>
+              ) : null}
               {opts.showThumbnails &&
               thumbnails &&
               line.id != null &&

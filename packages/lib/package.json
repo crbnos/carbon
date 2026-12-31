@@ -71,6 +71,7 @@
     "./resend.server": "./src/resend.server.ts",
     "./sales-invoice-document.server": "./src/sales-invoice-document.server.tsx",
     "./shims": "./src/shims.ts",
+    "./shipment-dangerous-goods.server": "./src/shipment-dangerous-goods.server.ts",
     "./slack.server": "./src/slack.server.ts",
     "./system-status": "./src/system-status.ts",
     "./system-status.server": "./src/system-status.server.ts",

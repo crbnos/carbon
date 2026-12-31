@@ -18,6 +18,7 @@ import { consumableValidator } from "~/modules/items/items.models";
 import { upsertConsumable } from "~/modules/items/items.service";
 import type { ConsumableSummary, ItemFile } from "~/modules/items/types";
 import {
+  DangerousGoodsForm,
   ItemDocuments,
   ItemNotes,
   ItemRiskRegister
@@ -89,6 +90,7 @@ export default function ConsumableDetailsRoute() {
       />
       {permissions.is("employee") && (
         <>
+          <DangerousGoodsForm itemId={itemId} type="Consumable" />
           <DeferredFiles resolve={consumableData?.files}>
             {(resolvedFiles) => (
               <ItemDocuments

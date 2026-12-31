@@ -8,6 +8,8 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { Permissions } from "@carbon/database/access";
+import { getDangerousGoodsOfLines } from "@carbon/lib/shipment-dangerous-goods.server";
+import { getLogger } from "@carbon/logger";
 import { RecordOutlet } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -24,6 +26,8 @@ import {
 import { detailBreadcrumb, type Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
+
+const logger = getLogger("erp", "shipment");
 
 export const handle: Handle = {
   realtime: [
@@ -168,10 +172,31 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
+  // What each line ships as, for its badge. Service role, pinned to the
+  // company checked above: an inventory user may hold no right to read item
+  // classifications. The badge is a marker, so a failed read shows none
+  // instead of failing the page; the packing slip reads for itself.
+  const dangerousGoods = await getDangerousGoodsOfLines(
+    getCarbonServiceRole(),
+    {
+      companyId,
+      shipmentId,
+      status: shipment.data.status,
+      lines: shipmentLines.data ?? []
+    }
+  );
+  if (dangerousGoods.error) {
+    logger.error("Failed to load the shipment's dangerous goods", {
+      shipmentId,
+      error: dangerousGoods.error
+    });
+  }
+
   return {
     shipment: shipment.data,
     shipmentLines: shipmentLines.data ?? [],
     serialNumberByLineId,
+    dangerousGoods: dangerousGoods.data ?? {},
     fixedAssetLines,
     rentalLines,
     shipmentLineTracking: shipmentLineTracking.data ?? [],

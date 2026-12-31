@@ -230,6 +230,8 @@ export const path = {
       itemConfigurable: `${api}/items/configurable`,
       itemCostRecalculate: (itemId: string) =>
         generatePath(`${api}/items/${itemId}/recalculate-cost`),
+      itemDangerousGoods: (itemId: string) =>
+        generatePath(`${api}/items/${itemId}/dangerous-goods`),
       itemDrawing: `${api}/item/drawing`,
       itemForecast: (itemId: string, locationId: string) =>
         generatePath(`${api}/items/${itemId}/${locationId}/forecast`),
@@ -1733,6 +1735,8 @@ export const path = {
     issueWorkflows: `${x}/quality/issue-workflows`,
     itarCertifications: `${x}/settings/itar-certifications`,
     itemCostUpdate: (id: string) => generatePath(`${x}/items/cost/${id}`),
+    itemDangerousGoods: (id: string) =>
+      generatePath(`${x}/items/dangerous-goods/${id}`),
     itemPostingGroup: (id: string) => generatePath(`${x}/items/groups/${id}`),
     itemPostingGroups: `${x}/items/groups`,
     itemProperties: (id: string) => generatePath(`${x}/items/${id}/properties`),

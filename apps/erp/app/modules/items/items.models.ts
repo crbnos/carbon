@@ -9,6 +9,10 @@ import {
   type PageGate
 } from "@carbon/database/access";
 import { isChangeNoticeLocked } from "@carbon/database/change-notice";
+import {
+  dangerousGoodsProblems,
+  normalizeUnNumber
+} from "@carbon/utils/dangerous-goods";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -216,6 +220,105 @@ export const shelfLifeModes = [
 ] as const;
 
 export const shelfLifeTriggerTimings = ["Before", "After"] as const;
+
+/**
+ * An item's dangerous goods classification has three states. "Not Assessed"
+ * is no row; the other two are a row of `itemDangerousGoods`.
+ */
+export const dangerousGoodsStates = [
+  "Not Assessed",
+  "Not Dangerous Goods",
+  "Dangerous Goods"
+] as const;
+export type DangerousGoodsState = (typeof dangerousGoodsStates)[number];
+
+// A form posts "" for an empty field and "on" for a switch; an API caller
+// sends null and a boolean. Both shapes parse to the same value.
+// The description prints on one line, so a line break or a tab in a name is
+// saved as one space. A character that prints nothing (NUL, a zero-width
+// space, a text-direction mark) is not saved: Postgres refuses the first, and
+// the others make a name that looks empty or reads in the wrong order.
+const dangerousGoodsOneLine = (value: string) =>
+  value
+    .replace(/\s+/g, " ")
+    .replace(/[\p{Cc}\p{Cf}]/gu, "")
+    .trim();
+const dangerousGoodsText = () =>
+  z.preprocess(
+    (value) =>
+      typeof value === "string" ? dangerousGoodsOneLine(value) : (value ?? ""),
+    z.string()
+  ) as unknown as z.ZodType<string, string>;
+const dangerousGoodsOptionalText = () =>
+  z.preprocess(
+    (value) =>
+      typeof value === "string"
+        ? dangerousGoodsOneLine(value) || undefined
+        : (value ?? undefined),
+    z.string().optional()
+  ) as unknown as z.ZodType<string | undefined, string | null | undefined>;
+const dangerousGoodsSwitch = () =>
+  z.preprocess(
+    (value) =>
+      value === "on" || value === "true"
+        ? true
+        : value === "false" || value === "" || value == null
+          ? false
+          : value,
+    z.boolean()
+  ) as unknown as z.ZodType<boolean, boolean | undefined>;
+
+/**
+ * The classification of one item. The rules of the third branch are the ones
+ * of `dangerousGoodsProblems` (@carbon/utils), so the form, the API and the
+ * demo data hold to one list.
+ */
+export const itemDangerousGoodsValidator = z.discriminatedUnion(
+  "classification",
+  [
+    z.object({
+      itemId: z.string().min(1, { message: "Item is required" }),
+      classification: z.literal("Not Assessed")
+    }),
+    z.object({
+      itemId: z.string().min(1, { message: "Item is required" }),
+      classification: z.literal("Not Dangerous Goods")
+    }),
+    z
+      .object({
+        itemId: z.string().min(1, { message: "Item is required" }),
+        classification: z.literal("Dangerous Goods"),
+        // "un 1263" is saved as "UN1263".
+        unNumber: z.preprocess(
+          (value) =>
+            typeof value === "string"
+              ? normalizeUnNumber(value)
+              : (value ?? ""),
+          z.string()
+        ) as unknown as z.ZodType<string, string>,
+        properShippingName: dangerousGoodsText(),
+        technicalName: dangerousGoodsOptionalText(),
+        hazardClass: dangerousGoodsText(),
+        compatibilityGroup: dangerousGoodsOptionalText(),
+        subsidiaryHazards: z
+          .array(z.string())
+          .nullish()
+          .transform((value) => value ?? []),
+        packingGroup: dangerousGoodsOptionalText(),
+        limitedQuantity: dangerousGoodsSwitch(),
+        marinePollutant: dangerousGoodsSwitch()
+      })
+      .superRefine((classification, ctx) => {
+        for (const problem of dangerousGoodsProblems(classification)) {
+          ctx.addIssue({
+            code: "custom",
+            message: problem.message,
+            path: [problem.field]
+          });
+        }
+      })
+  ]
+);
 
 export const partManufacturingPolicies = [
   "Make to Stock",

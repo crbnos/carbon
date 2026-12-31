@@ -563,6 +563,22 @@ export const returnPickedMaterialTimingValidator = z.object({
   returnPickedMaterialTiming: z.enum(returnPickedMaterialTimings).default("job")
 });
 
+/**
+ * The monitored emergency response telephone a packing slip prints for a
+ * shipment that has dangerous goods (49 CFR 172.604). Free text: the number
+ * often comes with the provider's name or a contract number. Empty means no
+ * number.
+ */
+export const dangerousGoodsSettingsValidator = z.object({
+  dangerousGoodsEmergencyPhone: zfd.text(
+    z
+      .string()
+      .trim()
+      .max(40, { message: "Use at most 40 characters" })
+      .optional()
+  )
+});
+
 // When a produced unit's serial number is drawn from the item's serial sequence.
 // 'jobCreation' (default) reserves one number per unit as soon as the job exists;
 // 'jobRelease' when the job is released to the shop floor; 'production' waits

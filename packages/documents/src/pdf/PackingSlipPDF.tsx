@@ -46,6 +46,10 @@ interface PackingSlipProps extends PDF {
   /** What a line prints about its item, keyed by item id. */
   itemFacts?: Record<string, PackingSlipItemFacts>;
   rentalUnits?: PackingSlipRentalUnit[];
+  /** The classification of each dangerous goods line, by shipment line id. */
+  dangerousGoods?: PackingSlipData["dangerousGoods"];
+  /** The company's emergency telephone, for a slip that lists a dangerous good. */
+  emergencyPhone?: PackingSlipData["emergencyPhone"];
   thumbnails?: Record<string, string | null>;
   template?: DocumentTemplate | null;
   sections?: Record<string, ResolvedSection>;
@@ -74,6 +78,8 @@ const PackingSlipPDF = ({
   trackedEntitiesByLine,
   itemFacts,
   rentalUnits,
+  dangerousGoods: classifications,
+  emergencyPhone,
   thumbnails,
   template,
   sections = {},
@@ -81,11 +87,18 @@ const PackingSlipPDF = ({
 }: PackingSlipProps) => {
   const resolved = resolveTemplate("packingSlip", template);
   const { theme, settings, footerSectionId } = resolved;
+  // A Delivery Ticket and a Receiving Report print no dangerous goods
+  // description, and so no emergency telephone, whatever the caller passes.
+  const dangerousGoods =
+    documentType === "packingSlip" ? classifications : undefined;
 
   const values = documentValues(settings.valueEdits, valueCollector);
   const vars = values.document(
     buildPackingSlipVars({
       shipment,
+      shipmentLines,
+      dangerousGoods,
+      emergencyPhone,
       customer,
       customerReference,
       sourceDocument,
@@ -139,6 +152,8 @@ const PackingSlipPDF = ({
     trackedEntitiesByLine,
     itemFacts,
     rentalUnits,
+    dangerousGoods,
+    emergencyPhone,
     thumbnails,
     theme,
     sections,
