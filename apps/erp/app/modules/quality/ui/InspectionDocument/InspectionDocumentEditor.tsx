@@ -117,6 +117,9 @@ type InspectionDocumentEditorProps = {
   version: number;
   status: InspectionDocumentStatus;
   versions: InspectionDocumentVersion[];
+  // Opens the Copy From window, which the route holds: a copy overwrites the
+  // plan, and the route then starts this editor again on what was copied.
+  onCopyFrom: () => void;
 };
 
 const EDITOR_SPLITTER_H = 8;
@@ -155,7 +158,8 @@ export default function InspectionDocumentEditor({
   model,
   version,
   status,
-  versions
+  versions,
+  onCopyFrom
 }: InspectionDocumentEditorProps) {
   const { t } = useLingui();
   const samplingRuleSummary = useSamplingRuleSummary();
@@ -713,6 +717,7 @@ export default function InspectionDocumentEditor({
         onReplacePdf={() => fileInputRef.current?.click()}
         pdfExporting={pdfExporting}
         onDownloadPdf={handleDownloadPdfWithBalloons}
+        onCopyFrom={onCopyFrom}
         onDelete={() => deleteDisclosure.onOpen()}
         tab={bottomTab}
         onTabChange={setBottomTab}
@@ -1100,6 +1105,8 @@ export default function InspectionDocumentEditor({
             uploading={uploading || modelUpload.upload !== null}
             progress={modelUpload.upload}
             disabled={!canUpdate}
+            onCopyFrom={onCopyFrom}
+            isCopyFromDisabled={hasPendingEdits}
             onPdf={(file) =>
               void uploadPdfAndSave(file, { clearBalloons: false })
             }

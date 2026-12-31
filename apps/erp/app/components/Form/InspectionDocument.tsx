@@ -13,16 +13,24 @@ import { path } from "~/utils/path";
 
 type InspectionDocumentSelectProps = Omit<ComboboxProps, "options"> & {
   itemId?: string;
+  /** Offer Archived versions too. Left out, only the selected one is kept. */
+  includeArchived?: boolean;
+  /** A version to leave out: the plan the picker is on. */
+  excludeId?: string;
 };
 
 const InspectionDocument = ({
   itemId,
+  includeArchived,
+  excludeId,
   ...props
 }: InspectionDocumentSelectProps) => {
   const [selectedId] = useControlField<string | undefined>(props.name);
   const { options, loading } = useInspectionDocuments({
     itemId,
-    selectedId: props.value ?? selectedId
+    selectedId: props.value ?? selectedId,
+    includeArchived,
+    excludeId
   });
 
   return (
@@ -43,8 +51,10 @@ export default InspectionDocument;
 export const useInspectionDocuments = (args: {
   itemId?: string;
   selectedId?: string;
+  includeArchived?: boolean;
+  excludeId?: string;
 }) => {
-  const { itemId, selectedId } = args;
+  const { itemId, selectedId, includeArchived = false, excludeId } = args;
   const inspectionDocumentFetcher = useLoaderQuery<
     Awaited<ReturnType<typeof getInspectionDocumentsForItem>>
   >(itemId ? path.to.api.inspectionDocuments(itemId) : null);
@@ -55,7 +65,13 @@ export const useInspectionDocuments = (args: {
     () =>
       itemId && inspectionDocumentFetcher.data?.data
         ? inspectionDocumentFetcher.data.data
-            .filter((c) => c.status !== "Archived" || c.id === selectedId)
+            .filter(
+              (c) =>
+                c.id !== excludeId &&
+                (includeArchived ||
+                  c.status !== "Archived" ||
+                  c.id === selectedId)
+            )
             .map((c) => ({
               value: c.id,
               label: (
@@ -73,7 +89,13 @@ export const useInspectionDocuments = (args: {
               )
             }))
         : [],
-    [inspectionDocumentFetcher.data, itemId, selectedId]
+    [
+      inspectionDocumentFetcher.data,
+      itemId,
+      selectedId,
+      includeArchived,
+      excludeId
+    ]
   );
 
   return { options, loading };

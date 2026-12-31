@@ -4753,6 +4753,25 @@ export const getInspectionDocuments = defineServiceFn({
 });
 
 /**
+ * List every part that has an inspection plan, as its id, part number, name and count of plan versions, unpaged.
+ *
+ * @mcp read
+ */
+export const getInspectionPlanPartsList = defineServiceFn({
+  input: z.record(z.string(), z.unknown()),
+  permission: Permissions.Quality.InspectionPlans.View,
+  async run(ctx) {
+    return unwrap(
+      ctx,
+      await service.getInspectionPlanPartsList(
+        ctx.asCaller.supabase,
+        ctx.company.id
+      )
+    );
+  }
+});
+
+/**
  * List an item's inspection plan versions with their name, version and status.
  *
  * @mcp read
@@ -4952,6 +4971,87 @@ export const createInspectionDocumentVersion = defineServiceFn({
       return new NotFoundError({ message: "Inspection plan not found" });
     }
     return created;
+  }
+});
+
+/**
+ * Copy another inspection plan into a Draft inspection plan
+ *
+ * @remarks
+ * Replaces everything on the Draft version `id` with a copy of the version
+ * `copyFromId`, which may be a plan of another part: its characteristics,
+ * balloons, parameters, sampling default, work instructions, drawing and
+ * model. What the Draft held before is deleted. It keeps its own name, part
+ * and version, and stays a Draft: change it as needed, then publish it.
+ * Refused when the version is not a Draft, when a lot was inspected against
+ * it, and when another plan of its part already holds the copied model.
+ *
+ * @param id - The Draft version to overwrite.
+ * @param copyFromId - The version to copy; any status.
+ *
+ * @mcp destructive
+ */
+export const copyInspectionDocumentFrom = defineServiceFn({
+  input: z.object({ id: z.string(), copyFromId: z.string() }),
+  permission: Permissions.Quality.InspectionPlans.Edit,
+  async run(ctx, input) {
+    const copying = await Result.tryPromise({
+      try: () =>
+        service.copyIntoInspectionDocument(ctx.asSystem.pg, {
+          id: input.id,
+          copyFromId: input.copyFromId,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (cause) =>
+        new InternalError({
+          message: "Failed to copy the inspection plan",
+          cause
+        })
+    });
+    if (copying.isErr()) return copying.error;
+    const copied = copying.value;
+    if (!copied.ok) {
+      switch (copied.reason) {
+        case "same":
+          return new RuleError({
+            message: "An inspection plan cannot be copied from itself"
+          });
+        case "notFound":
+          return new NotFoundError({ message: "Inspection plan not found" });
+        case "sourceNotFound":
+          return new NotFoundError({
+            message: "The inspection plan to copy from could not be found"
+          });
+        case "locked":
+          return new RuleError({
+            message: `This inspection plan version is ${copied.status}. Make a new version to change it.`
+          });
+        case "inspected":
+          return new RuleError({
+            message:
+              "This plan version has inspections, so it cannot be copied over. Make a new version and copy into that."
+          });
+        case "modelTaken":
+          return new RuleError({
+            message:
+              "This part already has an inspection plan for that model. Make a new version of that plan instead."
+          });
+      }
+    }
+    if (copied.replacedStoragePath) {
+      const removed = await storage(ctx.asSystem.supabase)
+        .company(ctx.company.id)
+        .remove([copied.replacedStoragePath]);
+      if (removed.error) {
+        logger.error("Failed to remove an inspection plan drawing", {
+          companyId: ctx.company.id,
+          storagePath: copied.replacedStoragePath,
+          error: removed.error
+        });
+      }
+    }
+    return { id: input.id };
   }
 });
 

@@ -3242,6 +3242,44 @@ export async function getInspectionPlanParts(
   };
 }
 
+/**
+ * Every part that has an inspection plan, by part number: for a picker.
+ * `versionCount` is the plan versions the part has, over all its plans: the
+ * view's `planCount` counts a plan once, however many versions it has.
+ */
+export async function getInspectionPlanPartsList(
+  client: SupabaseClient<Database>,
+  companyId: string
+) {
+  const result = await fetchAllFromTable<{
+    id: string;
+    partReadableId: string;
+    partName: string;
+    plans: { versions: unknown[] | null }[] | null;
+  }>(
+    client,
+    "inspectionPlanParts",
+    "id, partReadableId, partName, plans",
+    (query) =>
+      query
+        .eq("companyId", companyId)
+        .order("partReadableId", { ascending: true })
+        .order("id", { ascending: true })
+  );
+  if (result.error) return result;
+
+  return {
+    ...result,
+    data: result.data.map(({ plans, ...part }) => ({
+      ...part,
+      versionCount: (plans ?? []).reduce(
+        (count, plan) => count + (plan.versions?.length ?? 1),
+        0
+      )
+    }))
+  };
+}
+
 export async function getInspectionDocumentsForItem(
   client: SupabaseClient<Database>,
   itemId: string,
@@ -3963,6 +4001,154 @@ export async function attachModelToInspectionDocument(
 }
 
 /**
+ * What a copy of an inspection plan version takes from the plan row: its
+ * drawing, its model, its default sampling rule and its work instruction.
+ * The name, part, version and status are the copy's own.
+ */
+const INSPECTION_DOCUMENT_COPIED_COLUMNS = [
+  "fileName",
+  "storagePath",
+  "pageCount",
+  "defaultPageWidth",
+  "defaultPageHeight",
+  "modelUploadId",
+  "uploadedBy",
+  "samplingPlanType",
+  "samplingSampleSize",
+  "samplingPercentage",
+  "samplingAql",
+  "samplingInspectionLevel",
+  "samplingSeverity",
+  "workInstruction"
+] as const;
+
+/**
+ * Copies what an inspection plan version holds in its own tables into the
+ * version `toId`, in the caller's transaction: its characteristics (in their
+ * order), their balloons, and its parameters. The plan row is the caller's.
+ */
+async function copyInspectionDocumentContents(
+  trx: KyselyTx,
+  args: { fromId: string; toId: string; companyId: string; userId: string }
+): Promise<void> {
+  const { fromId, toId, companyId, userId } = args;
+  const [features, balloons, parameters] = await Promise.all([
+    trx
+      .selectFrom("inspectionFeature")
+      .selectAll()
+      // As text, since a Date drops the microseconds that order a save's
+      // characteristics.
+      .select(
+        sql<string>`to_char("createdAt" AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS')`.as(
+          "createdAtText"
+        )
+      )
+      .where("inspectionDocumentId", "=", fromId)
+      .where("companyId", "=", companyId)
+      .execute(),
+    trx
+      .selectFrom("balloon")
+      .selectAll()
+      .where("inspectionDocumentId", "=", fromId)
+      .where("companyId", "=", companyId)
+      .execute(),
+    trx
+      .selectFrom("inspectionDocumentParameter")
+      .selectAll()
+      .where("inspectionDocumentId", "=", fromId)
+      .where("companyId", "=", companyId)
+      .execute()
+  ]);
+
+  // One insert gives every copy the same createdAt, which loses the order:
+  // each copy is a microsecond after the one before, in the source's order.
+  const orderOf = (feature: (typeof features)[number]) => ({
+    createdAt: feature.createdAtText,
+    label: feature.label,
+    id: feature.id
+  });
+  const ordered = [...features].sort((a, b) =>
+    compareInspectionFeatures(orderOf(a), orderOf(b))
+  );
+  const featureIds = await newIds(trx, "ift", ordered.length);
+  const featureIdMap = new Map(
+    ordered.map((feature, index) => [feature.id, featureIds[index]!])
+  );
+  if (ordered.length > 0) {
+    await trx
+      .insertInto("inspectionFeature")
+      .values(
+        ordered.map(
+          (
+            {
+              id,
+              createdAt,
+              createdAtText,
+              updatedAt,
+              updatedBy,
+              createdBy,
+              ...rest
+            },
+            index
+          ) => ({
+            ...rest,
+            id: featureIdMap.get(id)!,
+            inspectionDocumentId: toId,
+            companyId,
+            createdBy: userId,
+            createdAt: sql<string>`now() + ${index}::int * interval '1 microsecond'`
+          })
+        )
+      )
+      .execute();
+  }
+
+  const balloonIds = await newIds(trx, "bbn", balloons.length);
+  if (balloons.length > 0) {
+    await trx
+      .insertInto("balloon")
+      .values(
+        balloons.map(
+          (
+            { id, createdAt, updatedAt, updatedBy, createdBy, ...rest },
+            index
+          ) => ({
+            ...rest,
+            id: balloonIds[index]!,
+            inspectionDocumentId: toId,
+            // A balloon belongs to its characteristic, copied above.
+            inspectionFeatureId: featureIdMap.get(rest.inspectionFeatureId)!,
+            companyId,
+            createdBy: userId
+          })
+        )
+      )
+      .execute();
+  }
+
+  const parameterIds = await newIds(trx, "idp", parameters.length);
+  if (parameters.length > 0) {
+    await trx
+      .insertInto("inspectionDocumentParameter")
+      .values(
+        parameters.map(
+          (
+            { id, createdAt, updatedAt, updatedBy, createdBy, ...rest },
+            index
+          ) => ({
+            ...rest,
+            id: parameterIds[index]!,
+            inspectionDocumentId: toId,
+            companyId,
+            createdBy: userId
+          })
+        )
+      )
+      .execute();
+  }
+}
+
+/**
  * Makes a new Draft version of an inspection plan as a copy of `copyFromId`,
  * in one transaction: the plan row (numbered one past the plan's highest
  * version), its characteristics (in their order), balloons and parameters.
@@ -4012,140 +4198,151 @@ export async function copyInspectionDocumentAsVersion(
         version,
         status: "Draft",
         rootInspectionDocumentId: root,
-        fileName: source.fileName,
-        storagePath: source.storagePath,
-        pageCount: source.pageCount,
-        defaultPageWidth: source.defaultPageWidth,
-        defaultPageHeight: source.defaultPageHeight,
-        modelUploadId: source.modelUploadId,
-        uploadedBy: source.uploadedBy,
-        samplingPlanType: source.samplingPlanType,
-        samplingSampleSize: source.samplingSampleSize,
-        samplingPercentage: source.samplingPercentage,
-        samplingAql: source.samplingAql,
-        samplingInspectionLevel: source.samplingInspectionLevel,
-        samplingSeverity: source.samplingSeverity,
-        workInstruction: source.workInstruction,
+        ...pick(source, [...INSPECTION_DOCUMENT_COPIED_COLUMNS]),
         createdBy: userId
       })
       .execute();
 
-    const [features, balloons, parameters] = await Promise.all([
-      trx
-        .selectFrom("inspectionFeature")
-        .selectAll()
-        // As text, since a Date drops the microseconds that order a save's
-        // characteristics.
-        .select(
-          sql<string>`to_char("createdAt" AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS')`.as(
-            "createdAtText"
-          )
-        )
-        .where("inspectionDocumentId", "=", copyFromId)
-        .where("companyId", "=", companyId)
-        .execute(),
-      trx
-        .selectFrom("balloon")
-        .selectAll()
-        .where("inspectionDocumentId", "=", copyFromId)
-        .where("companyId", "=", companyId)
-        .execute(),
-      trx
-        .selectFrom("inspectionDocumentParameter")
-        .selectAll()
-        .where("inspectionDocumentId", "=", copyFromId)
-        .where("companyId", "=", companyId)
-        .execute()
-    ]);
-
-    // One insert gives every copy the same createdAt, which loses the order:
-    // each copy is a microsecond after the one before, in the source's order.
-    const orderOf = (feature: (typeof features)[number]) => ({
-      createdAt: feature.createdAtText,
-      label: feature.label,
-      id: feature.id
+    await copyInspectionDocumentContents(trx, {
+      fromId: copyFromId,
+      toId: planId!,
+      companyId,
+      userId
     });
-    const ordered = [...features].sort((a, b) =>
-      compareInspectionFeatures(orderOf(a), orderOf(b))
-    );
-    const featureIds = await newIds(trx, "ift", ordered.length);
-    const featureIdMap = new Map(
-      ordered.map((feature, index) => [feature.id, featureIds[index]!])
-    );
-    if (ordered.length > 0) {
-      await trx
-        .insertInto("inspectionFeature")
-        .values(
-          ordered.map(
-            (
-              {
-                id,
-                createdAt,
-                createdAtText,
-                updatedAt,
-                updatedBy,
-                createdBy,
-                ...rest
-              },
-              index
-            ) => ({
-              ...rest,
-              id: featureIdMap.get(id)!,
-              inspectionDocumentId: planId!,
-              companyId,
-              createdBy: userId,
-              createdAt: sql<string>`now() + ${index}::int * interval '1 microsecond'`
-            })
-          )
-        )
-        .execute();
-    }
-
-    const balloonIds = await newIds(trx, "bbn", balloons.length);
-    if (balloons.length > 0) {
-      await trx
-        .insertInto("balloon")
-        .values(
-          balloons.map(
-            (
-              { id, createdAt, updatedAt, updatedBy, createdBy, ...rest },
-              index
-            ) => ({
-              ...rest,
-              id: balloonIds[index]!,
-              inspectionDocumentId: planId!,
-              // A balloon belongs to its characteristic, copied above.
-              inspectionFeatureId: featureIdMap.get(rest.inspectionFeatureId)!,
-              companyId,
-              createdBy: userId
-            })
-          )
-        )
-        .execute();
-    }
-
-    const parameterIds = await newIds(trx, "idp", parameters.length);
-    if (parameters.length > 0) {
-      await trx
-        .insertInto("inspectionDocumentParameter")
-        .values(
-          parameters.map(
-            (
-              { id, createdAt, updatedAt, updatedBy, createdBy, ...rest },
-              index
-            ) => ({
-              ...rest,
-              id: parameterIds[index]!,
-              inspectionDocumentId: planId!,
-              companyId,
-              createdBy: userId
-            })
-          )
-        )
-        .execute();
-    }
 
     return { id: planId!, version };
+  });
+}
+
+/**
+ * Replaces everything a Draft inspection plan version holds with a copy of
+ * the version `copyFromId`, in one transaction: the drawing or model, default
+ * sampling rule and work instruction on the plan row, and the
+ * characteristics, balloons and parameters. The plan keeps its name, part,
+ * version and status, and shares the drawing file and the model with the
+ * version it copied. Both rows are locked, in id order, so two copies that
+ * name each other run one after the other.
+ *
+ * Refused, with nothing written, when the plan is not a Draft, when a lot was
+ * inspected against it (its characteristics hold the lot's readings), and
+ * when another plan of its part already holds the copied model
+ * (`inspectionDocument_part_model_key`).
+ *
+ * `replacedStoragePath` is the drawing the plan held before, only when no
+ * plan holds that file any more, so the caller never removes a PDF another
+ * plan still shows.
+ */
+export async function copyIntoInspectionDocument(
+  db: Kysely<KyselyDatabase>,
+  args: { id: string; copyFromId: string; companyId: string; userId: string }
+): Promise<
+  | { ok: true; replacedStoragePath: string | null }
+  | {
+      ok: false;
+      reason:
+        | "same"
+        | "notFound"
+        | "sourceNotFound"
+        | "inspected"
+        | "modelTaken";
+    }
+  | { ok: false; reason: "locked"; status: string }
+> {
+  const { id, copyFromId, companyId, userId } = args;
+  // Copied from itself, the plan would be emptied before it was read.
+  if (id === copyFromId) return { ok: false, reason: "same" };
+  return withTransaction(db, async (trx) => {
+    const plans = await trx
+      .selectFrom("inspectionDocument")
+      .selectAll()
+      .where("id", "in", [id, copyFromId])
+      .where("companyId", "=", companyId)
+      .orderBy("id")
+      .forUpdate()
+      .execute();
+    const target = plans.find((plan) => plan.id === id);
+    const source = plans.find((plan) => plan.id === copyFromId);
+    if (!target) return { ok: false, reason: "notFound" } as const;
+    if (!source) return { ok: false, reason: "sourceNotFound" } as const;
+    if (target.status !== "Draft") {
+      return { ok: false, reason: "locked", status: target.status } as const;
+    }
+
+    // A Draft can be on a receipt or an operation, so it can have lots. The
+    // row lock above conflicts with the key-share lock a new lot's foreign
+    // key takes, so no lot can name the plan before its characteristics go.
+    const inspected = await trx
+      .selectFrom("inspection")
+      .select("id")
+      .where("inspectionDocumentId", "=", id)
+      .where("companyId", "=", companyId)
+      .limit(1)
+      .executeTakeFirst();
+    if (inspected) return { ok: false, reason: "inspected" } as const;
+
+    // One plan per part and model. The plan's own first version may hold the
+    // model: its versions share it. Every copy of a model locks the plan it
+    // copies, above, so two of them run in turn and this holds until commit.
+    if (source.modelUploadId) {
+      const holder = await trx
+        .selectFrom("inspectionDocument")
+        .select("id")
+        .where("companyId", "=", companyId)
+        .where("partId", "=", target.partId)
+        .where("modelUploadId", "=", source.modelUploadId)
+        .where("rootInspectionDocumentId", "is", null)
+        .where("id", "!=", target.rootInspectionDocumentId ?? target.id)
+        .limit(1)
+        .executeTakeFirst();
+      if (holder) return { ok: false, reason: "modelTaken" } as const;
+    }
+
+    // The balloons go with their characteristics.
+    await trx
+      .deleteFrom("inspectionFeature")
+      .where("inspectionDocumentId", "=", id)
+      .where("companyId", "=", companyId)
+      .execute();
+    await trx
+      .deleteFrom("inspectionDocumentParameter")
+      .where("inspectionDocumentId", "=", id)
+      .where("companyId", "=", companyId)
+      .execute();
+
+    await trx
+      .updateTable("inspectionDocument")
+      .set({
+        ...pick(source, [...INSPECTION_DOCUMENT_COPIED_COLUMNS]),
+        updatedBy: userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("id", "=", id)
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Draft")
+      .returning("id")
+      // No row is a plan locked since the check above, which the row lock
+      // rules out: thrown, so the deletes above roll back with it.
+      .executeTakeFirstOrThrow();
+
+    await copyInspectionDocumentContents(trx, {
+      fromId: copyFromId,
+      toId: id,
+      companyId,
+      userId
+    });
+
+    const replaced = target.storagePath;
+    if (!replaced || replaced === source.storagePath) {
+      return { ok: true, replacedStoragePath: null } as const;
+    }
+    const shared = await trx
+      .selectFrom("inspectionDocument")
+      .select("id")
+      .where("storagePath", "=", replaced)
+      .where("companyId", "=", companyId)
+      .limit(1)
+      .executeTakeFirst();
+    return { ok: true, replacedStoragePath: shared ? null : replaced } as const;
   });
 }
 
