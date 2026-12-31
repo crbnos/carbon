@@ -156,6 +156,10 @@ import { ConnectionsTab } from "~/modules/settings/ui/Integrations/ConnectionsTa
 import { DimensionMapping } from "~/modules/settings/ui/Integrations/DimensionMapping";
 import type { IntegrationFormTab } from "~/modules/settings/ui/Integrations/IntegrationForm";
 import {
+  dimensionValueRowChanges,
+  taxCodeRowChanges
+} from "~/modules/settings/ui/Integrations/mapping-changes";
+import {
   MountNcSyncAction,
   MountNonConformances
 } from "~/modules/settings/ui/Integrations/MountNonConformances";
@@ -1237,7 +1241,8 @@ export async function action(args: ActionFunctionArgs) {
       const { api } = await authorize(args.request);
       return api.settings.saveAccountMappings({
         integrationId: input.params.id,
-        mappings: input.data.mappings
+        mappings: input.data.mappings,
+        clear: input.data.clear
       });
     }
     case "update-dimension-slots": {
@@ -1257,11 +1262,10 @@ export async function action(args: ActionFunctionArgs) {
         dimensionValueMappingUpsertValidator
       ).request(args, params);
       if ("invalid" in input) return input.invalid;
-      const { intent: _, ...mapping } = input.data;
       const { api } = await authorize(args.request);
       return api.settings.saveDimensionValueMappings({
         integrationId: input.params.id,
-        mappings: [mapping]
+        ...dimensionValueRowChanges(input.data)
       });
     }
     case "bulk-upsert-dimension-value-mappings": {
@@ -1281,26 +1285,10 @@ export async function action(args: ActionFunctionArgs) {
         params
       );
       if ("invalid" in input) return input.invalid;
-      const { taxCodeId } = input.data;
-      const mappings = [];
-      if (input.data.salesExternalId) {
-        mappings.push({
-          taxCodeId,
-          direction: "sales" as const,
-          externalId: input.data.salesExternalId
-        });
-      }
-      if (input.data.purchaseExternalId) {
-        mappings.push({
-          taxCodeId,
-          direction: "purchase" as const,
-          externalId: input.data.purchaseExternalId
-        });
-      }
       const { api } = await authorize(args.request);
       return api.settings.saveTaxCodeMappings({
         integrationId: input.params.id,
-        mappings
+        ...taxCodeRowChanges(input.data)
       });
     }
     case "bulk-upsert-tax-code-mappings": {
