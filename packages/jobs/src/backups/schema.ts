@@ -37,7 +37,10 @@ export const BACKUP_VERSION = 1;
  * `pushSubscription` holds a browser's push endpoint and its encryption keys:
  * a device credential that means nothing in another company, and being secret
  * keeps an in-place restore from bringing back signed-out browsers or wiping
- * the current ones. `integrationConnection`'s token lives in the vault, which
+ * the current ones. `invite` holds live codes mailed only to the invitee; a
+ * copy in another company's backup hands over an invite that is not theirs,
+ * and the target company's own live invites already stay put on restore.
+ * `integrationConnection`'s token lives in the vault, which
  * a backup never carries, under a name built from the company and the row id
  * (`get_connection_secret`); a restored row would read as an Active account
  * with no token behind it, so every step using it would fail.)
@@ -45,6 +48,7 @@ export const BACKUP_VERSION = 1;
 export const SECRET_TABLES = [
   "apiKey",
   "apiKeyRateLimit",
+  "invite",
   "tableChange",
   "companyIntegration",
   "integrationConnection",

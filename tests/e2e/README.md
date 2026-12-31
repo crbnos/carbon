@@ -32,7 +32,7 @@ To run them in CI for a pull request, comment `/e2e` (an owner, member or collab
 
 `serve.ts` starts images in place of the checkout's build when `CARBON_TEST_ERP_IMAGE` and `CARBON_TEST_MES_IMAGE` name them (`crbn test --e2e --erp-image … --mes-image …`). Run workflow with `images` on a commit of main runs the suite against the images Build images published for it.
 
-A worker's person signs up as anyone new does: the run's Inbucket gets the code (`mail.ts`). The session is good in both apps. Another instance signs the test user in by email alone (the `DEV_BYPASS_EMAIL` shortcut), which in a production build needs `CARBON_TEST_SIGN_IN=1` and works only where the apps and the database API are all on this machine.
+A worker's person signs up as anyone new does: the run's Inbucket gets the app's mail and Auth's (magic-link codes), read with `mail.ts`. The session is good in both apps. Another instance signs the test user in by email alone (the `DEV_BYPASS_EMAIL` shortcut), which in a production build needs `CARBON_TEST_SIGN_IN=1` and works only where the apps and the database API are all on this machine.
 
 A record fills its whole form: what the test does not say, it makes up with faker (`records/made-up.ts`). A run prints its seed; `CARBON_TEST_SEED=<seed>` makes up the same values again.
 
