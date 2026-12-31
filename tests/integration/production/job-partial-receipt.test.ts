@@ -872,6 +872,49 @@ test.for(["FIFO", "LIFO", "Average"] as const)(
   }
 );
 
+test.for(["FIFO", "LIFO", "Average"] as const)(
+  "a receipt at no cost keeps the last unit cost when earlier sales took stock below zero under %s",
+  async (method, { company }) => {
+    const periodId = await stampCutover(company);
+    const job = await openJob(company, 20, { serial: false });
+    const { jobId } = job;
+    await seedBatch(company, async (trx) => {
+      await trx
+        .updateTable("jobMaterial")
+        .set({ quantity: 0, estimatedQuantity: 0 })
+        .where("companyId", "=", company.companyId)
+        .where("id", "=", job.materialId)
+        .execute();
+      await trx
+        .updateTable("itemCost")
+        .set({ costingMethod: method, unitCost: 60 })
+        .where("companyId", "=", company.companyId)
+        .where("itemId", "=", company.assemblyId)
+        .execute();
+      await trx
+        .insertInto("itemLedger")
+        .values({
+          companyId: company.companyId,
+          itemId: company.assemblyId,
+          locationId: company.locationId,
+          quantity: -5,
+          entryType: "Negative Adjmt.",
+          postingDate: company.today,
+          createdBy: USER
+        })
+        .execute();
+    });
+    const { salesOrderId } = await orderOutput(company, job, 20);
+    await reportFinished(company, job, 15);
+    expect(await receive(company, { jobId, quantityComplete: 15 })).toBeOk();
+    // As after Complete and Reopen: no layer at zero, which the units that
+    // already left would use up, and no Average cost below zero.
+    expect((await valuation(company, job)).layers).toEqual([]);
+    expect(await outputCost(company)).toBe(60);
+    await shipOutput(company, salesOrderId, periodId, 15, 900);
+  }
+);
+
 describe("proportional job receipt cost", () => {
   async function setProportionalCost(as: TwoCompanies["as"], enabled: boolean) {
     const admin = as.employee({ "settings.production": "all" });
@@ -5057,6 +5100,37 @@ describe("posted job receipts survive production corrections", () => {
         quantityReceivedToInventory: 6
       });
       expect(await receivedQuantities(company, job.jobId)).toEqual([6]);
+    }
+  );
+
+  test.for(["Complete and Reopen", "an early receipt"])(
+    "MES Finish with no count on an added last operation receives the rest of the plan after %s",
+    async (first, { company }) => {
+      const job = await openJob(company, 10, { serial: false });
+      const { jobId } = job;
+      await reportFinished(company, job, 4);
+      if (first === "an early receipt") {
+        expect(await receive(company, { jobId, quantityComplete: 4 })).toBeOk();
+      } else {
+        expect(
+          await complete(company, { jobId, quantityComplete: 4 })
+        ).toBeOk();
+        expect(await reopenJob(contextOf(company), { jobId })).toBeOk();
+      }
+      const last = await addOperation(company, job, {
+        after: job.operationId,
+        quantity: 10
+      });
+      await reportFinished(company, job, 6);
+      expect(
+        (await finishOperation(company, { ...job, operationId: last })).error
+      ).toBeNull();
+      expect(await jobState(company, jobId)).toEqual({
+        status: "Completed",
+        quantityComplete: 10,
+        quantityReceivedToInventory: 10
+      });
+      expect(await receivedQuantities(company, jobId)).toEqual([4, 6]);
     }
   );
 

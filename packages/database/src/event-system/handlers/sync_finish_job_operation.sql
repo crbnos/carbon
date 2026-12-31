@@ -181,11 +181,6 @@ BEGIN
       RAISE EXCEPTION 'The final operations do not identify the serials for every completed unit';
     END IF;
 
-    -- A reopened job can have received more than the operations now show.
-    -- Apply that floor before either zero fallback. Neither the plan nor
-    -- an all-scrap outcome can replace an actual receipt.
-    v_quantity_complete := GREATEST(v_quantity_complete, COALESCE(v_quantity_received, 0));
-
     IF v_quantity_complete = 0 THEN
       -- The zero fallback exists for the quantity-less Finish flow (no
       -- productionQuantity ever recorded). When the job DID record scrap or
@@ -196,9 +191,13 @@ BEGIN
       FROM "jobOperation"
       WHERE "jobId" = p_new->>'jobId';
 
-      IF v_quantity_lost = 0 THEN
+      -- After a receipt, a report of zero at this operation is an outcome too.
+      IF v_quantity_lost = 0 AND NOT (v_quantity_received > 0 AND EXISTS (
+        SELECT 1 FROM "productionQuantity"
+        WHERE "jobOperationId" = p_new->>'id' AND "companyId" = p_new->>'companyId'
+      )) THEN
         v_quantity_complete := v_job_quantity;
-      ELSE
+      ELSIF COALESCE(v_quantity_received, 0) = 0 THEN
         -- Nothing to receive: close the job without posting Assembly Output.
         -- Materials were already consumed by the scrap/complete flows; WIP
         -- cost disposition for fully-scrapped jobs is a costing follow-up.
@@ -212,6 +211,10 @@ BEGIN
         RETURN;
       END IF;
     END IF;
+
+    -- A reopened job can have received more than its operations now show.
+    -- Neither the plan nor an all-scrap outcome can replace that receipt.
+    v_quantity_complete := GREATEST(v_quantity_complete, COALESCE(v_quantity_received, 0));
 
     PERFORM util.receive_job_output(
       p_job_id := p_new->>'jobId',

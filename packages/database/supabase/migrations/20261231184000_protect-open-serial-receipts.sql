@@ -1714,7 +1714,13 @@ BEGIN
   -- received after it. Without a layer, the units already received would be
   -- sold at the later units' cost. Once a job has a layer, so do the rest of
   -- its receipts. A prior quantity alone can come from an uncosted receipt.
-  IF v_accumulated_wip_cost = 0 AND p_complete_job AND NOT EXISTS (
+  -- With stock below zero, the units it owes already left at the last unit
+  -- cost. They would use up a layer at zero, and Average would price the item
+  -- below zero, so that receipt opens none either, as after a Complete.
+  IF v_accumulated_wip_cost = 0 AND (p_complete_job OR (
+    SELECT COALESCE(SUM(quantity), 0) FROM "itemLedger"
+    WHERE "itemId" = v_item_id AND "companyId" = p_company_id
+  ) < v_quantity_received_to_inventory) AND NOT EXISTS (
     SELECT 1 FROM "costLedger"
     WHERE "companyId" = p_company_id AND "itemId" = v_item_id
       AND "documentType" = 'Job Receipt' AND "documentId" = p_job_id

@@ -1557,6 +1557,21 @@ BEGIN
     RETURN;
   END IF;
 
+  -- A job completed in one go with no recorded cost opens no layer and leaves
+  -- the existing unit cost alone. A receipt on an open job always opens one,
+  -- even at zero: cost can still reach the job, and it belongs to the units
+  -- received after it. Without a layer, the units already received would be
+  -- sold at the later units' cost. Once a job has a layer, so do the rest of
+  -- its receipts. A prior quantity alone can come from an uncosted receipt.
+  IF v_accumulated_wip_cost = 0 AND p_complete_job AND NOT EXISTS (
+    SELECT 1 FROM "costLedger"
+    WHERE "companyId" = p_company_id AND "itemId" = v_item_id
+      AND "documentType" = 'Job Receipt' AND "documentId" = p_job_id
+      AND "itemLedgerType" = 'Output'
+  ) THEN
+    RETURN;
+  END IF;
+
   -- The locked job gives the plan still outstanding BEFORE this receipt.
   -- WIP already excludes earlier receipts and includes new material and labor.
   -- The last receipt (or any overrun) takes the full balance, including rounding.
@@ -1628,7 +1643,7 @@ BEGIN
           AND "companyId" = p_company_id;
       END IF;
 
-    ELSIF v_costing_method IN ('FIFO', 'LIFO') THEN
+    ELSIF v_costing_method IN ('FIFO', 'LIFO') AND v_accumulated_wip_cost > 0 THEN
       UPDATE "itemCost"
       SET "unitCost" = v_new_per_unit_cost
       WHERE "itemId" = v_item_id

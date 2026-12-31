@@ -1548,7 +1548,7 @@ BEGIN
           AND "companyId" = p_company_id;
       END IF;
 
-    ELSIF v_costing_method IN ('FIFO', 'LIFO') THEN
+    ELSIF v_costing_method IN ('FIFO', 'LIFO') AND v_accumulated_wip_cost > 0 THEN
       UPDATE "itemCost"
       SET "unitCost" = v_new_per_unit_cost
       WHERE "itemId" = v_item_id
