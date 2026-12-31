@@ -16,6 +16,7 @@
     "ci:migrations": "oxnode src/migrations.ts",
     "ci:deploy": "oxnode src/deploy.ts",
     "ci:assembler": "oxnode src/assembler.ts",
+    "ci:govcloud": "oxnode src/govcloud-deploy.ts",
     "ci:post-deploy": "oxnode src/post-deploy.ts",
     "test": "oxnode --test src/*.test.ts"
   },
