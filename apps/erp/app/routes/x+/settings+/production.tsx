@@ -126,6 +126,10 @@ const productionSettingsForm = z.discriminatedUnion("intent", [
     "requireTrackedMaterialsIssuedToggle",
     "requireTrackedMaterialsIssued"
   ),
+  settingsToggle(
+    "proportionalJobReceiptCostToggle",
+    "proportionalJobReceiptCost"
+  ),
   settingsToggle("requireNextJobToggle", "requireNextJob"),
   stepOrderPolicyValidator.extend({ intent: z.literal("stepOrderPolicy") }),
   settingsToggle("requirePauseReasonToggle", "requirePauseReason"),
@@ -353,6 +357,19 @@ export default function ProductionSettingsRoute() {
     [fetcher]
   );
 
+  const handleProportionalJobReceiptCostToggle = useCallback(
+    (checked: boolean) => {
+      fetcher.submit(
+        {
+          intent: "proportionalJobReceiptCostToggle",
+          enabled: String(checked)
+        },
+        { method: "POST" }
+      );
+    },
+    [fetcher]
+  );
+
   const handleAutoPickingListOnReleaseToggle = useCallback(
     (checked: boolean) => {
       fetcher.submit(
@@ -538,6 +555,16 @@ export default function ProductionSettingsRoute() {
                 help={t`When on, an operation can't be completed until every serial and batch part on it is issued. When off, operators see a warning but can still complete.`}
                 checked={requireTrackedMaterialsIssued}
                 onCheckedChange={handleRequireTrackedMaterialsIssuedToggle}
+                disabled={isToggling}
+              />
+
+              <Separator />
+
+              <SettingToggle
+                label={t`Allocate job costs proportionally`}
+                help={t`On an open job, Receive finished units moves a share of current WIP to inventory. For example, receiving 3 of 4 remaining units moves 75%. When off, each receipt moves all current WIP.`}
+                checked={companySettings.proportionalJobReceiptCost}
+                onCheckedChange={handleProportionalJobReceiptCostToggle}
                 disabled={isToggling}
               />
             </VStack>

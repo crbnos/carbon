@@ -56,6 +56,7 @@ import { getOverReceiptViolations } from "@carbon/utils/receiving";
 import { requireAffected } from "@carbon/utils/require-affected";
 import type { Violation } from "@carbon/utils/rules";
 import { parseDate } from "@internationalized/date";
+import { sql } from "kysely";
 import { z } from "zod";
 import { getItemReplenishment, itemRule } from "~/modules/items/items.service";
 import { getSupplierPartPricing } from "~/modules/items/items.utils";
@@ -2949,31 +2950,29 @@ export const assignShipmentLineEntity = defineServiceFn({
       return new RuleError({ message: "Batch has insufficient quantity" });
     }
 
-    const serviceRole = ctx.asSystem.supabase;
-    const updated = await serviceRole
-      .from("trackedEntity")
-      .update({
-        attributes: {
-          ...attributes,
-          "Shipment Line": shipmentLineId,
-          Shipment: shipmentId,
-          ...(input.trackingType === "serial"
-            ? { "Shipment Line Index": input.index }
-            : {})
-        } as NonNullable<Json>
+    // Merged into the stored attributes, here and in the clear below: the
+    // copy read above may predate another write, such as the mark an early
+    // job receipt leaves on its serials.
+    const slot = {
+      "Shipment Line": shipmentLineId,
+      Shipment: shipmentId,
+      ...(input.trackingType === "serial"
+        ? { "Shipment Line Index": input.index }
+        : {})
+    };
+    const db = ctx.asSystem.pg;
+    const updated = await db
+      .updateTable("trackedEntity")
+      .set({
+        attributes: sql`COALESCE("attributes", '{}'::jsonb) || ${JSON.stringify(slot)}::jsonb`
       })
-      .eq("id", trackedEntityId)
-      .eq("companyId", companyId)
+      .where("id", "=", trackedEntityId)
+      .where("companyId", "=", companyId)
       // Guards a concurrent status change: no row matched is a conflict.
-      .eq("status", entity.data.status)
-      .select("id");
-    if (updated.error) {
-      return new InternalError({
-        message: "Failed to assign the tracked entity",
-        cause: updated.error
-      });
-    }
-    if (!updated.data?.length) {
+      .where("status", "=", entity.data.status)
+      .returning("id")
+      .executeTakeFirst();
+    if (!updated) {
       return new ConflictError({
         message: `Tracked entity is no longer ${entity.data.status}`
       });
@@ -2981,34 +2980,22 @@ export const assignShipmentLineEntity = defineServiceFn({
 
     // Only now is the slot's previous entity cleared: for a batch any other
     // entity on the line, for a serial the one at this index.
-    let staleQuery = serviceRole
-      .from("trackedEntity")
-      .select("id, attributes")
-      .eq("companyId", companyId)
-      .eq("attributes ->> Shipment Line", shipmentLineId)
-      .neq("id", trackedEntityId);
+    let clearPrevious = db
+      .updateTable("trackedEntity")
+      .set({
+        attributes: sql`"attributes" - ARRAY['Shipment Line', 'Shipment', 'Shipment Line Index']`
+      })
+      .where("companyId", "=", companyId)
+      .where(sql<string>`"attributes"->>'Shipment Line'`, "=", shipmentLineId)
+      .where("id", "!=", trackedEntityId);
     if (input.trackingType === "serial") {
-      staleQuery = staleQuery.eq(
-        "attributes ->> Shipment Line Index",
+      clearPrevious = clearPrevious.where(
+        sql<string>`"attributes"->>'Shipment Line Index'`,
+        "=",
         String(input.index)
       );
     }
-    const stale = await staleQuery;
-    await Promise.all(
-      (stale.data ?? []).map((row) => {
-        const {
-          "Shipment Line": _line,
-          Shipment: _shipment,
-          "Shipment Line Index": _index,
-          ...cleaned
-        } = (row.attributes ?? {}) as Record<string, unknown>;
-        return serviceRole
-          .from("trackedEntity")
-          .update({ attributes: cleaned as NonNullable<Json> })
-          .eq("id", row.id)
-          .eq("companyId", companyId);
-      })
-    );
+    await clearPrevious.execute();
 
     return { trackedEntityId };
   }
@@ -7136,16 +7123,14 @@ export const updateTrackedEntityExpiry = defineServiceFn({
       id: input.trackedEntityId
     });
     if (owned) return owned;
-    return unwrap(
-      ctx,
-      await service.updateTrackedEntityExpiry(ctx.asCaller.supabase, {
-        trackedEntityId: input.trackedEntityId,
-        expirationDate: input.expirationDate || null,
-        reason: input.reason,
-        source: input.source,
-        userId: ctx.auditUserId
-      })
-    );
+    return service.updateTrackedEntityExpiry(ctx.asSystem.pg, {
+      trackedEntityId: input.trackedEntityId,
+      companyId: ctx.company.id,
+      expirationDate: input.expirationDate || null,
+      reason: input.reason,
+      source: input.source,
+      userId: ctx.auditUserId
+    });
   }
 });
 

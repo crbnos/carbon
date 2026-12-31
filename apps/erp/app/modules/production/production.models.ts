@@ -678,6 +678,19 @@ export const jobCompleteValidator = z.object({
   leftoverReceiveQuantity: zfd.numeric(z.number().min(0).optional())
 });
 
+/** The Receive finished units dialog. `quantityComplete` is what the action
+ * posts: the job's cumulative total after the receipt, as for a completion.
+ * `quantityToReceive` is the field the person fills, this receipt's part; the
+ * dialog derives the total from it and the action does not read it. */
+export const jobReceiveValidator = z.object({
+  expectedReceiptPreview: zfd.text(z.string().optional()),
+  expectedUnitIds: zfd.json(z.array(z.string()).optional()),
+  quantityComplete: zfd.numeric(z.number().min(0)),
+  quantityToReceive: zfd.numeric(z.number().min(0).optional()),
+  locationId: zfd.text(z.string().optional()),
+  storageUnitId: zfd.text(z.string().optional())
+});
+
 export const salesOrderToJobValidator = baseJobValidator
   .extend({
     quoteId: zfd.text(z.string().optional()),

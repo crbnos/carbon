@@ -94,6 +94,7 @@ import { toJson } from "@carbon/database/json";
 import type { AccountType } from "@carbon/database/ledger";
 import { accountTypeFromClass, isAccountClass } from "@carbon/database/ledger";
 import {
+  jobStatus,
   makeMethodStatus,
   quoteStatus,
   salesRfqStatus,
@@ -12538,6 +12539,7 @@ async function shippableJobUnits(
     companyId: string;
     jobMakeMethodId: string;
     locationId: string;
+    tracking: "Serial" | "Batch";
     limit?: number;
   }
 ) {
@@ -12547,6 +12549,12 @@ async function shippableJobUnits(
     .where("te.companyId", "=", args.companyId)
     .where(sql`te.attributes->>'Job Make Method'`, "=", args.jobMakeMethodId)
     .where("te.status", "in", shippableEntityStatuses("Sales Order"))
+    .$if(args.tracking === "Serial", (qb) =>
+      qb.where(sql<boolean>`NOT EXISTS (
+        SELECT 1 FROM util.job_receipt_holds held
+        WHERE held."companyId" = te."companyId" AND held."trackedEntityId" = te.id
+      )`)
+    )
     .where(
       sql<boolean>`(SELECT COALESCE(SUM(il.quantity), 0) FROM "itemLedger" il WHERE il."trackedEntityId" = te.id AND il."companyId" = ${args.companyId} AND il."locationId" = ${args.locationId} AND il."projectId" IS NULL) > 0`
     )
@@ -12581,6 +12589,7 @@ async function jobUnitsForShipment(
     companyId: args.companyId,
     jobMakeMethodId: jobMakeMethod.id,
     locationId: args.locationId,
+    tracking: args.tracking,
     limit: args.tracking === "Serial" ? args.quantity : 1
   });
   return units.map((unit) => unit.id);
@@ -12605,6 +12614,7 @@ async function addJobShipmentLine(
       status: string;
       productionQuantity: number | null;
       quantityComplete: number | null;
+      quantityReceivedToInventory: number | null;
       quantityShipped: number | null;
     };
     tracking: "Serial" | "Batch" | null;
@@ -12624,9 +12634,16 @@ async function addJobShipmentLine(
   }
 ) {
   const { companyId, userId, salesOrderLine } = args;
+  // A job still open after a receipt offers what it put in stock, not the
+  // output the floor has reported since. A tracked line picks its units below.
+  const received = args.job.quantityReceivedToInventory ?? 0;
+  const shippable =
+    !args.tracking && received > 0 && jobStatus.is("active", args.job.status)
+      ? received
+      : (args.job.quantityComplete ?? 0);
   const quantityToShip = Math.max(
     0,
-    (args.job.quantityComplete ?? 0) - (args.job.quantityShipped ?? 0)
+    shippable - (args.job.quantityShipped ?? 0)
   );
   const unitIds = args.tracking
     ? await jobUnitsForShipment(trx, {
@@ -17286,6 +17303,7 @@ export interface COGSResult {
   unitCost: number;
   totalCost: number;
   layersConsumed: CostLayer[];
+  identified?: { trackedEntityId: string; cost: number }[];
 }
 
 export async function calculateCOGS(
@@ -17424,6 +17442,7 @@ export async function calculateCOGS(
       return {
         unitCost: quantity > 0 ? relief.totalCost / quantity : 0,
         totalCost: relief.totalCost,
+        identified: relief.identified,
         layersConsumed: relief.layersConsumed.map((layer) => ({
           costLedgerId: layer.layerId,
           quantityConsumed: layer.quantity,
@@ -17436,6 +17455,46 @@ export async function calculateCOGS(
       throw new Error(`Unsupported costing method: ${costingMethod}`);
   }
 }
+
+/**
+ * How many of each item's units in common stock no open cost layer covers.
+ * Fewer than zero when stock was sold below zero: no layer held those units,
+ * and the receipts that followed opened layers for all of theirs.
+ */
+export async function unitsWithoutLayer(
+  trx: Transaction<DB>,
+  { companyId, itemIds }: { companyId: string; itemIds: string[] }
+): Promise<Map<string, number>> {
+  // One statement: a concurrent posting shows in both sums or in neither.
+  const rows = await trx
+    .with("layers", (db) =>
+      db
+        .selectFrom("costLedger")
+        .select("itemId")
+        .select((eb) => eb.fn.sum<number>("remainingQuantity").as("quantity"))
+        .where("companyId", "=", companyId)
+        .where("itemId", "in", itemIds)
+        .where("projectId", "is", null)
+        .where("remainingQuantity", ">", 0)
+        .where(isCostLayer)
+        .groupBy("itemId")
+    )
+    .selectFrom("itemLedger as stock")
+    .leftJoin("layers", "layers.itemId", "stock.itemId")
+    .select("stock.itemId")
+    .select(
+      sql<number>`sum(stock.quantity) - coalesce(max(layers.quantity), 0)`.as(
+        "quantity"
+      )
+    )
+    .where("stock.companyId", "=", companyId)
+    .where("stock.itemId", "in", itemIds)
+    .where("stock.projectId", "is", null)
+    .groupBy("stock.itemId")
+    .execute();
+  return new Map(rows.map((row) => [row.itemId, Number(row.quantity)]));
+}
+
 /**
  * Serializes every writer of one company's contract positions. A movement is
  * computed from the position as read, so two writers interleaving on one line
@@ -19015,7 +19074,15 @@ export type AverageCostChange = {
  */
 export async function applyAverageCostChanges(
   trx: Transaction<DB>,
-  { companyId, changes }: { companyId: string; changes: AverageCostChange[] }
+  {
+    companyId,
+    changes,
+    restorePostedValue = false
+  }: {
+    companyId: string;
+    changes: AverageCostChange[];
+    restorePostedValue?: boolean;
+  }
 ): Promise<void> {
   const byItem = new Map<string, { quantity: number; value: number }>();
   for (const change of changes) {
@@ -19055,15 +19122,21 @@ export async function applyAverageCostChanges(
   const updates = averageCosts.flatMap((row) => {
     const unitCost = Number(row.unitCost ?? 0);
     const change = byItem.get(row.itemId)!;
-    const next = round(
-      movingAverageUnitCost({
-        onHand: onHandByItem.get(row.itemId) ?? 0,
-        unitCost,
-        quantity: change.quantity,
-        value: change.value
-      })
-    );
-    return equals(next, unitCost) ? [] : [{ itemId: row.itemId, next }];
+    const average = movingAverageUnitCost({
+      onHand: onHandByItem.get(row.itemId) ?? 0,
+      unitCost,
+      quantity: change.quantity,
+      value: change.value
+    });
+    // A void restores a value already posted to the ledger. As on a job
+    // receipt, keep that quotient until relief rounds the amount. Rounding
+    // 2,000 / 15 here would leave 0.00005 behind on the next shipment.
+    const next = restorePostedValue ? average : round(average);
+    // Even a sub-tolerance rate change can alter the value of a large
+    // balance. Always write a restored rate from the original posting.
+    return !restorePostedValue && equals(next, unitCost)
+      ? []
+      : [{ itemId: row.itemId, next }];
   });
   if (updates.length === 0) return;
 

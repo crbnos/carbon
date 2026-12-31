@@ -126225,6 +126225,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.reschedulePullInLimitDays"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.proportionalJobReceiptCost"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -126632,6 +126635,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.reschedulePullInLimitDays"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.proportionalJobReceiptCost"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -126991,6 +126997,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.reschedulePullInLimitDays"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.proportionalJobReceiptCost"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -132459,6 +132468,77 @@ export default {
           }
         },
         tags: ["(rpc) users_with_verified_mfa"]
+      }
+    },
+    "/rpc/receive_finished_job_output": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_company_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_expected_preview: {
+                  format: "text",
+                  type: "string"
+                },
+                p_expected_unit_ids: {
+                  format: "text[]",
+                  items: {
+                    type: "string"
+                  },
+                  type: "array"
+                },
+                p_job_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_location_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_quantity_complete: {
+                  format: "numeric",
+                  type: "number"
+                },
+                p_storage_unit_id: {
+                  format: "text",
+                  type: "string"
+                },
+                p_user_id: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: [
+                "p_job_id",
+                "p_quantity_complete",
+                "p_company_id",
+                "p_user_id"
+              ],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) receive_finished_job_output"]
       }
     },
     "/rpc/rotate_webhook_signing_secret": {
@@ -141179,6 +141259,51 @@ export default {
           }
         },
         tags: ["(rpc) sync_verify_integration"]
+      }
+    },
+    "/rpc/check_received_job_item": {
+      post: {
+        parameters: [
+          {
+            in: "body",
+            name: "args",
+            required: true,
+            schema: {
+              properties: {
+                p_new: {
+                  format: "jsonb"
+                },
+                p_old: {
+                  format: "jsonb"
+                },
+                p_operation: {
+                  format: "text",
+                  type: "string"
+                },
+                p_table: {
+                  format: "text",
+                  type: "string"
+                }
+              },
+              required: ["p_table", "p_operation", "p_new", "p_old"],
+              type: "object"
+            }
+          },
+          {
+            $ref: "#/parameters/preferParams"
+          }
+        ],
+        produces: [
+          "application/json",
+          "application/vnd.pgrst.object+json;nulls=stripped",
+          "application/vnd.pgrst.object+json"
+        ],
+        responses: {
+          "200": {
+            description: "OK"
+          }
+        },
+        tags: ["(rpc) check_received_job_item"]
       }
     },
     "/rpc/complete_job_to_inventory_previewed": {
@@ -209478,7 +209603,8 @@ export default {
         "language",
         "dateFormat",
         "numberFormat",
-        "defaultInvoiceBcc"
+        "defaultInvoiceBcc",
+        "proportionalJobReceiptCost"
       ],
       properties: {
         id: {
@@ -210097,6 +210223,11 @@ export default {
           default: 14,
           format: "integer",
           type: "integer"
+        },
+        proportionalJobReceiptCost: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -278563,6 +278694,12 @@ export default {
     },
     "rowFilter.companySettings.reschedulePullInLimitDays": {
       name: "reschedulePullInLimitDays",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.proportionalJobReceiptCost": {
+      name: "proportionalJobReceiptCost",
       required: false,
       in: "query",
       type: "string"
