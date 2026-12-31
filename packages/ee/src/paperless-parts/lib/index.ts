@@ -6,6 +6,7 @@ import { PaperlessPartsClient } from "./client";
 
 export {
   createPartFromComponent,
+  finishedImportOf,
   getCarbonOrderStatus,
   getCustomerIdAndContactId,
   getCustomerLocationIds,
@@ -14,7 +15,10 @@ export {
   getOrderLocationId,
   getPaperlessPart,
   insertOrderLines,
-  insertQuoteLines
+  insertQuoteLines,
+  mapImportedDocument,
+  markImportFinished,
+  removeImportedDocument
 } from "./lib";
 export { OrderSchema } from "./schemas";
 

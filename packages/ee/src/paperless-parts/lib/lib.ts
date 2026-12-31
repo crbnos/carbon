@@ -37,6 +37,187 @@ import { calculatePromisedDate } from "./utils";
 
 const logger = getLogger("ee", "paperless-parts");
 
+/**
+ * A write an import needs did not save. The import stops, and the job removes
+ * the quote or sales order it was filling (`removeImportedDocument`), so no
+ * run reports success over a partial one.
+ * Files (thumbnails, supporting files, models) are not such writes: they are
+ * downloads from Paperless Parts, and a quote stands without them.
+ */
+class PaperlessImportError extends Error {
+  override name = "PaperlessImportError";
+}
+
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+/** Returns `result` when it carries no error, narrowed to its success
+ *  branch.
+ *
+ *  @throws PaperlessImportError saying `what` failed, with the database error
+ *  as its cause. */
+function orThrow<T extends { error: { message: string } | null }>(
+  result: T,
+  what: string
+): Extract<T, { error: null }> {
+  if (result.error) {
+    throw new PaperlessImportError(`${what}: ${result.error.message}`, {
+      cause: result.error
+    });
+  }
+  return result as Extract<T, { error: null }>;
+}
+
+/** The documents an import fills, by table: each is mapped to Paperless
+ *  Parts under its table name. */
+type ImportedDocument = "quote" | "salesOrder";
+
+/**
+ * Removes a quote or sales order an import could not finish, with its
+ * Paperless Parts mapping. The mapping has no foreign key to the document:
+ * left behind, it makes a replay report "already exists" for a document that
+ * is gone. The document goes first: if the mapping then fails to go, a replay
+ * finds it and stops, which is better than a replay importing a second copy
+ * beside a document left behind.
+ *
+ * @throws PaperlessImportError when either delete fails.
+ */
+export async function removeImportedDocument(
+  carbon: SupabaseClient<Database>,
+  {
+    table,
+    id,
+    companyId
+  }: { table: ImportedDocument; id: string; companyId: string }
+) {
+  orThrow(
+    await carbon.from(table).delete().eq("id", id).eq("companyId", companyId),
+    `Failed to remove the ${table}`
+  );
+  orThrow(
+    await carbon
+      .from("externalIntegrationMapping")
+      .delete()
+      .eq("entityType", table)
+      .eq("entityId", id)
+      .eq("integration", "paperlessId")
+      .eq("companyId", companyId),
+    `Failed to remove the ${table}'s Paperless Parts mapping`
+  );
+}
+
+/** How far an import of a document got, kept on its mapping. A mapping
+ *  written before this existed has none, and counts as finished. */
+type ImportProgress = "started" | "finished";
+
+/**
+ * Maps a quote or sales order the import just made to its Paperless Parts id,
+ * marked started. Written before the lines, so a replay finds it and does not
+ * import a second copy; `markImportFinished` marks it once the lines are in.
+ *
+ * @throws PaperlessImportError when the mapping does not save.
+ */
+export async function mapImportedDocument(
+  carbon: SupabaseClient<Database>,
+  args: {
+    table: ImportedDocument;
+    id: string;
+    externalId: string;
+    companyId: string;
+  }
+) {
+  orThrow(
+    await carbon.from("externalIntegrationMapping").insert({
+      entityType: args.table,
+      entityId: args.id,
+      integration: "paperlessId",
+      externalId: args.externalId,
+      companyId: args.companyId,
+      allowDuplicateExternalId: false,
+      metadata: { import: "started" satisfies ImportProgress }
+    }),
+    `Failed to map the ${args.table} to Paperless Parts`
+  );
+}
+
+/**
+ * Marks the import of a quote or sales order finished: every line is in.
+ *
+ * @throws PaperlessImportError when the mapping is not updated.
+ */
+export async function markImportFinished(
+  carbon: SupabaseClient<Database>,
+  {
+    table,
+    id,
+    companyId
+  }: { table: ImportedDocument; id: string; companyId: string }
+) {
+  orThrow(
+    await carbon
+      .from("externalIntegrationMapping")
+      .update({ metadata: { import: "finished" satisfies ImportProgress } })
+      .eq("entityType", table)
+      .eq("entityId", id)
+      .eq("integration", "paperlessId")
+      .eq("companyId", companyId)
+      .select("id")
+      .single(),
+    `Failed to mark the ${table}'s import finished`
+  );
+}
+
+/**
+ * The quote or sales order a finished import of `externalId` made, or null
+ * when there is none and the caller should import it. What an unfinished
+ * import left (one stopped part way, or whose removal failed) is removed
+ * first: a mapping alone is no proof the import finished. Imports run one per
+ * company at a time, so a started mapping is never another run's work.
+ *
+ * @throws PaperlessImportError when a read or a removal fails.
+ */
+export async function finishedImportOf(
+  carbon: SupabaseClient<Database>,
+  {
+    table,
+    externalId,
+    companyId
+  }: { table: ImportedDocument; externalId: string; companyId: string }
+): Promise<string | null> {
+  const mapping = orThrow(
+    await carbon
+      .from("externalIntegrationMapping")
+      .select("entityId, metadata")
+      .eq("entityType", table)
+      .eq("integration", "paperlessId")
+      .eq("externalId", externalId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    `Failed to read the ${table}'s Paperless Parts mapping`
+  ).data;
+  if (!mapping) return null;
+
+  const document = orThrow(
+    await carbon
+      .from(table)
+      .select("id")
+      .eq("id", mapping.entityId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    `Failed to read the mapped ${table}`
+  ).data;
+  const progress = (mapping.metadata as { import?: ImportProgress } | null)
+    ?.import;
+  if (document && progress !== "started") return document.id;
+
+  await removeImportedDocument(carbon, {
+    table,
+    id: mapping.entityId,
+    companyId
+  });
+  return null;
+}
+
 async function lookupEntityByPaperlessId(
   carbon: SupabaseClient<Database>,
   entityType: string,
@@ -63,21 +244,41 @@ async function createPaperlessMapping(
   externalId: string,
   companyId: string
 ): Promise<void> {
-  await getCarbonServiceRole()
-    .from("externalIntegrationMapping")
-    .delete()
-    .eq("entityType", entityType)
-    .eq("entityId", entityId)
-    .eq("integration", integration);
+  orThrow(
+    await getCarbonServiceRole()
+      .from("externalIntegrationMapping")
+      .delete()
+      .eq("entityType", entityType)
+      .eq("entityId", entityId)
+      .eq("integration", integration)
+      // A part's entityId is its readableId, which other companies share.
+      .eq("companyId", companyId),
+    `Failed to clear the ${entityType} mapping`
+  );
+  // The external id moves to this entity. A row left on another one (an item
+  // deleted in Carbon keeps its mapping) would break the unique external id.
+  orThrow(
+    await getCarbonServiceRole()
+      .from("externalIntegrationMapping")
+      .delete()
+      .eq("entityType", entityType)
+      .eq("integration", integration)
+      .eq("externalId", String(externalId))
+      .eq("companyId", companyId),
+    `Failed to clear the ${entityType} mapping of ${externalId}`
+  );
 
-  await carbon.from("externalIntegrationMapping").insert({
-    entityType,
-    entityId,
-    integration,
-    externalId: String(externalId),
-    companyId,
-    allowDuplicateExternalId: false
-  });
+  orThrow(
+    await carbon.from("externalIntegrationMapping").insert({
+      entityType,
+      entityId,
+      integration,
+      externalId: String(externalId),
+      companyId,
+      allowDuplicateExternalId: false
+    }),
+    `Failed to map the ${entityType} to Paperless Parts`
+  );
 }
 
 /**
@@ -430,7 +631,10 @@ async function determineMaterialProperties(
   const { grades, dimensions, finishes, types, forms, substance } =
     materialProperties;
 
-  const { output: object } = await generateText({
+  // An AI failure is no match, as in determineMaterialSubstance: the import
+  // goes on without the material rather than failing on OpenAI. Reading the
+  // output can throw too (NoOutputGeneratedError on an empty response).
+  const object = await generateText({
     model: openai(openAiCategorizationModel),
     output: Output.object({ schema: materialPropertiesSchema }),
     prompt: `
@@ -467,7 +671,15 @@ async function determineMaterialProperties(
     Select the properties that best match the material information provided. Consider material type, grade, and common industry terminology.
     `,
     temperature: 0.2
-  });
+  })
+    .then((generated) => generated.output)
+    .catch((error: unknown) => {
+      logger.error("Failed to determine material properties using AI", {
+        error
+      });
+      return null;
+    });
+  if (!object) return null;
 
   if (object.confidence < 0.5) {
     return null;
@@ -576,6 +788,13 @@ export async function getMaterialProperties(
   }
 }
 
+/**
+ * Finds or creates the material a laser, plasma or waterjet component is cut
+ * from, with how much of it one part uses. Null when the component is cut by
+ * another process, or the material cannot be identified (AI included).
+ *
+ * @throws PaperlessImportError when a read or write of the material fails.
+ */
 export async function getOrCreateMaterial(
   carbon: SupabaseClient<Database>,
   args: {
@@ -679,7 +898,22 @@ export async function getOrCreateMaterial(
       materialQuery = materialQuery.is("materialTypeId", null);
     }
 
-    const materialResult = await materialQuery.single();
+    // The material's id includes its form, so match the form too. Without
+    // it two materials can match, and treating that as "none" made a second
+    // item collide with the existing one.
+    if (materialPropertiesResult?.formId) {
+      materialQuery = materialQuery.eq(
+        "materialFormId",
+        materialPropertiesResult.formId
+      );
+    } else {
+      materialQuery = materialQuery.is("materialFormId", null);
+    }
+
+    const materialResult = orThrow(
+      await materialQuery.limit(1).maybeSingle(),
+      "Failed to look up the material"
+    );
 
     if (materialResult.data) {
       const item = await carbon
@@ -688,13 +922,14 @@ export async function getOrCreateMaterial(
         .eq("companyId", args.companyId)
         .eq("readableId", materialResult.data.id);
 
-      if (item.error || !item.data?.length) {
-        logger.error("Failed to find item {readableId}", {
-          readableId: materialResult.data.id,
-          error: item.error
-        });
-
-        return null;
+      orThrow(
+        item,
+        `Failed to read the item of material ${materialResult.data.id}`
+      );
+      if (!item.data?.length) {
+        throw new PaperlessImportError(
+          `Material ${materialResult.data.id} has no item`
+        );
       }
 
       return {
@@ -737,10 +972,10 @@ export async function getOrCreateMaterial(
         .select("id, unitOfMeasureCode")
         .single();
 
-      if (itemInsert.error) {
-        logger.error("Failed to insert item", { error: itemInsert.error });
-        return null;
-      }
+      const createdItem = orThrow(
+        itemInsert,
+        `Failed to create material item ${readableId}`
+      ).data;
 
       const materialData = {
         id: readableId,
@@ -761,15 +996,25 @@ export async function getOrCreateMaterial(
         .single();
 
       if (materialInsert.error) {
-        logger.error("Failed to insert material", {
-          error: materialInsert.error
-        });
-        return null;
+        // The item is new and nothing uses it yet: remove it, so the next
+        // import makes the material again rather than finding half of it.
+        const removed = await carbon
+          .from("item")
+          .delete()
+          .eq("id", createdItem.id)
+          .eq("companyId", args.companyId);
+        if (removed.error) {
+          logger.error("Failed to remove material item {readableId}", {
+            readableId,
+            error: removed.error
+          });
+        }
+        orThrow(materialInsert, `Failed to create material ${readableId}`);
       }
 
       return {
-        itemId: itemInsert.data.id,
-        unitOfMeasureCode: itemInsert.data.unitOfMeasureCode ?? "EA",
+        itemId: createdItem.id,
+        unitOfMeasureCode: createdItem.unitOfMeasureCode ?? "EA",
         quantity
       };
     }
@@ -2038,7 +2283,12 @@ async function downloadAndUploadThumbnail(
 }
 
 /**
- * Create new item and part from Paperless Parts component data
+ * Create new item and part from Paperless Parts component data. A part left
+ * half made is removed before the error is thrown, so the next import makes
+ * it again.
+ *
+ * @throws PaperlessImportError when a write of the part, its child parts or
+ * its bill of materials fails.
  */
 export async function createPartFromComponent(
   carbon: SupabaseClient<Database>,
@@ -2174,50 +2424,51 @@ export async function createPartFromComponent(
       const childComponent = index.get(childRef.child_id);
       if (!childComponent) continue;
 
-      try {
-        const { itemId: childItemId } = await getOrCreatePart(carbon, {
-          companyId,
-          createdBy,
-          component: childComponent as any,
-          componentsIndex: index,
-          defaultMethodType,
-          defaultTrackingType,
-          billOfProcessBlackList
-        });
+      // A child that cannot be made fails the parent too: a parent without
+      // it would be reused later with a bill of materials missing a line.
+      const { itemId: childItemId } = await getOrCreatePart(carbon, {
+        companyId,
+        createdBy,
+        component: childComponent as any,
+        componentsIndex: index,
+        defaultMethodType,
+        defaultTrackingType,
+        billOfProcessBlackList
+      });
 
-        const childIsPurchased =
-          (childComponent as any)?.obtain_method === "purchased";
-        const methodType = childIsPurchased
-          ? "Purchase to Order"
-          : "Make to Order";
+      const childIsPurchased =
+        (childComponent as any)?.obtain_method === "purchased";
+      const methodType = childIsPurchased
+        ? "Purchase to Order"
+        : "Make to Order";
 
-        let materialMakeMethodId: string | undefined;
-        if (methodType === "Make to Order") {
-          const materialMakeMethod = await carbon
-            .from("makeMethod")
-            .select("id")
-            .eq("itemId", childItemId)
-            .single();
-          materialMakeMethodId = materialMakeMethod.data?.id;
-        }
-
-        materials.push({
-          itemId: childItemId,
-          itemType: "Part",
-          methodType: methodType ?? "Pull from Inventory",
-          materialMakeMethodId,
-          quantity:
-            childRef.quantity ?? (childComponent as any)?.innate_quantity ?? 1,
-          companyId,
-          createdBy,
-          unitOfMeasureCode: "EA"
-        });
-      } catch (err) {
-        logger.error("Failed to add child component as method material", {
-          childRef,
-          error: err
-        });
+      let materialMakeMethodId: string | undefined;
+      if (methodType === "Make to Order") {
+        // A made part keeps one make method per version: link the active one.
+        const materialMakeMethod = await carbon
+          .from("activeMakeMethods")
+          .select("id")
+          .eq("itemId", childItemId)
+          .eq("companyId", companyId)
+          .maybeSingle();
+        materialMakeMethodId =
+          orThrow(
+            materialMakeMethod,
+            "Failed to read the child part's make method"
+          ).data?.id ?? undefined;
       }
+
+      materials.push({
+        itemId: childItemId,
+        itemType: "Part",
+        methodType: methodType ?? "Pull from Inventory",
+        materialMakeMethodId,
+        quantity:
+          childRef.quantity ?? (childComponent as any)?.innate_quantity ?? 1,
+        companyId,
+        createdBy,
+        unitOfMeasureCode: "EA"
+      });
     }
   }
 
@@ -2268,24 +2519,19 @@ export async function createPartFromComponent(
           unitCost
         });
 
-        const itemCostUpdate = await carbon
-          .from("itemCost")
-          .update({
-            unitCost
-          })
-          .eq("itemId", existingItem.data.id)
-          .eq("companyId", companyId)
-          .single();
-
-        if (itemCostUpdate.error) {
-          logger.error("Failed to update itemCost for existing {partId}", {
-            partId,
-            error: itemCostUpdate.error
-          });
-          // Don't throw here, just log the error and continue
-        } else {
-          logger.info("Updated itemCost for an existing part", { partId });
-        }
+        orThrow(
+          await carbon
+            .from("itemCost")
+            .update({
+              unitCost
+            })
+            .eq("itemId", existingItem.data.id)
+            .eq("companyId", companyId)
+            .select("itemId")
+            .single(),
+          `Failed to update the cost of ${partId}`
+        );
+        logger.info("Updated itemCost for an existing part", { partId });
       }
     }
 
@@ -2308,19 +2554,87 @@ export async function createPartFromComponent(
       defaultMethodType: isPurchased ? "Purchase to Order" : "Make to Order",
       itemTrackingType: "Non-Inventory",
       unitOfMeasureCode: "EA",
-      active: true,
+      // Inactive until fillCreatedPart finishes: an item picker hides it, so
+      // nobody puts a half-made part on an order a rollback would cascade.
+      active: false,
       companyId,
       createdBy
     })
     .select("id")
     .single();
 
-  if (itemInsert.error) {
-    logger.error("Failed to create item", { error: itemInsert.error });
-    throw new Error(`Failed to create item: ${itemInsert.error.message}`);
+  const itemId = orThrow(itemInsert, `Failed to create item ${partId}`).data.id;
+
+  try {
+    await fillCreatedPart(carbon, {
+      itemId,
+      partId,
+      companyId,
+      createdBy,
+      isPurchased,
+      component,
+      operations,
+      materials
+    });
+    orThrow(
+      await carbon
+        .from("item")
+        .update({ active: true })
+        .eq("id", itemId)
+        .eq("companyId", companyId)
+        .select("id")
+        .single(),
+      `Failed to activate part ${partId}`
+    );
+  } catch (error) {
+    // A part left half made would be found by the next import and reused as
+    // it is: remove it, so that import makes it again.
+    const leftover = await removeCreatedPart(carbon, { itemId, companyId });
+    if (leftover) {
+      throw new PaperlessImportError(
+        `${errorText(error)}; removing the half-made part ${partId} also failed: ${leftover}`,
+        { cause: error }
+      );
+    }
+    throw error;
   }
 
-  const itemId = itemInsert.data.id;
+  return { itemId, partId };
+}
+
+/** Everything a new part gets after its item: its mappings, cost, thumbnail,
+ *  part record, operations and bill of materials. Throws on a write that does
+ *  not save; the thumbnail is a download and only logs. */
+async function fillCreatedPart(
+  carbon: SupabaseClient<Database>,
+  args: {
+    itemId: string;
+    partId: string;
+    companyId: string;
+    createdBy: string;
+    isPurchased: boolean;
+    component: Parameters<typeof createPartFromComponent>[1]["component"];
+    operations: Omit<
+      Database["public"]["Tables"]["methodOperation"]["Insert"],
+      "makeMethodId"
+    >[];
+    materials: Omit<
+      Database["public"]["Tables"]["methodMaterial"]["Insert"],
+      "makeMethodId"
+    >[];
+  }
+) {
+  const {
+    itemId,
+    partId,
+    companyId,
+    createdBy,
+    isPurchased,
+    component,
+    operations,
+    materials
+  } = args;
+  const partUuid = String(component.part_uuid);
 
   // Create the mapping for the new item
   await createPaperlessMapping(
@@ -2328,7 +2642,7 @@ export async function createPartFromComponent(
     "item",
     itemId,
     "paperlessPartsId",
-    String(component.part_uuid),
+    partUuid,
     companyId
   );
 
@@ -2344,25 +2658,19 @@ export async function createPartFromComponent(
         unitCost
       });
 
-      const itemCostUpdate = await carbon
-        .from("itemCost")
-        .update({
-          unitCost
-        })
-        .eq("itemId", itemId)
-        .eq("companyId", companyId)
-        .select("itemId")
-        .single();
-
-      if (itemCostUpdate.error) {
-        logger.error("Failed to update itemCost for {partId}", {
-          partId,
-          error: itemCostUpdate.error
-        });
-        // Don't throw here, just log the error and continue
-      } else {
-        logger.info("Updated itemCost", { partId });
-      }
+      orThrow(
+        await carbon
+          .from("itemCost")
+          .update({
+            unitCost
+          })
+          .eq("itemId", itemId)
+          .eq("companyId", companyId)
+          .select("itemId")
+          .single(),
+        `Failed to update the cost of ${partId}`
+      );
+      logger.info("Updated itemCost", { partId });
     }
   }
 
@@ -2392,11 +2700,14 @@ export async function createPartFromComponent(
   }
 
   // Create the part record (always), and only fetch makeMethod for non-purchased items
-  const partInsert = await carbon.from("part").upsert({
-    id: partId,
-    companyId,
-    createdBy
-  });
+  orThrow(
+    await carbon.from("part").upsert({
+      id: partId,
+      companyId,
+      createdBy
+    }),
+    `Failed to create part ${partId}`
+  );
 
   // Create the mapping for the part
   await createPaperlessMapping(
@@ -2404,65 +2715,90 @@ export async function createPartFromComponent(
     "part",
     partId,
     "paperlessPartsId",
-    String(component.part_uuid),
+    partUuid,
     companyId
   );
 
-  let makeMethod: { data?: { id: string } | null; error?: any } = {
-    data: null
-  };
-  if (!isPurchased) {
-    makeMethod = await carbon
+  if (isPurchased) return;
+
+  // The item's insert made its make method.
+  const makeMethodId = orThrow(
+    await carbon
       .from("makeMethod")
       .select("id")
       .eq("itemId", itemId)
-      .single();
-  }
+      .eq("companyId", companyId)
+      .single(),
+    `Failed to read the make method of ${partId}`
+  ).data.id;
 
-  if (partInsert.error) {
-    logger.error("Failed to create part", { error: partInsert.error });
-  }
-  if (makeMethod.error) {
-    logger.error("Failed to create make method", { error: makeMethod.error });
-  }
-
-  const makeMethodId = makeMethod.data?.id;
-
-  if (makeMethodId) {
-    if (operations.length) {
-      const operationInsert = await carbon.from("methodOperation").insert(
+  if (operations.length) {
+    orThrow(
+      await carbon.from("methodOperation").insert(
         operations.map((operation) => ({
           ...operation,
           makeMethodId
         }))
-      );
-      if (operationInsert.error) {
-        logger.error("Failed to create method operations", {
-          error: operationInsert.error
-        });
-      }
-    }
+      ),
+      `Failed to create the operations of ${partId}`
+    );
+  }
 
-    if (materials.length) {
-      const materialInsert = await carbon.from("methodMaterial").insert(
+  if (materials.length) {
+    orThrow(
+      await carbon.from("methodMaterial").insert(
         materials.map((material) => ({
           ...material,
           makeMethodId
         }))
-      );
-      if (materialInsert.error) {
-        logger.error("Failed to create method materials", {
-          error: materialInsert.error
-        });
-      }
-    }
+      ),
+      `Failed to create the bill of materials of ${partId}`
+    );
   }
+}
 
-  return { itemId, partId };
+/**
+ * Removes a part this import made and could not finish: its item (the make
+ * method, operations, bill of materials and costs go with it) and the item's
+ * mapping. Left behind, the mapping would point at nothing and block the next
+ * import's own mapping (its externalId is unique). The part record and its
+ * mapping stay: the next import upserts the one and replaces the other.
+ * The item is still inactive, so no item picker offered it, and the job runs
+ * one import per company at a time (its concurrency key), so no other import
+ * can have put it on a line the delete would cascade away. Both deletes are
+ * tried, each whatever the other did.
+ *
+ * @returns what failed, or null when both deletes went through.
+ */
+async function removeCreatedPart(
+  carbon: SupabaseClient<Database>,
+  { itemId, companyId }: { itemId: string; companyId: string }
+): Promise<string | null> {
+  const results = await Promise.all([
+    carbon
+      .from("externalIntegrationMapping")
+      .delete()
+      .eq("entityType", "item")
+      .eq("entityId", itemId)
+      .eq("companyId", companyId),
+    carbon.from("item").delete().eq("id", itemId).eq("companyId", companyId)
+  ]);
+  const failures = results.flatMap(({ error }) =>
+    error ? [error.message] : []
+  );
+  if (failures.length === 0) return null;
+  logger.error("Failed to remove a part the import could not finish", {
+    itemId,
+    failures
+  });
+  return failures.join("; ");
 }
 
 /**
  * Get or create part from Paperless Parts component
+ *
+ * @throws PaperlessImportError when the part cannot be created or its cost
+ * updated; Error when the component has no part_uuid.
  */
 export async function getOrCreatePart(
   carbon: SupabaseClient<Database>,
@@ -2547,30 +2883,21 @@ export async function getOrCreatePart(
           { partId: existingPart.partId, unitCost }
         );
 
-        const itemCostUpdate = await carbon
-          .from("itemCost")
-          .update({
-            unitCost
-          })
-          .eq("itemId", existingPart.itemId)
-          .eq("companyId", companyId)
-          .select("itemId")
-          .single();
-
-        if (itemCostUpdate.error) {
-          logger.error(
-            "Failed to update itemCost for existing (external ID) {existingPartPartId}",
-            {
-              existingPartPartId: existingPart.partId,
-              error: itemCostUpdate.error
-            }
-          );
-          // Don't throw here, just log the error and continue
-        } else {
-          logger.info("Updated itemCost for an existing part (external ID)", {
-            partId: existingPart.partId
-          });
-        }
+        orThrow(
+          await carbon
+            .from("itemCost")
+            .update({
+              unitCost
+            })
+            .eq("itemId", existingPart.itemId)
+            .eq("companyId", companyId)
+            .select("itemId")
+            .single(),
+          `Failed to update the cost of ${existingPart.partId}`
+        );
+        logger.info("Updated itemCost for an existing part (external ID)", {
+          partId: existingPart.partId
+        });
       }
     }
 
@@ -2592,6 +2919,11 @@ async function getOrCreateProcess(
   let operationName = operation.name;
   if (operation.name?.startsWith(servicePrefix)) {
     operationName = operation.name.substring(servicePrefix.length);
+  }
+  // An operation with no name has no process to be: it is skipped.
+  if (!operationName) {
+    logger.warning("Skipping an operation with no name", { operation });
+    return null;
   }
   const process = await carbon
     .from("process")
@@ -2618,15 +2950,16 @@ async function getOrCreateProcess(
     .select("id, processType")
     .single();
 
-  if (processInsert.error) {
-    logger.error("Failed to create process", { error: processInsert.error });
-    return null;
-  }
-  return processInsert.data ?? null;
+  return orThrow(processInsert, `Failed to create process ${operationName}`)
+    .data;
 }
 
 /**
- * Insert sales order lines from Paperless Parts order items
+ * Insert sales order lines from Paperless Parts order items. Supporting files
+ * are best-effort; any other failure stops the import.
+ *
+ * @throws PaperlessImportError when a part, a line or the order's dates fail
+ * to save. The caller removes the sales order (`removeImportedDocument`).
  */
 export async function insertOrderLines(
   carbon: SupabaseClient<Database>,
@@ -2687,13 +3020,7 @@ export async function insertOrderLines(
           .insert(commentLine)
           .select("id")
           .single();
-
-        if (result.error) {
-          logger.error("Failed to insert comment line", {
-            error: result.error
-          });
-          continue;
-        }
+        orThrow(result, "Failed to insert a comment line");
 
         insertedLinesCount++;
       }
@@ -2716,161 +3043,149 @@ export async function insertOrderLines(
     );
 
     // Process only root components for sales order lines
+    // A component that fails throws out of the import: the job removes the
+    // sales order rather than keep it without that line.
     for (const component of rootComponents) {
-      try {
-        const { itemId } = await getOrCreatePart(carbon, {
+      const { itemId } = await getOrCreatePart(carbon, {
+        companyId,
+        createdBy,
+        component: component as any,
+        componentsIndex,
+        defaultMethodType,
+        defaultTrackingType,
+        billOfProcessBlackList
+      });
+
+      const leadTime = orderItem.lead_days ?? 7;
+      const updateLeadTime = await carbon
+        .from("itemReplenishment")
+        .update({
+          leadTime
+        })
+        .eq("itemId", itemId)
+        .eq("companyId", companyId)
+        .select("itemId")
+        .single();
+      orThrow(updateLeadTime, "Failed to update the part's lead time");
+
+      const promisedDate = calculatePromisedDate(leadTime, holidays.data ?? []);
+
+      // Update max promised date if this one is later
+      if (
+        !maxPromisedDate ||
+        (promisedDate && promisedDate > maxPromisedDate)
+      ) {
+        maxPromisedDate = promisedDate;
+      }
+
+      const saleQuantity =
+        component.deliver_quantity || orderItem.quantity || 1;
+      const unitPrice = orderItem.unit_price
+        ? parseFloat(orderItem.unit_price)
+        : 0;
+      const addOnCost = orderItem.add_on_fees
+        ? parseFloat(String(orderItem.add_on_fees))
+        : 0;
+
+      const salesOrderLine: Database["public"]["Tables"]["salesOrderLine"]["Insert"] =
+        {
+          salesOrderId,
+          salesOrderLineType: "Part",
+          itemId,
+          locationId,
+          unitOfMeasureCode: "EA",
+          description: component.description || orderItem.description,
+          saleQuantity,
+          unitPrice,
+          addOnCost,
           companyId,
           createdBy,
-          component: component as any,
-          componentsIndex,
-          defaultMethodType,
-          defaultTrackingType,
-          billOfProcessBlackList
-        });
-
-        const leadTime = orderItem.lead_days ?? 7;
-        const updateLeadTime = await carbon
-          .from("itemReplenishment")
-          .update({
-            leadTime
-          })
-          .eq("itemId", itemId);
-
-        if (updateLeadTime.error) {
-          logger.error("Failed to update lead time", {
-            error: updateLeadTime.error
-          });
-        }
-
-        const promisedDate = calculatePromisedDate(
-          leadTime,
-          holidays.data ?? []
-        );
-
-        // Update max promised date if this one is later
-        if (
-          !maxPromisedDate ||
-          (promisedDate && promisedDate > maxPromisedDate)
-        ) {
-          maxPromisedDate = promisedDate;
-        }
-
-        const saleQuantity =
-          component.deliver_quantity || orderItem.quantity || 1;
-        const unitPrice = orderItem.unit_price
-          ? parseFloat(orderItem.unit_price)
-          : 0;
-        const addOnCost = orderItem.add_on_fees
-          ? parseFloat(String(orderItem.add_on_fees))
-          : 0;
-
-        const salesOrderLine: Database["public"]["Tables"]["salesOrderLine"]["Insert"] =
-          {
-            salesOrderId,
-            salesOrderLineType: "Part",
-            itemId,
-            locationId,
-            unitOfMeasureCode: "EA",
-            description: component.description || orderItem.description,
-            saleQuantity,
-            unitPrice,
-            addOnCost,
-            companyId,
-            createdBy,
-            quantitySent: component.deliver_quantity,
-            promisedDate:
-              (promisedDate ?? orderItem.ships_on)
-                ? new Date(promisedDate ?? orderItem.ships_on!).toISOString()
-                : null,
-            internalNotes: orderItem.private_notes
-              ? TiptapText(orderItem.private_notes, {
-                  format: "text"
-                }).toDocument()
+          quantitySent: component.deliver_quantity,
+          promisedDate:
+            (promisedDate ?? orderItem.ships_on)
+              ? new Date(promisedDate ?? orderItem.ships_on!).toISOString()
               : null,
-            externalNotes: orderItem.public_notes
-              ? TiptapText(orderItem.public_notes, {
-                  format: "text"
-                }).toDocument()
-              : null
-          };
+          internalNotes: orderItem.private_notes
+            ? TiptapText(orderItem.private_notes, {
+                format: "text"
+              }).toDocument()
+            : null,
+          externalNotes: orderItem.public_notes
+            ? TiptapText(orderItem.public_notes, {
+                format: "text"
+              }).toDocument()
+            : null
+        };
 
-        // Insert the line first to get the line ID
-        const lineResult = await carbon
-          .from("salesOrderLine")
-          .insert(salesOrderLine)
-          .select("id")
-          .single();
+      // Insert the line first to get the line ID
+      const lineResult = await carbon
+        .from("salesOrderLine")
+        .insert(salesOrderLine)
+        .select("id")
+        .single();
+      const lineId = orThrow(
+        lineResult,
+        `Failed to insert the sales order line of ${component.part_uuid}`
+      ).data.id;
+      insertedLinesCount++;
 
-        if (lineResult.error) {
-          logger.error(
-            "Failed to insert sales order line for component {componentPart_uuid}",
-            { componentPart_uuid: component.part_uuid, error: lineResult.error }
-          );
-          continue;
-        }
-
-        const lineId = lineResult.data.id;
-        insertedLinesCount++;
-
-        // Now process supporting files with the actual line ID
-        if (!orderItem.export_controlled) {
-          try {
-            let supportingFiles = [
-              {
-                filename: orderItem.filename,
-                url: component.part_url
-              }
-            ];
-
-            if (component.supporting_files) {
-              const validSupportingFiles = (
-                component.supporting_files as unknown as Array<{
-                  filename?: string;
-                  url?: string;
-                }>
-              ).filter((file): file is { filename: string; url: string } =>
-                Boolean(file.filename && file.url)
-              );
-              supportingFiles.push(...validSupportingFiles);
+      // Now process supporting files with the actual line ID
+      if (!orderItem.export_controlled) {
+        try {
+          let supportingFiles = [
+            {
+              filename: orderItem.filename,
+              url: component.part_url
             }
-            const supportingFilesArray = supportingFiles.filter(
-              (file): file is { filename: string; url: string } =>
-                Boolean(file.filename && file.url)
-            );
+          ];
 
-            await processSupportingFiles(carbon, {
-              supportingFiles: supportingFilesArray,
-              companyId,
-              itemId,
-              lineId, // Use the actual line ID
-              sourceDocumentType: "Sales Order",
-              sourceDocumentId: salesOrderId,
-              createdBy
-            });
-          } catch (error) {
-            logger.error("Failed to process supporting files for component", {
-              partUuid: component.part_uuid,
-              error
-            });
-            // Continue processing instead of failing the entire order
+          if (component.supporting_files) {
+            const validSupportingFiles = (
+              component.supporting_files as unknown as Array<{
+                filename?: string;
+                url?: string;
+              }>
+            ).filter((file): file is { filename: string; url: string } =>
+              Boolean(file.filename && file.url)
+            );
+            supportingFiles.push(...validSupportingFiles);
           }
+          const supportingFilesArray = supportingFiles.filter(
+            (file): file is { filename: string; url: string } =>
+              Boolean(file.filename && file.url)
+          );
+
+          await processSupportingFiles(carbon, {
+            supportingFiles: supportingFilesArray,
+            companyId,
+            itemId,
+            lineId, // Use the actual line ID
+            sourceDocumentType: "Sales Order",
+            sourceDocumentId: salesOrderId,
+            createdBy
+          });
+        } catch (error) {
+          logger.error("Failed to process supporting files for component", {
+            partUuid: component.part_uuid,
+            error
+          });
+          // Files are downloads: the order stands without them.
         }
-      } catch (error) {
-        logger.error("Failed to process component", {
-          partUuid: component.part_uuid,
-          error
-        });
-        // Continue with other components instead of failing the entire order
-        continue;
       }
     }
   }
 
   if (maxPromisedDate) {
-    await carbon
-      .from("salesOrderShipment")
-      .update({ receiptPromisedDate: maxPromisedDate })
-      .eq("id", salesOrderId);
+    orThrow(
+      await carbon
+        .from("salesOrderShipment")
+        .update({ receiptPromisedDate: maxPromisedDate })
+        .eq("id", salesOrderId)
+        .eq("companyId", companyId)
+        .select("id")
+        .single(),
+      "Failed to set the order's promised date"
+    );
   }
 
   if (insertedLinesCount === 0) {
@@ -2880,7 +3195,11 @@ export async function insertOrderLines(
 }
 
 /**
- * Insert quote lines from Paperless Parts quote items
+ * Insert quote lines from Paperless Parts quote items. Supporting files are
+ * best-effort; any other failure stops the import.
+ *
+ * @throws PaperlessImportError when a part, line, price, operation or material
+ * fails to save. The caller removes the quote (`removeImportedDocument`).
  */
 export async function insertQuoteLines(
   carbon: SupabaseClient<Database>,
@@ -2912,12 +3231,11 @@ export async function insertQuoteLines(
   }
 
   // Fetch work centers for the company to calculate operation rates
-  const workCentersResult = await carbon
-    .from("workCenters")
-    .select("*")
-    .eq("companyId", companyId);
-
-  const workCenters = workCentersResult.data;
+  // Read once: without them every operation would be priced at no rate.
+  const workCenters = orThrow(
+    await carbon.from("workCenters").select("*").eq("companyId", companyId),
+    "Failed to read the work centers"
+  ).data;
 
   /**
    * Get labor and overhead rates for an operation based on its process.
@@ -3002,492 +3320,449 @@ export async function insertQuoteLines(
       (c: any) => c.is_root_component === true || !c.parent_ids?.length
     );
 
+    // A component that fails throws out of the import: the job removes the
+    // quote rather than keep it without that line.
     for (const component of rootComponents) {
-      try {
-        const { itemId } = await getOrCreatePart(carbon, {
-          companyId,
-          createdBy,
-          component: component as any,
-          componentsIndex: componentsIndex as any,
-          defaultMethodType,
-          defaultTrackingType,
-          billOfProcessBlackList
-        });
+      const { itemId } = await getOrCreatePart(carbon, {
+        companyId,
+        createdBy,
+        component: component as any,
+        componentsIndex: componentsIndex as any,
+        defaultMethodType,
+        defaultTrackingType,
+        billOfProcessBlackList
+      });
 
-        // Extract quantities array from component
-        const quantities =
-          component.quantities?.map((q) => q.quantity ?? 1) ?? [];
+      // Extract quantities array from component
+      const quantities =
+        component.quantities?.map((q) => q.quantity ?? 1) ?? [];
 
-        // Determine method type
-        const isPurchased =
-          (component as any).obtain_method === "purchased" ||
-          component.type === "purchased" ||
-          component.process?.name === "Purchased Components";
-        const rootMethodType = isPurchased
-          ? "Purchase to Order"
-          : "Make to Order";
+      // Determine method type
+      const isPurchased =
+        (component as any).obtain_method === "purchased" ||
+        component.type === "purchased" ||
+        component.process?.name === "Purchased Components";
+      const rootMethodType = isPurchased
+        ? "Purchase to Order"
+        : "Make to Order";
 
-        // Insert quote line
-        const quoteLine: Database["public"]["Tables"]["quoteLine"]["Insert"] = {
-          quoteId,
-          itemId,
-          description: component.description || component.part_name || "",
-          methodType: rootMethodType,
-          quantity: quantities.length > 0 ? quantities : null,
-          unitOfMeasureCode: "EA",
-          status: "Not Started",
-          locationId,
-          companyId,
-          createdBy,
-          internalNotes: quoteItem.private_notes
-            ? TiptapText(quoteItem.private_notes, {
-                format: "text"
-              }).toDocument()
-            : null,
-          externalNotes: quoteItem.public_notes
-            ? TiptapText(quoteItem.public_notes, {
-                format: "text"
-              }).toDocument()
-            : null
-        };
+      // Insert quote line
+      const quoteLine: Database["public"]["Tables"]["quoteLine"]["Insert"] = {
+        quoteId,
+        itemId,
+        description: component.description || component.part_name || "",
+        methodType: rootMethodType,
+        quantity: quantities.length > 0 ? quantities : null,
+        unitOfMeasureCode: "EA",
+        status: "Not Started",
+        locationId,
+        companyId,
+        createdBy,
+        internalNotes: quoteItem.private_notes
+          ? TiptapText(quoteItem.private_notes, {
+              format: "text"
+            }).toDocument()
+          : null,
+        externalNotes: quoteItem.public_notes
+          ? TiptapText(quoteItem.public_notes, {
+              format: "text"
+            }).toDocument()
+          : null
+      };
 
-        const lineResult = await carbon
-          .from("quoteLine")
-          .insert(quoteLine)
+      const lineResult = await carbon
+        .from("quoteLine")
+        .insert(quoteLine)
+        .select("id")
+        .single();
+      const quoteLineId = orThrow(
+        lineResult,
+        `Failed to insert the quote line of ${component.part_uuid}`
+      ).data.id;
+      insertedLinesCount++;
+
+      // Insert quote line prices for each quantity break
+      if (component.quantities?.length) {
+        const quoteLinePrices: Database["public"]["Tables"]["quoteLinePrice"]["Insert"][] =
+          component.quantities.map((qp) => ({
+            quoteId,
+            quoteLineId,
+            companyId,
+            quantity: qp.quantity ?? 1,
+            unitPrice: qp.unit_price ?? 0,
+            leadTime: qp.lead_time ?? 0,
+            discountPercent: 0,
+            // Paperless is the pricing source of truth for imported quotes —
+            // mark the price manual so no Carbon recalc ever overwrites it.
+            priceSource: "manual",
+            createdBy
+          }));
+
+        const priceResult = await carbon
+          .from("quoteLinePrice")
+          .insert(quoteLinePrices);
+        orThrow(
+          priceResult,
+          `Failed to insert the prices of ${component.part_uuid}`
+        );
+      }
+
+      // For Make items, get the auto-created quoteMakeMethod and add materials/operations
+      if (rootMethodType === "Make to Order") {
+        // The line's insert made it; without it the line would lose its
+        // operations and materials.
+        const makeMethodResult = await carbon
+          .from("quoteMakeMethod")
           .select("id")
+          .eq("quoteLineId", quoteLineId)
+          .is("parentMaterialId", null)
           .single();
+        const rootQuoteMakeMethodId = orThrow(
+          makeMethodResult,
+          `Failed to read the make method of the quote line of ${component.part_uuid}`
+        ).data.id;
 
-        if (lineResult.error) {
-          logger.error(
-            "Failed to insert quote line for component {componentPart_uuid}",
-            { componentPart_uuid: component.part_uuid, error: lineResult.error }
-          );
-          continue;
-        }
+        // Recursive function to traverse component tree and add operations/materials
+        async function traverseComponent(
+          comp: QuoteComponent,
+          quoteMakeMethodId: string
+        ) {
+          let materialOrder = 1;
 
-        const quoteLineId = lineResult.data.id;
-        insertedLinesCount++;
+          // 1. Insert quote operations from shop_operations FIRST
+          if (
+            Array.isArray(comp.shop_operations) &&
+            comp.shop_operations.length > 0
+          ) {
+            let operationOrder = 1;
 
-        // Insert quote line prices for each quantity break
-        if (component.quantities?.length) {
-          const quoteLinePrices: Database["public"]["Tables"]["quoteLinePrice"]["Insert"][] =
-            component.quantities.map((qp) => ({
-              quoteId,
-              quoteLineId,
-              companyId,
-              quantity: qp.quantity ?? 1,
-              unitPrice: qp.unit_price ?? 0,
-              leadTime: qp.lead_time ?? 0,
-              discountPercent: 0,
-              // Paperless is the pricing source of truth for imported quotes —
-              // mark the price manual so no Carbon recalc ever overwrites it.
-              priceSource: "manual",
-              createdBy
-            }));
+            for (const operation of comp.shop_operations) {
+              if (operation.category !== "operation") continue;
 
-          const priceResult = await carbon
-            .from("quoteLinePrice")
-            .insert(quoteLinePrices);
+              const operationName =
+                operation.operation_definition_name ?? operation.name;
 
-          if (priceResult.error) {
-            logger.error(
-              "Failed to insert quote line prices for component {componentPart_uuid}",
-              {
-                componentPart_uuid: component.part_uuid,
-                error: priceResult.error
+              // Check blacklist
+              if (operationName && billOfProcessBlackList.length > 0) {
+                const isBlacklisted = billOfProcessBlackList.some((bl) =>
+                  operationName.toLowerCase().includes(bl.toLowerCase())
+                );
+                if (isBlacklisted) continue;
               }
-            );
+
+              // Get or create process
+              const process = await getOrCreateProcess(
+                carbon,
+                operation,
+                companyId,
+                createdBy
+              );
+              if (!process) continue;
+
+              // Get labor and overhead rates for this operation
+              const operationRates = getOperationRates(process.id);
+
+              const quoteOperation: Database["public"]["Tables"]["quoteOperation"]["Insert"] =
+                {
+                  quoteId,
+                  quoteLineId,
+                  quoteMakeMethodId,
+                  processId: process.id,
+                  order: operation.position ?? operationOrder++,
+                  operationType: process.processType,
+                  description: operationName ?? `Operation ${operationOrder}`,
+                  setupTime: (operation.setup_time ?? 0) * 60,
+                  setupUnit: "Total Minutes",
+                  laborTime: 0,
+                  laborUnit: "Minutes/Piece",
+                  machineTime: (operation.runtime ?? 0) * 60,
+                  machineUnit: "Minutes/Piece",
+                  laborRate: operationRates.laborRate,
+                  overheadRate: operationRates.overheadRate,
+                  machineRate: operationRates.machineRate,
+                  workInstruction: operation.notes
+                    ? TiptapText(operation.notes, {
+                        format: "text"
+                      }).toDocument()
+                    : {},
+                  companyId,
+                  createdBy
+                };
+
+              const opResult = await carbon
+                .from("quoteOperation")
+                .insert(quoteOperation);
+              orThrow(
+                opResult,
+                `Failed to insert quote operation ${operationName}`
+              );
+            }
           }
-        }
 
-        // For Make items, get the auto-created quoteMakeMethod and add materials/operations
-        if (rootMethodType === "Make to Order") {
-          const makeMethodResult = await carbon
-            .from("quoteMakeMethod")
-            .select("id")
-            .eq("quoteLineId", quoteLineId)
-            .is("parentMaterialId", null)
-            .single();
+          // 2. Insert raw material from component.material (always Buy/Pick, no child quoteMakeMethod)
+          if (comp.material?.display_name || comp.material?.name) {
+            const materialResult = await getOrCreateMaterial(carbon, {
+              input: comp as any,
+              createdBy,
+              companyId,
+              defaultMethodType,
+              defaultTrackingType
+            });
 
-          const rootQuoteMakeMethodId = makeMethodResult.data?.id;
+            if (materialResult) {
+              const materialItemResult = await carbon
+                .from("item")
+                .select("readableId, name")
+                .eq("id", materialResult.itemId)
+                .single();
 
-          if (rootQuoteMakeMethodId) {
-            // Recursive function to traverse component tree and add operations/materials
-            async function traverseComponent(
-              comp: QuoteComponent,
-              quoteMakeMethodId: string
-            ) {
-              let materialOrder = 1;
+              const quoteMaterial: Database["public"]["Tables"]["quoteMaterial"]["Insert"] =
+                {
+                  quoteId,
+                  quoteLineId,
+                  quoteMakeMethodId,
+                  itemId: materialResult.itemId,
+                  itemType: "Material",
+                  methodType: defaultMethodType,
+                  description:
+                    materialItemResult.data?.name ??
+                    comp.material?.display_name ??
+                    comp.material?.name ??
+                    "",
+                  quantity: materialResult.quantity,
+                  unitCost: 0,
+                  unitOfMeasureCode: materialResult.unitOfMeasureCode,
+                  order: materialOrder++,
+                  companyId,
+                  createdBy
+                };
 
-              // 1. Insert quote operations from shop_operations FIRST
-              if (
-                Array.isArray(comp.shop_operations) &&
-                comp.shop_operations.length > 0
-              ) {
-                let operationOrder = 1;
+              orThrow(
+                await carbon.from("quoteMaterial").insert(quoteMaterial),
+                `Failed to insert the material of ${comp.part_uuid}`
+              );
+            }
+          }
 
-                for (const operation of comp.shop_operations) {
-                  if (operation.category !== "operation") continue;
+          // 3. Process child components - separate into Make vs non-Make
+          if (Array.isArray(comp.children) && comp.children.length > 0) {
+            const madeChildren: {
+              childRef: ComponentChild;
+              childComponent: QuoteComponent;
+              childItemId: string;
+            }[] = [];
+            const pickedOrBoughtChildren: {
+              childRef: ComponentChild;
+              childComponent: QuoteComponent;
+              childItemId: string;
+            }[] = [];
 
-                  const operationName =
-                    operation.operation_definition_name ?? operation.name;
+            // First pass: categorize children
+            for (const childRef of comp.children) {
+              if (!childRef?.child_id) continue;
+              const childComponent = componentsIndex.get(childRef.child_id);
+              if (!childComponent) continue;
 
-                  // Check blacklist
-                  if (operationName && billOfProcessBlackList.length > 0) {
-                    const isBlacklisted = billOfProcessBlackList.some((bl) =>
-                      operationName.toLowerCase().includes(bl.toLowerCase())
-                    );
-                    if (isBlacklisted) continue;
-                  }
+              const { itemId: childItemId } = await getOrCreatePart(carbon, {
+                companyId,
+                createdBy,
+                component: childComponent as any,
+                componentsIndex: componentsIndex as any,
+                defaultMethodType,
+                defaultTrackingType,
+                billOfProcessBlackList
+              });
 
-                  // Get or create process
-                  const process = await getOrCreateProcess(
-                    carbon,
-                    operation,
+              const childMethodType =
+                (childComponent as any)?.obtain_method === "purchased" ||
+                (childComponent as any)?.type === "purchased"
+                  ? "Purchase to Order"
+                  : "Make to Order";
+
+              if (childMethodType === "Make to Order") {
+                madeChildren.push({
+                  childRef,
+                  childComponent,
+                  childItemId
+                });
+              } else {
+                pickedOrBoughtChildren.push({
+                  childRef,
+                  childComponent,
+                  childItemId
+                });
+              }
+            }
+
+            // 4. Insert "Make" materials first - a trigger will create quoteMakeMethod for each
+            if (madeChildren.length > 0) {
+              const madeMaterialInserts: Database["public"]["Tables"]["quoteMaterial"]["Insert"][] =
+                [];
+
+              for (const { childComponent, childItemId } of madeChildren) {
+                const childItemResult = await carbon
+                  .from("item")
+                  .select("readableId, name")
+                  .eq("id", childItemId)
+                  .single();
+
+                madeMaterialInserts.push({
+                  quoteId,
+                  quoteLineId,
+                  quoteMakeMethodId,
+                  itemId: childItemId,
+                  itemType: "Part",
+                  methodType: "Make to Order",
+                  description:
+                    childItemResult.data?.name ??
+                    (childComponent as any).description ??
+                    "",
+                  quantity:
+                    madeChildren.find((c) => c.childItemId === childItemId)
+                      ?.childRef.quantity ??
+                    (childComponent as any)?.innate_quantity ??
+                    1,
+                  unitCost: 0,
+                  unitOfMeasureCode: "EA",
+                  order: materialOrder++,
+                  companyId,
+                  createdBy
+                });
+              }
+
+              const madeMaterialResult = orThrow(
+                await carbon
+                  .from("quoteMaterial")
+                  .insert(madeMaterialInserts)
+                  .select("id"),
+                `Failed to insert the made materials of ${comp.part_uuid}`
+              );
+              // Query for auto-created quoteMakeMethod records
+              const childQuoteMakeMethods = orThrow(
+                await carbon
+                  .from("quoteMakeMethod")
+                  .select("id, parentMaterialId")
+                  .in(
+                    "parentMaterialId",
+                    madeMaterialResult.data.map((m) => m.id)
+                  ),
+                `Failed to read the make methods of the made materials of ${comp.part_uuid}`
+              );
+
+              // Create mapping from parentMaterialId to quoteMakeMethodId
+              const materialIdToQuoteMakeMethodId: Record<string, string> = {};
+              for (const qmm of childQuoteMakeMethods.data) {
+                if (qmm.parentMaterialId && qmm.id) {
+                  materialIdToQuoteMakeMethodId[qmm.parentMaterialId] = qmm.id;
+                }
+              }
+
+              // Recursively process each "Make" child
+              for (const [
+                index,
+                { childComponent }
+              ] of madeChildren.entries()) {
+                const materialId = madeMaterialResult.data[index]?.id;
+                const childQuoteMakeMethodId = materialId
+                  ? materialIdToQuoteMakeMethodId[materialId]
+                  : null;
+
+                if (!childQuoteMakeMethodId) {
+                  throw new PaperlessImportError(
+                    `A made material of ${comp.part_uuid} has no make method`
+                  );
+                }
+                await traverseComponent(childComponent, childQuoteMakeMethodId);
+              }
+            }
+
+            // 5. Insert non-Make (Buy/Pick) materials
+            if (pickedOrBoughtChildren.length > 0) {
+              for (const {
+                childRef,
+                childComponent,
+                childItemId
+              } of pickedOrBoughtChildren) {
+                const childItemResult = await carbon
+                  .from("item")
+                  .select("readableId, name")
+                  .eq("id", childItemId)
+                  .single();
+
+                const childMaterial: Database["public"]["Tables"]["quoteMaterial"]["Insert"] =
+                  {
+                    quoteId,
+                    quoteLineId,
+                    quoteMakeMethodId,
+                    itemId: childItemId,
+                    itemType: "Part",
+                    methodType: "Pull from Inventory",
+                    description:
+                      childItemResult.data?.name ??
+                      (childComponent as any).description ??
+                      "",
+                    quantity:
+                      childRef.quantity ??
+                      (childComponent as any)?.innate_quantity ??
+                      1,
+                    unitCost: 0,
+                    unitOfMeasureCode: "EA",
+                    order: materialOrder++,
                     companyId,
                     createdBy
-                  );
-                  if (!process) continue;
+                  };
 
-                  // Get labor and overhead rates for this operation
-                  const operationRates = getOperationRates(process.id);
-
-                  const quoteOperation: Database["public"]["Tables"]["quoteOperation"]["Insert"] =
-                    {
-                      quoteId,
-                      quoteLineId,
-                      quoteMakeMethodId,
-                      processId: process.id,
-                      order: operation.position ?? operationOrder++,
-                      operationType: process.processType,
-                      description:
-                        operationName ?? `Operation ${operationOrder}`,
-                      setupTime: (operation.setup_time ?? 0) * 60,
-                      setupUnit: "Total Minutes",
-                      laborTime: 0,
-                      laborUnit: "Minutes/Piece",
-                      machineTime: (operation.runtime ?? 0) * 60,
-                      machineUnit: "Minutes/Piece",
-                      laborRate: operationRates.laborRate,
-                      overheadRate: operationRates.overheadRate,
-                      machineRate: operationRates.machineRate,
-                      workInstruction: operation.notes
-                        ? TiptapText(operation.notes, {
-                            format: "text"
-                          }).toDocument()
-                        : {},
-                      companyId,
-                      createdBy
-                    };
-
-                  const opResult = await carbon
-                    .from("quoteOperation")
-                    .insert(quoteOperation);
-
-                  if (opResult.error) {
-                    logger.error(
-                      "Failed to insert quote operation {operationName}",
-                      { operationName, error: opResult.error }
-                    );
-                  }
-                }
-              }
-
-              // 2. Insert raw material from component.material (always Buy/Pick, no child quoteMakeMethod)
-              if (comp.material?.display_name || comp.material?.name) {
-                try {
-                  const materialResult = await getOrCreateMaterial(carbon, {
-                    input: comp as any,
-                    createdBy,
-                    companyId,
-                    defaultMethodType,
-                    defaultTrackingType
-                  });
-
-                  if (materialResult) {
-                    const materialItemResult = await carbon
-                      .from("item")
-                      .select("readableId, name")
-                      .eq("id", materialResult.itemId)
-                      .single();
-
-                    const quoteMaterial: Database["public"]["Tables"]["quoteMaterial"]["Insert"] =
-                      {
-                        quoteId,
-                        quoteLineId,
-                        quoteMakeMethodId,
-                        itemId: materialResult.itemId,
-                        itemType: "Material",
-                        methodType: defaultMethodType,
-                        description:
-                          materialItemResult.data?.name ??
-                          comp.material?.display_name ??
-                          comp.material?.name ??
-                          "",
-                        quantity: materialResult.quantity,
-                        unitCost: 0,
-                        unitOfMeasureCode: materialResult.unitOfMeasureCode,
-                        order: materialOrder++,
-                        companyId,
-                        createdBy
-                      };
-
-                    await carbon.from("quoteMaterial").insert(quoteMaterial);
-                  }
-                } catch (error) {
-                  logger.error(
-                    "Failed to create quote material for component",
-                    {
-                      partUuid: comp.part_uuid,
-                      error
-                    }
-                  );
-                }
-              }
-
-              // 3. Process child components - separate into Make vs non-Make
-              if (Array.isArray(comp.children) && comp.children.length > 0) {
-                const madeChildren: {
-                  childRef: ComponentChild;
-                  childComponent: QuoteComponent;
-                  childItemId: string;
-                }[] = [];
-                const pickedOrBoughtChildren: {
-                  childRef: ComponentChild;
-                  childComponent: QuoteComponent;
-                  childItemId: string;
-                }[] = [];
-
-                // First pass: categorize children
-                for (const childRef of comp.children) {
-                  if (!childRef?.child_id) continue;
-                  const childComponent = componentsIndex.get(childRef.child_id);
-                  if (!childComponent) continue;
-
-                  try {
-                    const { itemId: childItemId } = await getOrCreatePart(
-                      carbon,
-                      {
-                        companyId,
-                        createdBy,
-                        component: childComponent as any,
-                        componentsIndex: componentsIndex as any,
-                        defaultMethodType,
-                        defaultTrackingType,
-                        billOfProcessBlackList
-                      }
-                    );
-
-                    const childMethodType =
-                      (childComponent as any)?.obtain_method === "purchased" ||
-                      (childComponent as any)?.type === "purchased"
-                        ? "Purchase to Order"
-                        : "Make to Order";
-
-                    if (childMethodType === "Make to Order") {
-                      madeChildren.push({
-                        childRef,
-                        childComponent,
-                        childItemId
-                      });
-                    } else {
-                      pickedOrBoughtChildren.push({
-                        childRef,
-                        childComponent,
-                        childItemId
-                      });
-                    }
-                  } catch (err) {
-                    logger.error(
-                      "Failed to get or create part for child component",
-                      {
-                        childRef,
-                        error: err
-                      }
-                    );
-                  }
-                }
-
-                // 4. Insert "Make" materials first - a trigger will create quoteMakeMethod for each
-                if (madeChildren.length > 0) {
-                  const madeMaterialInserts: Database["public"]["Tables"]["quoteMaterial"]["Insert"][] =
-                    [];
-
-                  for (const { childComponent, childItemId } of madeChildren) {
-                    const childItemResult = await carbon
-                      .from("item")
-                      .select("readableId, name")
-                      .eq("id", childItemId)
-                      .single();
-
-                    madeMaterialInserts.push({
-                      quoteId,
-                      quoteLineId,
-                      quoteMakeMethodId,
-                      itemId: childItemId,
-                      itemType: "Part",
-                      methodType: "Make to Order",
-                      description:
-                        childItemResult.data?.name ??
-                        (childComponent as any).description ??
-                        "",
-                      quantity:
-                        madeChildren.find((c) => c.childItemId === childItemId)
-                          ?.childRef.quantity ??
-                        (childComponent as any)?.innate_quantity ??
-                        1,
-                      unitCost: 0,
-                      unitOfMeasureCode: "EA",
-                      order: materialOrder++,
-                      companyId,
-                      createdBy
-                    });
-                  }
-
-                  const madeMaterialResult = await carbon
-                    .from("quoteMaterial")
-                    .insert(madeMaterialInserts)
-                    .select("id");
-
-                  if (madeMaterialResult.error) {
-                    logger.error("Failed to insert made materials", {
-                      error: madeMaterialResult.error
-                    });
-                  } else if (madeMaterialResult.data) {
-                    // Query for auto-created quoteMakeMethod records
-                    const childQuoteMakeMethods = await carbon
-                      .from("quoteMakeMethod")
-                      .select("id, parentMaterialId")
-                      .in(
-                        "parentMaterialId",
-                        madeMaterialResult.data.map((m) => m.id)
-                      );
-
-                    if (childQuoteMakeMethods.data) {
-                      // Create mapping from parentMaterialId to quoteMakeMethodId
-                      const materialIdToQuoteMakeMethodId: Record<
-                        string,
-                        string
-                      > = {};
-                      for (const qmm of childQuoteMakeMethods.data) {
-                        if (qmm.parentMaterialId && qmm.id) {
-                          materialIdToQuoteMakeMethodId[qmm.parentMaterialId] =
-                            qmm.id;
-                        }
-                      }
-
-                      // Recursively process each "Make" child
-                      for (const [
-                        index,
-                        { childComponent }
-                      ] of madeChildren.entries()) {
-                        const materialId = madeMaterialResult.data[index]?.id;
-                        const childQuoteMakeMethodId = materialId
-                          ? materialIdToQuoteMakeMethodId[materialId]
-                          : null;
-
-                        if (childQuoteMakeMethodId) {
-                          await traverseComponent(
-                            childComponent,
-                            childQuoteMakeMethodId
-                          );
-                        }
-                      }
-                    }
-                  }
-                }
-
-                // 5. Insert non-Make (Buy/Pick) materials
-                if (pickedOrBoughtChildren.length > 0) {
-                  for (const {
-                    childRef,
-                    childComponent,
-                    childItemId
-                  } of pickedOrBoughtChildren) {
-                    const childItemResult = await carbon
-                      .from("item")
-                      .select("readableId, name")
-                      .eq("id", childItemId)
-                      .single();
-
-                    const childMaterial: Database["public"]["Tables"]["quoteMaterial"]["Insert"] =
-                      {
-                        quoteId,
-                        quoteLineId,
-                        quoteMakeMethodId,
-                        itemId: childItemId,
-                        itemType: "Part",
-                        methodType: "Pull from Inventory",
-                        description:
-                          childItemResult.data?.name ??
-                          (childComponent as any).description ??
-                          "",
-                        quantity:
-                          childRef.quantity ??
-                          (childComponent as any)?.innate_quantity ??
-                          1,
-                        unitCost: 0,
-                        unitOfMeasureCode: "EA",
-                        order: materialOrder++,
-                        companyId,
-                        createdBy
-                      };
-
-                    await carbon.from("quoteMaterial").insert(childMaterial);
-                  }
-                }
+                orThrow(
+                  await carbon.from("quoteMaterial").insert(childMaterial),
+                  `Failed to insert a material of ${comp.part_uuid}`
+                );
               }
             }
-
-            // Start traversing from the root component
-            await traverseComponent(component, rootQuoteMakeMethodId);
           }
         }
 
-        // Process supporting files (non-ITAR items)
-        if (!quoteItem.export_controlled && !component.export_controlled) {
-          try {
-            let supportingFiles = [
-              {
-                filename: component.part_name ?? "",
-                url: component.part_url
-              }
-            ];
+        // Start traversing from the root component
+        await traverseComponent(component, rootQuoteMakeMethodId);
+      }
 
-            if (component.supporting_files) {
-              const validSupportingFiles = (
-                component.supporting_files as unknown as Array<{
-                  filename?: string;
-                  url?: string;
-                }>
-              ).filter((file): file is { filename: string; url: string } =>
-                Boolean(file.filename && file.url)
-              );
-              supportingFiles.push(...validSupportingFiles);
+      // Process supporting files (non-ITAR items)
+      if (!quoteItem.export_controlled && !component.export_controlled) {
+        try {
+          let supportingFiles = [
+            {
+              filename: component.part_name ?? "",
+              url: component.part_url
             }
+          ];
 
-            await processSupportingFiles(carbon, {
-              supportingFiles,
-              companyId,
-              itemId,
-              lineId: quoteLineId,
-              sourceDocumentType: "Quote",
-              sourceDocumentId: quoteId,
-              createdBy
-            });
-          } catch (error) {
-            logger.error("Failed to process supporting files for component", {
-              partUuid: component.part_uuid,
-              error
-            });
+          if (component.supporting_files) {
+            const validSupportingFiles = (
+              component.supporting_files as unknown as Array<{
+                filename?: string;
+                url?: string;
+              }>
+            ).filter((file): file is { filename: string; url: string } =>
+              Boolean(file.filename && file.url)
+            );
+            supportingFiles.push(...validSupportingFiles);
           }
+
+          await processSupportingFiles(carbon, {
+            supportingFiles,
+            companyId,
+            itemId,
+            lineId: quoteLineId,
+            sourceDocumentType: "Quote",
+            sourceDocumentId: quoteId,
+            createdBy
+          });
+        } catch (error) {
+          // Files are downloads: the quote stands without them.
+          logger.error("Failed to process supporting files for component", {
+            partUuid: component.part_uuid,
+            error
+          });
         }
-      } catch (error) {
-        logger.error("Failed to process component", {
-          partUuid: component.part_uuid,
-          error
-        });
-        continue;
       }
     }
   }

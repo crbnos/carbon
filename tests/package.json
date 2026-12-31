@@ -24,6 +24,7 @@
     "@carbon/kv": "workspace:*",
     "@carbon/testing": "workspace:*",
     "@carbon/utils": "workspace:*",
+    "@inngest/test": "1.0.0",
     "@internationalized/date": "catalog:",
     "@lingui/vite-plugin": "catalog:",
     "@supabase/supabase-js": "catalog:",
