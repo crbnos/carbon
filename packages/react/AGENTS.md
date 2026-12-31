@@ -31,6 +31,7 @@ cd packages/react && pnpm exec vitest list
 - A route that renders as a modal or drawer: `useRouteDialog` (`packages/react/src/hooks/useRouteDialog.ts`).
 - How a dialog decides to stay open (toast, drag, outside press): `packages/react/src/utils/dialog.ts`.
 - The outlet of every record page: `RecordOutlet` (`packages/react/src/RecordOutlet.tsx`).
+- A scanner's scan, and a code read some other way (a camera) handled as one: `useKeyboardWedge`, `submitScan` (`packages/react/src/hooks/useKeyboardWedge.ts`).
 - Binding a key: `useShortcutKeys` (`packages/react/src/hooks/useShortcutKeys.ts`), with the combos in `SHORTCUTS` (`packages/react/src/shortcuts.ts`).
 - What a shortcut opens skips its animation: `openedByShortcut` (`packages/react/src/utils/shortcutOpen.ts`), read by `DialogRoot`.
 - The shell's left nav: `NavRail` (`packages/react/src/NavRail.tsx`).

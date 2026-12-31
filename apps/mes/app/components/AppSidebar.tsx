@@ -65,6 +65,7 @@ import type { Handle } from "#/utils/handle";
 import { ERP_URL, path } from "#/utils/path";
 import { QUEUE_KEYS, QUEUES, type QueueKey, queuePath } from "#/utils/queues";
 import { AdjustInventory } from "./AdjustInventory";
+import { CameraScanNavItem } from "./CameraScan/CameraScanButtons";
 import { EndShift } from "./EndShift";
 import { MoreSheet } from "./MoreSheet";
 import Suggestion from "./Suggestion";
@@ -189,6 +190,7 @@ export function AppSidebar({
         >
           {timeCard}
           {tools}
+          <CameraScanNavItem />
         </MoreSheet>
       </>
     );
@@ -210,6 +212,9 @@ export function AppSidebar({
       }
       footer={
         <>
+          {/* In the footer, which never scrolls: the list is longer than a
+              tablet is tall. First, so the rows below it stay put. */}
+          <CameraScanNavItem />
           <BackToErpLink />
           {timeCard}
           <UserNav

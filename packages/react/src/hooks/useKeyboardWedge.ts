@@ -170,7 +170,7 @@ function textField(target: EventTarget | null): TextField | null {
 }
 
 // Through the native setter, so a controlled input's onChange sees it.
-function restoreField(field: TextField, value: string) {
+function setFieldValue(field: TextField, value: string) {
   const prototype =
     field instanceof HTMLTextAreaElement
       ? HTMLTextAreaElement.prototype
@@ -196,6 +196,45 @@ function track(result: unknown) {
   result.then(settle, settle);
 }
 
+/** The handlers that may take a scan now: in a text field, only those that opted in. */
+function eligibleHandlers(inField: boolean): Handler[] {
+  return (
+    [...handlers]
+      .map((handler) => handler.current)
+      .filter((handler) => !inField || handler.inTextFields)
+      // While a scan is being handled, only a handler that counts every scan.
+      .filter((handler) => !pending || handler.whilePending)
+  );
+}
+
+/**
+ * Runs the first handler that accepts one of `candidates`, most likely first.
+ * `onTaken` runs just before it. False when no handler accepts any.
+ */
+function dispatch(
+  candidates: string[],
+  eligible: Handler[],
+  onTaken?: () => void
+): boolean {
+  for (const input of candidates) {
+    const handler = eligible.find((h) => h.test(input));
+    if (!handler) continue;
+    onTaken?.();
+    track(handler.callback(input));
+    return true;
+  }
+  return false;
+}
+
+/** A scan no handler accepted, made outside a text field. */
+function reportUnrecognized(input: string | undefined, eligible: Handler[]) {
+  // A scan is already being handled: this is the second scan of the label.
+  if (pending || !input) return;
+  // The wedge mounted last is the screen in front (a dialog over the
+  // layout's page-wide fallback); it knows what this scan should have been.
+  track(eligible.findLast((h) => h.onUnrecognized)?.onUnrecognized?.(input));
+}
+
 /** Ends the scan in progress: on Enter or Tab (`event`), or when it went quiet (`null`). */
 function finish(event: KeyboardEvent | null) {
   clearTimeout(quietTimer);
@@ -207,32 +246,62 @@ function finish(event: KeyboardEvent | null) {
   origin = null;
   if (!candidates.length || (!event && !byScanner)) return;
 
-  const eligible = [...handlers]
-    .map((handler) => handler.current)
-    .filter((handler) => !from?.inField || handler.inTextFields)
-    // While a scan is being handled, only a handler that counts every scan.
-    .filter((handler) => !pending || handler.whilePending);
-  for (const input of candidates) {
-    const handler = eligible.find((h) => h.test(input));
-    if (!handler) continue;
+  const eligible = eligibleHandlers(!!from?.inField);
+  const taken = dispatch(candidates, eligible, () => {
     swallow(event);
-    if (from?.field) restoreField(from.field, from.value);
-    track(handler.callback(input));
-    return;
-  }
+    if (from?.field) setFieldValue(from.field, from.value);
+  });
+  if (taken) return;
 
   // An unrecognized scan never clicks the focused button. In a text field it
   // is the field's: someone scanned a lot number into it.
   if (!isScan || from?.inField) return;
   swallow(event);
-  // A scan is already being handled: this is the second scan of the label.
-  if (pending) return;
-  const [input] = candidates;
-  if (input) {
-    // The wedge mounted last is the screen in front (a dialog over the
-    // layout's page-wide fallback); it knows what this scan should have been.
-    track(eligible.findLast((h) => h.onUnrecognized)?.onUnrecognized?.(input));
-  }
+  reportUnrecognized(candidates[0], eligible);
+}
+
+/**
+ * A code read by something other than a keyboard wedge, such as the camera,
+ * handled as a scanner's scan of it would be. The text is trimmed; an empty
+ * one does nothing.
+ *
+ * Without `field` it is a scan made outside a text field: the first handler
+ * that accepts it runs, else the `onUnrecognized` of the wedge mounted last
+ * that has one. With `field`, a handler that takes scans in text fields may
+ * take it; otherwise, if the field is still on the page, it gets focus, its
+ * value becomes the code, and Enter is pressed on it in a later task, as a
+ * scanner ends a scan.
+ *
+ * While another scan is pending, only a `whilePending` handler may take it.
+ * Without `field` a code no handler takes is then dropped; with `field` it
+ * still goes into the field.
+ */
+export function submitScan(
+  text: string,
+  options: { field?: HTMLInputElement | HTMLTextAreaElement } = {}
+): void {
+  const input = text.trim();
+  if (!input) return;
+  const { field } = options;
+  const eligible = eligibleHandlers(field !== undefined);
+  if (dispatch([input], eligible)) return;
+  if (!field) return reportUnrecognized(input, eligible);
+  if (!field.isConnected) return;
+
+  field.focus();
+  setFieldValue(field, input);
+  // A later task: React has rendered the typed value by then, so the field's
+  // Enter handler reads it, as it does between a scanner's keys.
+  setTimeout(() => {
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        code: "Enter",
+        bubbles: true,
+        cancelable: true
+      })
+    );
+  }, 0);
 }
 
 function handleKeyDown(event: KeyboardEvent) {

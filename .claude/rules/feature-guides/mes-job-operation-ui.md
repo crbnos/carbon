@@ -16,6 +16,9 @@ paths:
   - "apps/mes/app/components/StepOrderConfirm.tsx"
   - "apps/mes/app/routes/x+/batch.$batchId.tsx"
   - "packages/react/src/hooks/useKeyboardWedge.ts"
+  - "apps/mes/app/components/CameraScan/**"
+  - "apps/mes/app/utils/barcode*"
+  - "apps/mes/app/hooks/useCameraStream.ts"
   - "apps/mes/app/routes/x+/traveler.*"
   - "apps/mes/app/routes/x+/line-feed*"
   - "apps/mes/app/utils/jobMaterial.ts"
@@ -37,3 +40,5 @@ paths:
 # MES Job Operation: files outside its folder
 
 These files are part of this feature. Before you change one, read `apps/mes/app/components/JobOperation/AGENTS.md`.
+
+The camera scanner's files (`apps/mes/app/components/CameraScan/`, `apps/mes/app/utils/barcode.ts`, `apps/mes/app/hooks/useCameraStream.ts`) also have `apps/mes/app/components/CameraScan/AGENTS.md`.

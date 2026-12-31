@@ -29,6 +29,20 @@ A shared station is meant to hand off. **"Switch Operator"** re-prompts for a PI
 **"Log Completed"** and a kanban complete card need **Production › Jobs** at Create; the material the completion uses is issued with it, with no further access. A kanban complete card that finishes the operation also needs Edit, as **"Finish"** does. Your own timesheet needs no Projects access.
 </Callout>
 
+### Scanning with the camera
+
+A tablet, phone or laptop with a camera can scan without a hand-held scanner. **"Camera Scanning"** is off until someone turns it on for the device.
+
+<Steps>
+  <Step>Open the account menu, or **"More"** on a phone, and turn on **"Camera Scanning"**. The switch shows only when the browser reports a camera and the MES is served over HTTPS.</Step>
+  <Step>Choose **"Scan"** near the bottom of the sidebar (in **"More"** on a phone), or the camera button in a serial or batch field of the issue dialog.</Step>
+  <Step>Allow the camera when the browser asks, and hold one label inside the frame.</Step>
+</Steps>
+
+Carbon handles the code as a hand-held scanner's scan: a start label starts the timer, and a serial fills its field. With two codes in the frame it reads neither and asks for one.
+
+The device remembers the switch after sign-out, for everyone who uses it. Clearing the browser's data turns it off.
+
 ## The operations board
 
 Released work appears on the **Schedule** board, with one column per <Term>work center</Term>. Each column lists queued <Term id="job-operation">operations</Term> by dispatch priority; the first card is the next scheduled operation.

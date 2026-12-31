@@ -65,6 +65,7 @@ import {
   LuX
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
+import { CameraScanFieldButton } from "#/components/CameraScan/CameraScanButtons";
 import ItemThumbnail from "#/components/ItemThumbnail";
 import { useCompanyTimeZone } from "#/hooks";
 import type {
@@ -709,6 +710,9 @@ function IssueMaterialBody({
           ]
         : [blankBatch];
   const issueBatchNumbers = shownRows(batchBase, batchEdits, blankBatch);
+
+  const serialFields = useRef<(HTMLInputElement | null)[]>([]);
+  const batchFields = useRef<(HTMLInputElement | null)[]>([]);
 
   // Every change the operator makes sets one field of one row, so a handler
   // from an earlier render never writes back a lot filled in since. Choosing
@@ -1731,6 +1735,9 @@ function IssueMaterialBody({
                             <div className="flex-1">
                               <InputGroup>
                                 <Input
+                                  ref={(element) => {
+                                    serialFields.current[index] = element;
+                                  }}
                                   autoFocus={index === 0}
                                   placeholder={`Serial Number ${index + 1}`}
                                   aria-label={t`Serial number ${index + 1}`}
@@ -1777,7 +1784,12 @@ function IssueMaterialBody({
                                   {!serialErrors[index] && sn.id ? (
                                     <LuCheck className="text-emerald-500" />
                                   ) : (
-                                    <LuQrCode />
+                                    <CameraScanFieldButton
+                                      field={() =>
+                                        serialFields.current[index] ?? null
+                                      }
+                                      label={t`Scan serial number ${index + 1} with the camera`}
+                                    />
                                   )}
                                 </InputRightElement>
                               </InputGroup>
@@ -1973,6 +1985,9 @@ function IssueMaterialBody({
                             <div className="flex-1">
                               <InputGroup>
                                 <Input
+                                  ref={(element) => {
+                                    batchFields.current[index] = element;
+                                  }}
                                   autoFocus={index === 0}
                                   value={batch.id}
                                   onChange={(e) => {
@@ -2022,7 +2037,12 @@ function IssueMaterialBody({
                                   {!batchErrors[index] && batch.id ? (
                                     <LuCheck className="text-emerald-500" />
                                   ) : (
-                                    <LuQrCode />
+                                    <CameraScanFieldButton
+                                      field={() =>
+                                        batchFields.current[index] ?? null
+                                      }
+                                      label={t`Scan batch number ${index + 1} with the camera`}
+                                    />
                                   )}
                                 </InputRightElement>
                               </InputGroup>
