@@ -155,6 +155,7 @@ export const attachments = {
     ]
   },
   itemCost: { events: true },
+  itemDangerousGoods: { events: true },
   itemLedger: {
     statement: [
       "apply_item_stock_quantities",
@@ -448,9 +449,15 @@ export const attachments = {
   shipment: {
     after: ["sync_advance_document_sequence"],
     events: true,
-    statement: ["broadcast_table_changes"]
+    statement: ["broadcast_table_changes", "snapshot_shipment_dangerous_goods"]
   },
-  shipmentLine: { events: true, statement: ["broadcast_table_changes"] },
+  shipmentLine: {
+    events: true,
+    statement: [
+      "broadcast_table_changes",
+      "snapshot_shipment_line_dangerous_goods"
+    ]
+  },
   shippingMethod: { statement: ["broadcast_reference_changes"] },
   stockTransfer: {
     after: ["sync_advance_document_sequence", "sync_receipt_inspection_status"],

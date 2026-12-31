@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type {
+  DangerousGoodsSpec,
   InventoryCountSpec,
   InventoryData,
   KanbanItemSpec,
@@ -93,6 +94,33 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
 /** LOT-BAT-2608 above expires in 30 days so the expiry chips show amber. */
 export const SHELF_LIVES: ShelfLifeSpec[] = [
   { item: "BAT-SMART-11AH", days: 365, storageType: "Bin" }
+];
+
+/**
+ * One dangerous good and one item assessed as not dangerous goods, for the
+ * Details card. Every other item is not assessed. No demo shipment carries
+ * the dangerous good: add it to a Draft shipment to see its packing slip.
+ */
+export const DANGEROUS_GOODS: DangerousGoodsSpec[] = [
+  {
+    item: "BAT-SMART-11AH",
+    regulated: true,
+    unNumber: "UN3480",
+    properShippingName: "Lithium ion batteries",
+    hazardClass: "9"
+  },
+  {
+    item: "CN-THREADLOCK",
+    regulated: true,
+    unNumber: "UN3082",
+    properShippingName: "Environmentally hazardous substance, liquid, n.o.s.",
+    technicalName: "Polyglycol dimethacrylate",
+    hazardClass: "9",
+    packingGroup: "III",
+    limitedQuantity: true,
+    marinePollutant: true
+  },
+  { item: "CN-SEAL-KIT", regulated: false }
 ];
 
 export const KANBAN_ITEMS: KanbanItemSpec[] = [
@@ -258,6 +286,7 @@ export const defenseInventory: InventoryData = {
   kanbanItems: KANBAN_ITEMS,
   inventoryCounts: INVENTORY_COUNTS,
   shelfLives: SHELF_LIVES,
+  dangerousGoods: DANGEROUS_GOODS,
   stockTransfers: STOCK_TRANSFERS,
   warehouseTransfers: WAREHOUSE_TRANSFERS
 };

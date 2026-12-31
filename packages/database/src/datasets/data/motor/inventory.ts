@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type {
+  DangerousGoodsSpec,
   InventoryCountSpec,
   InventoryData,
   KanbanItemSpec,
@@ -105,6 +106,23 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
 /** LOT-CU18-2609 above expires in 30 days so the expiry chips show amber. */
 export const SHELF_LIVES: ShelfLifeSpec[] = [
   { item: "MAT-CU-18AWG", days: 270, storageType: "Shelf" }
+];
+
+/**
+ * One dangerous good and one item assessed as not dangerous goods, for the
+ * Details card. Every other item is not assessed. No demo shipment carries
+ * the dangerous good: add it to a Draft shipment to see its packing slip.
+ */
+export const DANGEROUS_GOODS: DangerousGoodsSpec[] = [
+  {
+    item: "MAT-VARNISH",
+    regulated: true,
+    unNumber: "UN1263",
+    properShippingName: "Paint",
+    hazardClass: "3",
+    packingGroup: "III"
+  },
+  { item: "CN-BRG-GREASE", regulated: false }
 ];
 
 export const KANBAN_ITEMS: KanbanItemSpec[] = [
@@ -270,6 +288,7 @@ export const motorInventory: InventoryData = {
   kanbanItems: KANBAN_ITEMS,
   inventoryCounts: INVENTORY_COUNTS,
   shelfLives: SHELF_LIVES,
+  dangerousGoods: DANGEROUS_GOODS,
   stockTransfers: STOCK_TRANSFERS,
   warehouseTransfers: WAREHOUSE_TRANSFERS
 };

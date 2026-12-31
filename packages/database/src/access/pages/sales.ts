@@ -110,6 +110,7 @@ export const PAGES = [
       "paymentTerm",
       "shipment",
       "shipmentLine",
+      "shipmentLineDangerousGoods",
       "terms"
     ],
     paths: ["/x/sales/orders", "/x/sales-order/"]

@@ -221,6 +221,22 @@ export const auditConfig = {
       tables: {
         item: { role: "root" },
         itemShelfLife: { role: "root" },
+        // One row per item, with its own id: the item is the entity.
+        itemDangerousGoods: {
+          entityIdColumn: "itemId",
+          createFields: [
+            "regulated",
+            "unNumber",
+            "properShippingName",
+            "technicalName",
+            "hazardClass",
+            "compatibilityGroup",
+            "subsidiaryHazards",
+            "packingGroup",
+            "limitedQuantity",
+            "marinePollutant"
+          ]
+        },
         itemCost: { role: "extension" }, // PK = itemId
         itemPlanning: {
           role: "extension", // unique on (itemId, locationId); entityId = itemId
@@ -803,6 +819,7 @@ export const auditConfig = {
     supplierPart: "Supplier Part",
     item: "Item",
     itemShelfLife: "Shelf Life",
+    itemDangerousGoods: "Dangerous Goods",
     itemCost: "Cost",
     itemPlanning: "Planning",
     itemReplenishment: "Replenishment",

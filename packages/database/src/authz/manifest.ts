@@ -923,6 +923,10 @@ export const manifest = {
       )
     )
   }),
+  // Written only by `items.setItemDangerousGoods` and the revision copy, as the
+  // system: the rules between the fields (a compatibility group is for Class 1,
+  // a gas has no packing group) are in the operation, not in CHECK constraints.
+  itemDangerousGoods: company({ create: false, update: false, delete: false }),
   itemInspectionDocumentAssignment: company(),
   itemLedger: policies({
     select: inCompany("companyId", "view"),
@@ -1802,6 +1806,13 @@ export const manifest = {
   }),
   shipmentFixedAssetLine: company(),
   shipmentLine: company(),
+  // Written only by the snapshot_shipment_*_dangerous_goods statement handlers
+  // when a shipment posts: read-only through the API, for whoever reads the line.
+  shipmentLineDangerousGoods: company({
+    create: false,
+    update: false,
+    delete: false
+  }),
   shippingMethod: company({ read: "employee" }),
   shippingTerm: company({ read: "employee" }),
   slackDocumentThread: serviceOnly(),

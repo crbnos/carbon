@@ -1441,6 +1441,7 @@ export function foundation(ctx: ValidationCtx): void {
     ["inventory.kanbanItems", dataset.inventory.kanbanItems],
     ["inventory.inventoryCounts", dataset.inventory.inventoryCounts],
     ["inventory.shelfLives", dataset.inventory.shelfLives],
+    ["inventory.dangerousGoods", dataset.inventory.dangerousGoods],
     ["inventory.stockTransfers", dataset.inventory.stockTransfers],
     ["inventory.warehouseTransfers", dataset.inventory.warehouseTransfers],
     ["sales.opportunities", dataset.sales.opportunities],
@@ -2201,6 +2202,52 @@ export function openingStock(ctx: ValidationCtx): void {
       fail(`${where}: shelf life on a non-Batch-tracked item`);
     }
     if (shelfLife.days <= 0) fail(`${where}: days must be positive`);
+  }
+
+  // The table's CHECK constraints refuse a bad list value at seed time. The
+  // rules here are the ones only the write operation holds, so a seed could
+  // break them: one row per item, and the two class-dependent elements.
+  const classified = new Set<string>();
+  for (const goods of dataset.inventory.dangerousGoods) {
+    const where = `inventory.dangerousGoods "${goods.item}"`;
+    need("item", where, goods.item);
+    if (classified.has(goods.item)) fail(`${where}: classified twice`);
+    classified.add(goods.item);
+    if (!goods.regulated) continue;
+
+    if (!/^(UN|NA|ID)[0-9]{4}$/.test(goods.unNumber)) {
+      fail(
+        `${where}: UN number "${goods.unNumber}" is not UN, NA or ID and 4 digits`
+      );
+    }
+    if (goods.properShippingName.trim() === "") {
+      fail(`${where}: no proper shipping name`);
+    }
+    const explosive = goods.hazardClass.startsWith("1.");
+    if (explosive !== (goods.compatibilityGroup !== undefined)) {
+      fail(`${where}: a compatibility group is for Class 1, and only Class 1`);
+    }
+    const noPackingGroup =
+      explosive ||
+      goods.hazardClass.startsWith("2.") ||
+      goods.hazardClass === "6.2" ||
+      goods.hazardClass === "7";
+    if (noPackingGroup && goods.packingGroup !== undefined) {
+      fail(`${where}: Class ${goods.hazardClass} has no packing group`);
+    }
+    const subsidiary = goods.subsidiaryHazards ?? [];
+    if (
+      new Set(subsidiary).size !== subsidiary.length ||
+      subsidiary.includes(goods.hazardClass)
+    ) {
+      fail(`${where}: subsidiary hazards repeat a class`);
+    }
+  }
+  if (
+    !ctx.walkthrough &&
+    !dataset.inventory.dangerousGoods.some((goods) => goods.regulated)
+  ) {
+    fail("inventory.dangerousGoods: needs at least one dangerous good");
   }
 }
 

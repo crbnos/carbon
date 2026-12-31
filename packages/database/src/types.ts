@@ -8758,6 +8758,7 @@ export type Database = {
           certificationTextNonExempt: string | null;
           consoleEnabled: boolean;
           customerPartNumberDisplay: Database["public"]["Enums"]["partNumberDisplay"];
+          dangerousGoodsEmergencyPhone: string | null;
           dateFormat: string;
           defaultCustomerCc: string[] | null;
           defaultInvoiceBcc: string[];
@@ -8877,6 +8878,7 @@ export type Database = {
           certificationTextNonExempt?: string | null;
           consoleEnabled?: boolean;
           customerPartNumberDisplay?: Database["public"]["Enums"]["partNumberDisplay"];
+          dangerousGoodsEmergencyPhone?: string | null;
           dateFormat?: string;
           defaultCustomerCc?: string[] | null;
           defaultInvoiceBcc?: string[];
@@ -8995,6 +8997,7 @@ export type Database = {
           certificationTextNonExempt?: string | null;
           consoleEnabled?: boolean;
           customerPartNumberDisplay?: Database["public"]["Enums"]["partNumberDisplay"];
+          dangerousGoodsEmergencyPhone?: string | null;
           dateFormat?: string;
           defaultCustomerCc?: string[] | null;
           defaultInvoiceBcc?: string[];
@@ -29532,6 +29535,208 @@ export type Database = {
           },
           {
             foreignKeyName: "itemPostingGroup_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      itemDangerousGoods: {
+        Row: {
+          companyId: string;
+          compatibilityGroup: string | null;
+          createdAt: string;
+          createdBy: string;
+          hazardClass: string | null;
+          id: string;
+          itemId: string;
+          limitedQuantity: boolean;
+          marinePollutant: boolean;
+          packingGroup: string | null;
+          properShippingName: string | null;
+          regulated: boolean;
+          subsidiaryHazards: string[];
+          technicalName: string | null;
+          unNumber: string | null;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          companyId: string;
+          compatibilityGroup?: string | null;
+          createdAt?: string;
+          createdBy: string;
+          hazardClass?: string | null;
+          id?: string;
+          itemId: string;
+          limitedQuantity?: boolean;
+          marinePollutant?: boolean;
+          packingGroup?: string | null;
+          properShippingName?: string | null;
+          regulated: boolean;
+          subsidiaryHazards?: string[];
+          technicalName?: string | null;
+          unNumber?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          companyId?: string;
+          compatibilityGroup?: string | null;
+          createdAt?: string;
+          createdBy?: string;
+          hazardClass?: string | null;
+          id?: string;
+          itemId?: string;
+          limitedQuantity?: boolean;
+          marinePollutant?: boolean;
+          packingGroup?: string | null;
+          properShippingName?: string | null;
+          regulated?: boolean;
+          subsidiaryHazards?: string[];
+          technicalName?: string | null;
+          unNumber?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "itemDangerousGoods_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "consumables";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "item";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "parts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "tools";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "itemDangerousGoods_updatedBy_fkey";
             columns: ["updatedBy"];
             isOneToOne: false;
             referencedRelation: "userDefaults";
@@ -82500,6 +82705,177 @@ export type Database = {
           },
           {
             foreignKeyName: "shipmentLine_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      shipmentLineDangerousGoods: {
+        Row: {
+          companyId: string;
+          compatibilityGroup: string | null;
+          createdAt: string;
+          createdBy: string;
+          hazardClass: string;
+          id: string;
+          limitedQuantity: boolean;
+          marinePollutant: boolean;
+          packingGroup: string | null;
+          properShippingName: string;
+          shipmentLineId: string;
+          subsidiaryHazards: string[];
+          technicalName: string | null;
+          unNumber: string;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          companyId: string;
+          compatibilityGroup?: string | null;
+          createdAt?: string;
+          createdBy: string;
+          hazardClass: string;
+          id?: string;
+          limitedQuantity?: boolean;
+          marinePollutant?: boolean;
+          packingGroup?: string | null;
+          properShippingName: string;
+          shipmentLineId: string;
+          subsidiaryHazards?: string[];
+          technicalName?: string | null;
+          unNumber: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          companyId?: string;
+          compatibilityGroup?: string | null;
+          createdAt?: string;
+          createdBy?: string;
+          hazardClass?: string;
+          id?: string;
+          limitedQuantity?: boolean;
+          marinePollutant?: boolean;
+          packingGroup?: string | null;
+          properShippingName?: string;
+          shipmentLineId?: string;
+          subsidiaryHazards?: string[];
+          technicalName?: string | null;
+          unNumber?: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_shipmentLineId_fkey";
+            columns: ["shipmentLineId"];
+            isOneToOne: false;
+            referencedRelation: "shipmentLine";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_shipmentLineId_fkey";
+            columns: ["shipmentLineId"];
+            isOneToOne: false;
+            referencedRelation: "shipmentLines";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "shipmentLineDangerousGoods_updatedBy_fkey";
             columns: ["updatedBy"];
             isOneToOne: false;
             referencedRelation: "userDefaults";

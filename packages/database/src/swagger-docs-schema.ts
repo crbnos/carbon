@@ -15368,6 +15368,240 @@ export default {
         tags: ["methodMaterialStep"]
       }
     },
+    "/shipmentLineDangerousGoods": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.shipmentLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.unNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.properShippingName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.technicalName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.hazardClass"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.compatibilityGroup"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.subsidiaryHazards"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.packingGroup"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.limitedQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.marinePollutant"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/shipmentLineDangerousGoods"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["shipmentLineDangerousGoods"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.shipmentLineDangerousGoods"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["shipmentLineDangerousGoods"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.shipmentLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.unNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.properShippingName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.technicalName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.hazardClass"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.compatibilityGroup"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.subsidiaryHazards"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.packingGroup"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.limitedQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.marinePollutant"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["shipmentLineDangerousGoods"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.shipmentLineId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.unNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.properShippingName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.technicalName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.hazardClass"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.compatibilityGroup"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.subsidiaryHazards"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.packingGroup"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.limitedQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.marinePollutant"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.shipmentLineDangerousGoods.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.shipmentLineDangerousGoods"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["shipmentLineDangerousGoods"]
+      }
+    },
     "/inspectionSample": {
       get: {
         parameters: [
@@ -85352,6 +85586,249 @@ export default {
         tags: ["workCenterShift"]
       }
     },
+    "/itemDangerousGoods": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.regulated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.unNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.properShippingName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.technicalName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.hazardClass"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.compatibilityGroup"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.subsidiaryHazards"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.packingGroup"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.limitedQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.marinePollutant"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/itemDangerousGoods"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["itemDangerousGoods"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.itemDangerousGoods"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["itemDangerousGoods"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.regulated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.unNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.properShippingName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.technicalName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.hazardClass"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.compatibilityGroup"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.subsidiaryHazards"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.packingGroup"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.limitedQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.marinePollutant"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["itemDangerousGoods"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.itemId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.regulated"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.unNumber"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.properShippingName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.technicalName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.hazardClass"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.compatibilityGroup"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.subsidiaryHazards"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.packingGroup"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.limitedQuantity"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.marinePollutant"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.itemDangerousGoods.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.itemDangerousGoods"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["itemDangerousGoods"]
+      }
+    },
     "/salesRfqLines": {
       get: {
         parameters: [
@@ -126225,6 +126702,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.reschedulePullInLimitDays"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.dangerousGoodsEmergencyPhone"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -126632,6 +127112,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.reschedulePullInLimitDays"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.dangerousGoodsEmergencyPhone"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -126991,6 +127474,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.reschedulePullInLimitDays"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.dangerousGoodsEmergencyPhone"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -156566,6 +157052,104 @@ export default {
         quantity: {
           format: "numeric",
           type: "number"
+        }
+      },
+      type: "object"
+    },
+    shipmentLineDangerousGoods: {
+      required: [
+        "id",
+        "companyId",
+        "shipmentLineId",
+        "unNumber",
+        "properShippingName",
+        "hazardClass",
+        "subsidiaryHazards",
+        "limitedQuantity",
+        "marinePollutant",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('sdg'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        shipmentLineId: {
+          description:
+            "Note:\nThis is a Foreign Key to `shipmentLine.id`.<fk table='shipmentLine' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        unNumber: {
+          format: "text",
+          type: "string"
+        },
+        properShippingName: {
+          format: "text",
+          type: "string"
+        },
+        technicalName: {
+          format: "text",
+          type: "string"
+        },
+        hazardClass: {
+          format: "text",
+          type: "string"
+        },
+        compatibilityGroup: {
+          format: "text",
+          type: "string"
+        },
+        subsidiaryHazards: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
+        },
+        packingGroup: {
+          format: "text",
+          type: "string"
+        },
+        limitedQuantity: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        marinePollutant: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
         }
       },
       type: "object"
@@ -189421,6 +190005,106 @@ export default {
       },
       type: "object"
     },
+    itemDangerousGoods: {
+      required: [
+        "id",
+        "companyId",
+        "itemId",
+        "regulated",
+        "subsidiaryHazards",
+        "limitedQuantity",
+        "marinePollutant",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('idg'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        itemId: {
+          description:
+            "Note:\nThis is a Foreign Key to `item.id`.<fk table='item' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        regulated: {
+          format: "boolean",
+          type: "boolean"
+        },
+        unNumber: {
+          format: "text",
+          type: "string"
+        },
+        properShippingName: {
+          format: "text",
+          type: "string"
+        },
+        technicalName: {
+          format: "text",
+          type: "string"
+        },
+        hazardClass: {
+          format: "text",
+          type: "string"
+        },
+        compatibilityGroup: {
+          format: "text",
+          type: "string"
+        },
+        subsidiaryHazards: {
+          format: "text[]",
+          items: {
+            type: "string"
+          },
+          type: "array"
+        },
+        packingGroup: {
+          format: "text",
+          type: "string"
+        },
+        limitedQuantity: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        marinePollutant: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     salesRfqLines: {
       properties: {
         id: {
@@ -210097,6 +210781,10 @@ export default {
           default: 14,
           format: "integer",
           type: "integer"
+        },
+        dangerousGoodsEmergencyPhone: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -218866,6 +219554,111 @@ export default {
     },
     "rowFilter.methodMaterialStep.quantity": {
       name: "quantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.shipmentLineDangerousGoods": {
+      name: "shipmentLineDangerousGoods",
+      description: "shipmentLineDangerousGoods",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/shipmentLineDangerousGoods"
+      }
+    },
+    "rowFilter.shipmentLineDangerousGoods.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.shipmentLineId": {
+      name: "shipmentLineId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.unNumber": {
+      name: "unNumber",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.properShippingName": {
+      name: "properShippingName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.technicalName": {
+      name: "technicalName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.hazardClass": {
+      name: "hazardClass",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.compatibilityGroup": {
+      name: "compatibilityGroup",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.subsidiaryHazards": {
+      name: "subsidiaryHazards",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.packingGroup": {
+      name: "packingGroup",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.limitedQuantity": {
+      name: "limitedQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.marinePollutant": {
+      name: "marinePollutant",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.shipmentLineDangerousGoods.updatedAt": {
+      name: "updatedAt",
       required: false,
       in: "query",
       type: "string"
@@ -255511,6 +256304,117 @@ export default {
       in: "query",
       type: "string"
     },
+    "body.itemDangerousGoods": {
+      name: "itemDangerousGoods",
+      description: "itemDangerousGoods",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/itemDangerousGoods"
+      }
+    },
+    "rowFilter.itemDangerousGoods.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.itemId": {
+      name: "itemId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.regulated": {
+      name: "regulated",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.unNumber": {
+      name: "unNumber",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.properShippingName": {
+      name: "properShippingName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.technicalName": {
+      name: "technicalName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.hazardClass": {
+      name: "hazardClass",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.compatibilityGroup": {
+      name: "compatibilityGroup",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.subsidiaryHazards": {
+      name: "subsidiaryHazards",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.packingGroup": {
+      name: "packingGroup",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.limitedQuantity": {
+      name: "limitedQuantity",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.marinePollutant": {
+      name: "marinePollutant",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.itemDangerousGoods.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.salesRfqLines": {
       name: "salesRfqLines",
       description: "salesRfqLines",
@@ -278563,6 +279467,12 @@ export default {
     },
     "rowFilter.companySettings.reschedulePullInLimitDays": {
       name: "reschedulePullInLimitDays",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.dangerousGoodsEmergencyPhone": {
+      name: "dangerousGoodsEmergencyPhone",
       required: false,
       in: "query",
       type: "string"

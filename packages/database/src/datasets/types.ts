@@ -710,6 +710,30 @@ export type ShelfLifeSpec = {
   storageType?: string;
 };
 
+/**
+ * An item with no spec is not assessed. `regulated: false` is "assessed, not
+ * dangerous goods". The rules of @carbon/utils `dangerousGoodsProblems` apply;
+ * the table's CHECK constraints and validate.ts hold the seed to them.
+ */
+export type DangerousGoodsSpec =
+  | { item: string; regulated: false }
+  | {
+      item: string;
+      regulated: true;
+      /** UN, NA or ID, then four digits. */
+      unNumber: string;
+      properShippingName: string;
+      /** Required by the regulations for an "n.o.s." name. */
+      technicalName?: string;
+      hazardClass: string;
+      /** Class 1 only. */
+      compatibilityGroup?: string;
+      subsidiaryHazards?: string[];
+      packingGroup?: "I" | "II" | "III";
+      limitedQuantity?: boolean;
+      marinePollutant?: boolean;
+    };
+
 export type KanbanItemSpec = {
   item: string;
   qty: number;
@@ -786,6 +810,8 @@ export type InventoryData = {
   inventoryCounts: InventoryCountSpec[];
   /** One Fixed Duration shelf life per dataset, paired with an expiring lot. */
   shelfLives: ShelfLifeSpec[];
+  /** At least one dangerous good, so the Details card shows a classification. */
+  dangerousGoods: DangerousGoodsSpec[];
   stockTransfers: StockTransferSpec[];
   warehouseTransfers: WarehouseTransferSpec[];
 };
