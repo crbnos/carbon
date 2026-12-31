@@ -112,11 +112,11 @@ test.describe("production.material-issue", () => {
     });
     await job.release();
 
-    await operation.markStepDone();
+    await operation.markStepDone("0/2");
     await material.assert.holds(stocked, "9");
 
     // The view has moved to the next unit, whose step takes its own part.
-    await operation.markStepDone();
+    await operation.markStepDone("1/2");
     await material.assert.holds(stocked, "8");
   });
 

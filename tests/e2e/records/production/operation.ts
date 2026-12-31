@@ -183,15 +183,18 @@ export class Operation extends TestRecord<Made<typeof create>> {
     await ui.sees(name);
   }
 
-  /** Marks the last step of a unit done in a multi-unit assembly. */
-  async markStepDone() {
+  /** Marks the last step of a unit done in a multi-unit assembly, where
+   *  `made` of its units ("0/2") are finished so far. */
+  async markStepDone(made: string) {
     await this.openInMes();
+    await this.ui.sees(made);
     await this.ui.press("Mark done", { saves: true });
     // Saving the step starts a second save for the unit. Leaving the MES
-    // before that save finishes can cancel the material issue.
-    await this.ui.sees(
-      /^(Successfully completed part|Operation finished successfully)$/
-    );
+    // before that save finishes can cancel the material issue. The count then
+    // moves on, or the page leaves the finished operation. The save's message
+    // is no sign of it: a live reload can drop it.
+    await this.ui.lacks(made);
+    await this.ui.idle();
   }
 
   /** Marks it done in the MES, whatever is still to make. */
