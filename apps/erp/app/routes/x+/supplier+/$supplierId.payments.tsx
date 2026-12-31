@@ -11,7 +11,6 @@ import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { supplierPaymentValidator } from "~/modules/purchasing/purchasing.models";
-import { updateSupplierPayment } from "~/modules/purchasing/purchasing.service";
 import SupplierPaymentForm from "~/modules/purchasing/ui/Supplier/SupplierPaymentForm";
 import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
@@ -46,7 +45,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(
+  const { api } = await authorize(
     request,
     Permissions.Purchasing.Suppliers.Edit
   );
@@ -63,10 +62,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return validationError(validation.error);
   }
 
-  const update = await updateSupplierPayment(client, {
+  const update = await api.purchasing.updateSupplierPayment({
     ...validation.data,
     supplierId,
-    updatedBy: userId,
     customFields: setCustomFields(formData)
   });
   if (update.error) {

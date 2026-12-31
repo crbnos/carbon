@@ -83,7 +83,7 @@ async function getSuggestedTaxCode(
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await authorize(
+  const { client, companyId, userId } = await authorize(
     request,
     Permissions.Sales.Customers.Edit
   );
@@ -105,6 +105,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     ...validation.data,
     customerId,
     taxExemptionCertificatePath,
+    companyId,
     updatedBy: userId
   });
   if (update.error) {

@@ -77,6 +77,9 @@ export const contactEmailRequiredMessage = {
   path: ["email"]
 };
 
+export const TAX_EXEMPTION_REASON_REQUIRED =
+  "Exemption reason is required when tax exempt";
+
 export const favoriteSchema = z.object({
   id: z.string(),
   favorite: z.enum(["favorite", "unfavorite"])

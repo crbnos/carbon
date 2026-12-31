@@ -69,6 +69,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const update = await api.sales.updateCustomerLocation({
     addressId,
+    customerLocationId,
     name,
     address,
     taxCodeId: taxCodeId ?? null,
