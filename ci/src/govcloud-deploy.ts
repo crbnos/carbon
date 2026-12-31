@@ -49,7 +49,9 @@ function stop(message: string): never {
 /** The commit to deploy: checked out, unmodified and already on main. */
 async function checkedOutCommit(): Promise<string> {
   await run`git fetch --quiet origin main`;
-  const { stdout: changes } = await run`git status --porcelain`;
+  // SST writes its type files into the checkout, the preview included.
+  const { stdout: changes } =
+    await run`git status --porcelain -- . ${":(exclude,glob)**/sst-env.d.ts"}`;
   if (changes) stop("The checkout has local changes. Deploy a clean one.");
   const { stdout: commit } = await run`git rev-parse HEAD`;
   if (!(await isAncestor(commit, "origin/main"))) {
