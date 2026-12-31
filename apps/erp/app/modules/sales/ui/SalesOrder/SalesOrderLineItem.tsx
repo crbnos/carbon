@@ -340,18 +340,6 @@ function SalesOrderLineActions({
   const { t } = useLingui();
   const permissions = usePermissions();
 
-  // A hint only: the server decides (`writeDeliverySchedule`).
-  const canSchedule =
-    !isLocked &&
-    !!line.itemId &&
-    (schedulableLineTypes as readonly string[]).includes(
-      line.salesOrderLineType ?? ""
-    ) &&
-    (line.saleQuantity ?? 0) > 0 &&
-    (line.quantitySent ?? 0) === 0 &&
-    !hasJob &&
-    permissions.has(Permissions.Sales.SalesOrders.Create);
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -379,46 +367,14 @@ function SalesOrderLineActions({
           <DropdownMenuIcon icon={<LuTrash />} />
           <Trans>Delete Line</Trans>
         </DropdownMenuItem>
-        {line.deliveryScheduleId ? (
-          <>
-            <DropdownMenuItem
-              disabled={
-                isLocked ||
-                !permissions.has(Permissions.Sales.SalesOrders.Create)
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                onReschedule(line);
-              }}
-            >
-              <DropdownMenuIcon icon={<LuCalendarClock />} />
-              <Trans>Reschedule Deliveries</Trans>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={
-                isLocked || !permissions.has(Permissions.Sales.SalesOrders.Edit)
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                onUnschedule(line);
-              }}
-            >
-              <DropdownMenuIcon icon={<LuCalendarOff />} />
-              <Trans>Unschedule</Trans>
-            </DropdownMenuItem>
-          </>
-        ) : (
-          <DropdownMenuItem
-            disabled={!canSchedule}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSchedule(line);
-            }}
-          >
-            <DropdownMenuIcon icon={<LuCalendarRange />} />
-            <Trans>Schedule Deliveries</Trans>
-          </DropdownMenuItem>
-        )}
+        <DeliveryScheduleMenuItems
+          line={line}
+          hasJob={hasJob}
+          isLocked={isLocked}
+          onSchedule={onSchedule}
+          onReschedule={onReschedule}
+          onUnschedule={onUnschedule}
+        />
         {/* @ts-expect-error */}
         {itemType.includes(line?.salesOrderLineType ?? "") && (
           <DropdownMenuItem
@@ -443,6 +399,92 @@ function SalesOrderLineActions({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * Whether the menu offers to schedule a line's deliveries. A hint only: the
+ * server decides (`writeDeliverySchedule`).
+ */
+function canScheduleLine(
+  line: SalesOrderLine,
+  { hasJob, isLocked }: { hasJob: boolean; isLocked: boolean }
+): boolean {
+  return (
+    !isLocked &&
+    !hasJob &&
+    !!line.itemId &&
+    (schedulableLineTypes as readonly string[]).includes(
+      line.salesOrderLineType ?? ""
+    ) &&
+    (line.saleQuantity ?? 0) > 0 &&
+    (line.quantitySent ?? 0) === 0
+  );
+}
+
+/**
+ * Schedule a line's deliveries, or, for a delivery in a schedule, reschedule
+ * or unschedule them.
+ */
+function DeliveryScheduleMenuItems({
+  line,
+  hasJob,
+  isLocked,
+  onSchedule,
+  onReschedule,
+  onUnschedule
+}: Pick<
+  SalesOrderLineItemSharedProps,
+  "isLocked" | "onSchedule" | "onReschedule" | "onUnschedule"
+> & {
+  line: SalesOrderLine;
+  hasJob: boolean;
+}) {
+  const permissions = usePermissions();
+  if (!line.deliveryScheduleId) {
+    return (
+      <DropdownMenuItem
+        disabled={
+          !canScheduleLine(line, { hasJob, isLocked }) ||
+          !permissions.has(Permissions.Sales.SalesOrders.Create)
+        }
+        onClick={(e) => {
+          e.stopPropagation();
+          onSchedule(line);
+        }}
+      >
+        <DropdownMenuIcon icon={<LuCalendarRange />} />
+        <Trans>Schedule Deliveries</Trans>
+      </DropdownMenuItem>
+    );
+  }
+  return (
+    <>
+      <DropdownMenuItem
+        disabled={
+          isLocked || !permissions.has(Permissions.Sales.SalesOrders.Create)
+        }
+        onClick={(e) => {
+          e.stopPropagation();
+          onReschedule(line);
+        }}
+      >
+        <DropdownMenuIcon icon={<LuCalendarClock />} />
+        <Trans>Reschedule Deliveries</Trans>
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        disabled={
+          isLocked || !permissions.has(Permissions.Sales.SalesOrders.Edit)
+        }
+        onClick={(e) => {
+          e.stopPropagation();
+          onUnschedule(line);
+        }}
+      >
+        <DropdownMenuIcon icon={<LuCalendarOff />} />
+        <Trans>Unschedule</Trans>
+      </DropdownMenuItem>
+    </>
   );
 }
 
