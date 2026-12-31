@@ -9,7 +9,11 @@ import {
   buildPackingSlipLineVars
 } from "./packingSlip/vars";
 import { buildPurchaseOrderLineVars } from "./purchaseOrder/vars";
-import { buildSalesOrderLineVars } from "./salesOrder/vars";
+import {
+  buildSalesOrderLineVars,
+  salesOrderDeliveryPlaces,
+  salesOrderLinesInPrintOrder
+} from "./salesOrder/vars";
 import { buildStockTransferLineVars } from "./stockTransfer/vars";
 import { addressVars } from "./textVars";
 import { buildSalesInvoiceLineVars } from "./vars";
@@ -209,6 +213,87 @@ describe("sales line part numbers", () => {
     );
     expect(other["line.shelfLifeType"]).toBe("");
     expect(other["line.custom.cf1"]).toBeUndefined();
+  });
+});
+
+describe("a sales order delivery schedule", () => {
+  const soLine = (overrides: Record<string, unknown>) =>
+    ({
+      salesOrderLineType: "Part",
+      itemReadableId: "BRACKET-22",
+      saleQuantity: 2,
+      convertedUnitPrice: 12,
+      deliveryScheduleId: null,
+      promisedDate: null,
+      sortOrder: 0,
+      ...overrides
+    }) as never;
+
+  it("a delivery line prints its place in the schedule and its date", () => {
+    const lines = [
+      soLine({
+        id: "a",
+        deliveryScheduleId: "s1",
+        promisedDate: "2027-02-18",
+        sortOrder: 1
+      }),
+      soLine({
+        id: "b",
+        deliveryScheduleId: "s1",
+        promisedDate: "2027-01-18",
+        sortOrder: 2
+      }),
+      soLine({
+        id: "c",
+        deliveryScheduleId: "s1",
+        promisedDate: "2027-01-18",
+        sortOrder: 3
+      }),
+      soLine({ id: "other", promisedDate: "2027-01-01" })
+    ];
+    const places = salesOrderDeliveryPlaces(lines);
+    const row = buildSalesOrderLineVars(lines[0]!, 1, formats, places.get("a"));
+    expect(row["line.deliveryNumber"]).toBe("3");
+    expect(row["line.deliveryCount"]).toBe("3");
+    expect(row["line.promisedDate"]).toBe("Feb 18, 2027");
+    // A tie on the date keeps the schedule's sort order.
+    expect(places.get("b")).toEqual({ number: 1, count: 3 });
+    expect(places.get("c")).toEqual({ number: 2, count: 3 });
+  });
+
+  it("a schedule's deliveries print together in date order, where its first line sits", () => {
+    const lines = [
+      soLine({ id: "first" }),
+      soLine({
+        id: "late",
+        deliveryScheduleId: "s1",
+        promisedDate: "2027-03-01",
+        sortOrder: 1
+      }),
+      soLine({ id: "middle", sortOrder: 2 }),
+      soLine({
+        id: "early",
+        deliveryScheduleId: "s1",
+        promisedDate: "2027-01-04",
+        sortOrder: 3
+      }),
+      soLine({ id: "last", sortOrder: 4 })
+    ];
+    expect(
+      salesOrderLinesInPrintOrder(lines).map(
+        (line) => (line as { id: string }).id
+      )
+    ).toEqual(["first", "early", "late", "middle", "last"]);
+  });
+
+  it("a line outside a schedule prints no delivery text", () => {
+    const line = soLine({ id: "other", promisedDate: "2027-01-01" });
+    expect(salesOrderDeliveryPlaces([line]).has("other")).toBe(false);
+    const row = buildSalesOrderLineVars(line, 1, formats);
+    expect(row["line.deliveryNumber"]).toBe("");
+    expect(row["line.deliveryCount"]).toBe("");
+    // Its own promised date is still a variable a text can print.
+    expect(row["line.promisedDate"]).toBe("Jan 1, 2027");
   });
 });
 

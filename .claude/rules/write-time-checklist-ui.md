@@ -19,6 +19,8 @@ The UI part of `write-time-checklist.md`: answer it the same way, before you wri
 - Editable cells commit on blur or close, never per keystroke.
 - A change to a shared `Grid`, `Table` or `packages/react` component for one consumer is a prop that defaults to the old behaviour.
 - The loader returns only what the page renders. Do not fetch a whole table to show one field.
+- Index a relationship once: one `useMemo` that builds a `Map` by id, read by every view that needs it. Never scan the whole list again for each row or expanded item.
+- Split a component as you write it. React Doctor (CI) flags a component over 300 lines or with high branching, and an array index used as a `key`. Move each section into its own component or hook. Key rows by a stable id, and generate one for rows the user adds.
 
 ## Types, copy, names
 

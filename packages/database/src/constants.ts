@@ -142,6 +142,7 @@ export const Constants = {
       deliveryDateConstraint: ["Lead Time", "Stock", "Capacity"],
       deliveryDateControl: ["None", "Lead Time", "Stock", "Capacity"],
       deliveryDateStatus: ["Met", "Missed", "Pending"],
+      deliveryScheduleFrequency: ["Week", "2 Weeks", "Month", "Quarter"],
       demandForecastSourceType: [
         "Job Material",
         "Sales Order",

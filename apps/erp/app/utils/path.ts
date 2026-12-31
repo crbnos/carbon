@@ -1172,6 +1172,8 @@ export const path = {
       generatePath(`${x}/sales-invoice/${invoiceId}/${lineId}/delete`),
     deleteSalesOrder: (id: string) =>
       generatePath(`${x}/sales-order/${id}/delete`),
+    deleteSalesOrderDeliverySchedule: (orderId: string, scheduleId: string) =>
+      generatePath(`${x}/sales-order/${orderId}/schedule/${scheduleId}/delete`),
     deleteSalesOrderLine: (orderId: string, lineId: string) =>
       generatePath(`${x}/sales-order/${orderId}/${lineId}/delete`),
     deleteSalesReturnOrder: (id: string) =>
@@ -2753,6 +2755,8 @@ export const path = {
       generatePath(`${x}/sales-order/${id}/confirm`),
     salesOrderContract: (orderId: string) =>
       generatePath(`${x}/sales-order/${orderId}/contract`),
+    salesOrderDeliverySchedule: (orderId: string, scheduleId: string) =>
+      generatePath(`${x}/sales-order/${orderId}/schedule/${scheduleId}`),
     salesOrderDetails: (id: string) =>
       generatePath(`${x}/sales-order/${id}/details`),
     salesOrderExchangeRate: (id: string) =>
@@ -2766,6 +2770,8 @@ export const path = {
       generatePath(`${x}/sales-order/${orderId}/${id}/details`),
     salesOrderLineOrder: (orderId: string) =>
       generatePath(`${x}/sales-order/${orderId}/line-order`),
+    salesOrderLineSchedule: (orderId: string, lineId: string) =>
+      generatePath(`${x}/sales-order/${orderId}/${lineId}/schedule`),
     salesOrderLinesToJobs: (orderId: string) =>
       generatePath(`${x}/sales-order/${orderId}/lines/jobs`),
     salesOrderLineToJob: (orderId: string, lineId: string) =>
