@@ -73,5 +73,7 @@ jobs:
           AWS_REGION: us-east-1
 
       - name: Run migrations
+        env:
+          GOVCLOUD_DEPLOYS: ${{ vars.GOVCLOUD_DEPLOYS }}
         run: pnpm --filter ci ci:migrations
 
