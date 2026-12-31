@@ -161,7 +161,7 @@ export async function loadListPage<
         auth.companyId,
         context.params,
         undefined,
-        { companyGroupId: auth.companyGroupId }
+        { userId: auth.userId, companyGroupId: auth.companyGroupId }
       ),
       fromFetcher ? undefined : options.firstPage?.(context)
     ]);

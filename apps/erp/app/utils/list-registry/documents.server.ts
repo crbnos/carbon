@@ -15,22 +15,30 @@ import { path } from "~/utils/path";
 import type { ListDefinition, ListRowsContext } from "./index.server";
 
 // `?q=` picks the view: `starred`, `recent`, `trash`, `my` or none (all).
-// `getDocuments` does not filter on `createdBy`, so `my` lists every document.
+// `my` is the reader's own uploads.
 // The `recent` flag comes from the list, not the URL, so the query's order
 // always matches the list's paging.
 function documentsQuery(recent: boolean) {
-  return (
+  return async (
     ...[
       client,
       companyId,
-      { params, limit, cursor, exactCount, sorts, filters }
+      { params, userId, limit, cursor, exactCount, sorts, filters }
     ]: Parameters<ListDefinition["query"]>
   ) => {
     const filter = params.get("q");
+    // Without the reader, the list would hold every file shared with them.
+    if (filter === "my" && !userId) {
+      return {
+        data: null,
+        error: { message: "My Documents needs the reader's userId" }
+      };
+    }
     return getDocuments(client, companyId, {
       search: params.get("search"),
       favorite: filter === "starred" ? true : undefined,
       recent: recent ? true : undefined,
+      createdBy: filter === "my" ? userId : undefined,
       active: filter !== "trash",
       limit,
       cursor,
