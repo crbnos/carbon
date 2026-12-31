@@ -215,6 +215,9 @@ The job's output is received only when the job is completed: a batch-tracked or 
 ### "No finished units ready to receive"
 Only good output reported at the final operation can be received while the job stays open. On a serial-tracked job, the final operation must record each finished serial. Report the output at the final operation, or use **Complete**.
 
+### "Job … has shipped units that were never received. Complete the job instead."
+The job shipped units before they were received, so stock is below zero. Nothing was received. Receive with **Complete**.
+
 ### "Tracked entity not found"
 Completing the job to inventory referenced a serial or batch that no longer exists — usually consumed or deleted since the job's output was recorded. Re-check the job's tracked outputs and materials before completing again.
 

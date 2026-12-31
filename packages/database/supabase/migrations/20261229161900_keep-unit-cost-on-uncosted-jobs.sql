@@ -1537,14 +1537,11 @@ BEGIN
       WHERE "itemId" = v_item_id
         AND "companyId" = p_company_id;
 
-      -- A prior issue can put on-hand below zero. Only actual stock carries
-      -- the old average, as in movingAverageUnitCost.
-      v_prior_qty := GREATEST(v_total_qty_on_hand - v_quantity_received_to_inventory, 0);
+      v_prior_qty := v_total_qty_on_hand - v_quantity_received_to_inventory;
       v_prior_value := v_prior_qty * COALESCE(v_existing_unit_cost, 0);
 
       IF v_total_qty_on_hand > 0 THEN
-        v_new_unit_cost := (v_prior_value + v_accumulated_wip_cost)
-          / (v_prior_qty + v_quantity_received_to_inventory);
+        v_new_unit_cost := (v_prior_value + v_accumulated_wip_cost) / v_total_qty_on_hand;
         UPDATE "itemCost"
         SET "unitCost" = v_new_unit_cost
         WHERE "itemId" = v_item_id

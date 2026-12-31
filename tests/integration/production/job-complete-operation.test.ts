@@ -314,7 +314,7 @@ test.for(["FIFO", "LIFO", "Average"] as const)(
   }
 );
 
-test("Average cost ignores negative stock when Complete Job receives ten units for $200", async ({
+test("Average cost keeps the value of stock owed when Complete Job receives ten units for $200", async ({
   company
 }) => {
   const { db, companyId, assemblyId, locationId } = company;
@@ -361,5 +361,6 @@ test("Average cost ignores negative stock when Complete Job receives ten units f
       .where("documentId", "=", job.jobId)
       .execute()
   ).toEqual([{ quantity: 10, cost: 200 }]);
-  expect(await outputCost(company)).toBe(20);
+  // Five units owed at $10 and ten made for $200 leave five worth $150.
+  expect(await outputCost(company)).toBe(30);
 });

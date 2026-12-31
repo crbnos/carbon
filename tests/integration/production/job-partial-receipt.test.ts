@@ -1301,6 +1301,42 @@ describe("proportional job receipt cost", () => {
     expect((await jobState(company, jobId)).status).toBe("In Progress");
   });
 
+  test.for([
+    { method: "FIFO", lastCost: 100, first: 1000, rest: 1000 },
+    { method: "Average", lastCost: 50, first: 500, rest: 1500 }
+  ] as const)(
+    "$method: a job that shipped units it never received refuses an early receipt, and one completion books all 2,000",
+    async ({ method, lastCost, first, rest }, { company }) => {
+      const job = await fundedJob(company, method);
+      const { jobId, periodId } = job;
+      await company.db
+        .updateTable("itemCost")
+        .set({ unitCost: lastCost })
+        .where("companyId", "=", company.companyId)
+        .where("itemId", "=", company.assemblyId)
+        .execute();
+      const { salesOrderId } = await orderOutput(company, job, 20);
+      await reportFinished(company, job, 10);
+      await shipOutput(company, salesOrderId, periodId, 10, first);
+
+      expect(
+        await receive(company, { jobId, quantityComplete: 10 })
+      ).toBeRefused({
+        message: expect.stringContaining(
+          "shipped units that were never received"
+        )
+      });
+      expect((await valuation(company, job)).wip).toBe(2000);
+
+      await reportFinished(company, job, 10);
+      expect(await jobState(company, jobId)).toMatchObject({
+        status: "Completed",
+        quantityReceivedToInventory: 20
+      });
+      await shipOutput(company, salesOrderId, periodId, 10, rest);
+    }
+  );
+
   const allocationCases = [
     { first: true, next: true, costs: [1500, 300, 200] },
     { first: false, next: false, costs: [2000, 0, 0] },

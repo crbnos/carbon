@@ -48,6 +48,8 @@ With no further costs, closing the job moves $200 to Production Variance. Shippi
 
 Batch-tracked jobs, jobs that make a fixed asset, jobs that consume to a project and jobs for non-stocked items have no early receipt. Use **"Complete Job"** for these jobs.
 
+Receive units before you ship them. If a job ships units it never received, stock drops below zero and they are charged at the item's last cost. Carbon then refuses an early receipt on that job. Use **"Complete Job"** instead.
+
 ## Make-to-order still goes through stock
 
 A make-to-order job links to a <Term>sales order</Term> line and follows the same costing flow as a stock job. If you receive 15 of 20 and ship those 15, the open job still covers the remaining five. Voiding the shipment restores the 15 units and their cost to inventory. The job still has five units to receive.

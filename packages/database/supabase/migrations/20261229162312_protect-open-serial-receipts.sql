@@ -515,6 +515,13 @@ BEGIN
     IF v_job_make_method."requiresBatchTracking" THEN
       RAISE EXCEPTION 'Early receipt is not supported for batch-tracked jobs. Complete the job instead.';
     END IF;
+    -- Units shipped before their receipt left at the item's last cost. An early
+    -- receipt would put the job's cost on them and too little on the rest.
+    IF (SELECT COALESCE("quantityShipped", 0) FROM "job" WHERE id = p_job_id) > COALESCE(v_prior_quantity_received, 0)
+       AND (SELECT COALESCE(SUM(quantity), 0) FROM "itemLedger"
+            WHERE "itemId" = v_item_id AND "companyId" = p_company_id) < 0 THEN
+      RAISE EXCEPTION 'Job % has shipped units that were never received. Complete the job instead.', v_job_id_readable;
+    END IF;
     -- Old details edits could leave the root method attached to a previous
     -- item. Its tracking flags decide whether the ledger names a serial.
     IF v_item_tracking_type IS NULL
@@ -1776,14 +1783,11 @@ BEGIN
       WHERE "itemId" = v_item_id
         AND "companyId" = p_company_id;
 
-      -- A prior issue can put on-hand below zero. Only actual stock carries
-      -- the old average, as in movingAverageUnitCost.
-      v_prior_qty := GREATEST(v_total_qty_on_hand - v_quantity_received_to_inventory, 0);
+      v_prior_qty := v_total_qty_on_hand - v_quantity_received_to_inventory;
       v_prior_value := v_prior_qty * COALESCE(v_existing_unit_cost, 0);
 
       IF v_total_qty_on_hand > 0 THEN
-        v_new_unit_cost := (v_prior_value + v_accumulated_wip_cost)
-          / (v_prior_qty + v_quantity_received_to_inventory);
+        v_new_unit_cost := (v_prior_value + v_accumulated_wip_cost) / v_total_qty_on_hand;
         UPDATE "itemCost"
         SET "unitCost" = v_new_unit_cost
         WHERE "itemId" = v_item_id
