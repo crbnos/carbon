@@ -10,11 +10,13 @@ cd packages/query && pnpm exec vitest list
 
 - The tests cover the pure parts: the cache, the invalidation middleware, the live list plan and the realtime filter. `useAction` is tested through a form in `packages/form/src/behavior/regressions.test.tsx`; the other hooks have no test.
 - No folder of `tests/integration/` tests this package.
+- A live list that recovers a row it was never sent: after the page's first join, and after the server closes a channel (`tests/e2e/shared/live-list.e2e.ts`).
 - Lint fails an import of React Router's own `useRevalidator` (`no-restricted-imports`) and a subscription to `postgres_changes`.
 
 ## Rules no test proves yet
 
 - A channel reconnects when the tab returns after 5 minutes hidden, and every reconnect reloads the page's data (`useRealtimeChannel`).
+- A channel that fails to join, or that the server closes, joins again after 1, 2, 5, 10, 30, then every 60 seconds, and logs a warning with the topic and the reason, in every build (`useRealtimeChannel`).
 - A realtime reload waits for a save in flight (`useRealtimeRevalidator`).
 - `useAction` runs `onSettled` when the action redirects and returns no data; `onSuccess` and `onError` need data.
 - A live list is read from IndexedDB first, and its stored copy is written only when the change log is read (`useLiveList`).

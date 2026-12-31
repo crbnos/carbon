@@ -26,6 +26,8 @@ cd apps/erp && pnpm exec vitest list app/components/Table/infiniteRowsStore
 ```
 
 - What the triggers send, who may join a topic, and what `table_changes_since` answers: `tests/integration/sql/realtime-broadcast.test.sql`.
+- How a page's live lists recover a change they were never sent (a late first join, a channel the server closed): `tests/e2e/shared/live-list.e2e.ts`.
+- A browser test's `network` attachment lists Realtime's frames: which channels joined, were refused or closed, and which broadcasts arrived.
 - Verify a live page by changing the row while the page is open, not by reading the subscription code.
 
 ## Rules no test proves yet
