@@ -43,7 +43,6 @@ import { distinctItemText } from "@carbon/utils/items";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { pluralize } from "@carbon/utils/string";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { useDropzone } from "react-dropzone";
@@ -78,6 +77,7 @@ import type {
 } from "~/modules/sales/types";
 import { useOpportunityDocuments } from "~/modules/sales/ui/Opportunity/OpportunityDocuments";
 import { getPrivateUrl, path } from "~/utils/path";
+import { type OrderPick, selectOrderLines } from "./quote-summary-selection";
 import { QuoteDeliveryDateBadge } from "./QuoteDeliveryDateBadge";
 import { useQuoteDeliveryDateCheck } from "./useQuoteDeliveryDateCheck";
 
@@ -93,6 +93,17 @@ type QuoteToOrderDrawerProps = {
 
 type SelectedLine = z.infer<typeof selectedLineSchema>;
 
+const newAdjustment: SelectedLine = {
+  quantity: 1,
+  leadTime: 0,
+  addOn: 0,
+  convertedAddOn: 0,
+  netUnitPrice: 0,
+  convertedNetUnitPrice: 0,
+  shippingCost: 0,
+  convertedShippingCost: 0
+};
+
 const QuoteToOrderDrawer = ({
   isOpen,
   quote,
@@ -102,9 +113,18 @@ const QuoteToOrderDrawer = ({
 }: QuoteToOrderDrawerProps) => {
   const { t } = useLingui();
   const [step, setStep] = useState(0);
-  const [selectedLines, setSelectedLines] = useState<
-    Record<string, SelectedLine>
-  >({});
+  // Both Back buttons unmount Select Quantities. The radios, confirmation
+  // and submitted lines all read the picks that stay with the drawer.
+  const [picks, setPicks] = useState<Record<string, OrderPick>>({});
+  const selectedLines = selectOrderLines(
+    lines,
+    pricing,
+    quote.exchangeRate ?? 1,
+    picks
+  );
+  const orderLines = lines.filter(
+    (line) => (selectedLines[line.id!]?.quantity ?? 0) > 0
+  );
   const [poNumber, setPoNumber] = useState<string>("");
 
   const { carbon } = useCarbon();
@@ -315,7 +335,10 @@ const QuoteToOrderDrawer = ({
                 quote={quote}
                 lines={lines}
                 pricing={pricing}
-                setSelectedLines={setSelectedLines}
+                picks={picks}
+                onPick={(id, pick) =>
+                  setPicks((prev) => ({ ...prev, [id]: pick }))
+                }
               />
             </ScrollArea>
           </HStack>
@@ -324,6 +347,26 @@ const QuoteToOrderDrawer = ({
         return (
           <VStack spacing={4}>
             <CustomerDetailsForm poNumber={poNumber} />
+            <Table>
+              <Thead>
+                <Tr>
+                  <Th>
+                    <Trans>Item</Trans>
+                  </Th>
+                  <Th>
+                    <Trans>Quantity</Trans>
+                  </Th>
+                </Tr>
+              </Thead>
+              <Tbody>
+                {orderLines.map((line) => (
+                  <Tr key={line.id}>
+                    <Td>{line.itemReadableId || line.description}</Td>
+                    <Td>{selectedLines[line.id!]!.quantity}</Td>
+                  </Tr>
+                ))}
+              </Tbody>
+            </Table>
             <PaymentDetailsForm />
             <ShippingDetailsForm />
             <NotificationOptionsForm
@@ -349,8 +392,7 @@ const QuoteToOrderDrawer = ({
   const isSubmitting = ruleViolations.fetcher.state !== "idle";
   const [emailBlocked, setEmailBlocked] = useState(false);
 
-  const isNextButtonDisabled =
-    step === 1 && Object.keys(selectedLines).length === 0;
+  const hasSelection = orderLines.length > 0;
 
   return (
     <Drawer
@@ -382,12 +424,16 @@ const QuoteToOrderDrawer = ({
           >
             <DrawerBody>{renderStep()}</DrawerBody>
             <DrawerFooter>
-              <Button variant="secondary" onClick={() => setStep(step - 1)}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setStep(step - 1)}
+              >
                 Back
               </Button>
               <Button
                 type="submit"
-                isDisabled={isSubmitting || emailBlocked}
+                isDisabled={!hasSelection || isSubmitting || emailBlocked}
                 isLoading={isSubmitting}
               >
                 <Trans>Convert</Trans>
@@ -411,7 +457,7 @@ const QuoteToOrderDrawer = ({
               )}
               <Button
                 onClick={() => setStep(step + 1)}
-                isDisabled={isNextButtonDisabled}
+                isDisabled={step === 1 && !hasSelection}
               >
                 Next
               </Button>
@@ -430,14 +476,16 @@ type LinePricingFormProps = {
   quote: Quotation;
   lines: QuotationLine[];
   pricing: QuotationPrice[];
-  setSelectedLines: Dispatch<SetStateAction<Record<string, SelectedLine>>>;
+  picks: Record<string, OrderPick>;
+  onPick: (id: string, pick: OrderPick) => void;
 };
 
 const LinePricingForm = ({
   quote,
   lines,
   pricing,
-  setSelectedLines
+  picks,
+  onPick
 }: LinePricingFormProps) => {
   const pricingByLine = useMemo(
     () =>
@@ -504,7 +552,8 @@ const LinePricingForm = ({
             shouldConvertCurrency={shouldConvertCurrency}
             quoteExchangeRate={quoteExchangeRate}
             formatter={formatter}
-            setSelectedLines={setSelectedLines}
+            pick={picks[line.id!]}
+            onPick={(pick) => onPick(line.id!, pick)}
           />
         </VStack>
       ))}
@@ -519,7 +568,8 @@ type LinePricingOptionsProps = {
   shouldConvertCurrency: boolean;
   quoteExchangeRate: number;
   formatter: Intl.NumberFormat;
-  setSelectedLines: Dispatch<SetStateAction<Record<string, SelectedLine>>>;
+  pick: OrderPick | undefined;
+  onPick: (pick: OrderPick) => void;
 };
 
 const LinePricingOptions = ({
@@ -529,10 +579,16 @@ const LinePricingOptions = ({
   shouldConvertCurrency,
   quoteExchangeRate,
   formatter,
-  setSelectedLines
+  pick,
+  onPick
 }: LinePricingOptionsProps) => {
   const { t } = useLingui();
-  const [selectedValue, setSelectedValue] = useState("");
+  const selectedValue = pick?.value ? String(pick.value) : "";
+  const overridePricing = pick?.adjustment;
+  const updateAdjustment = (changes: Partial<SelectedLine>) => {
+    if (!pick || !overridePricing) return;
+    onPick({ ...pick, adjustment: { ...overridePricing, ...changes } });
+  };
   const currencyDecimals = useCurrencyDecimals(quoteCurrency);
   // Each break at its saved lead time, the one the conversion promises. Sent
   // in the URL, so a lead time changed since the last check is asked again.
@@ -545,41 +601,6 @@ const LinePricingOptions = ({
     })),
     enabled: Boolean(line.id && line.quoteId)
   });
-  const [showOverride, setShowOverride] = useState(false);
-  const [overridePricing, setOverridePricing] = useState<SelectedLine>({
-    quantity: 1,
-    leadTime: 0,
-    addOn: 0,
-    convertedAddOn: 0,
-    netUnitPrice: 0,
-    convertedNetUnitPrice: 0,
-    shippingCost: 0,
-    convertedShippingCost: 0
-  });
-
-  useEffect(() => {
-    if (selectedValue === "custom") {
-      setSelectedLines((prev) => ({
-        ...prev,
-        [line.id!]: {
-          quantity: overridePricing.quantity,
-          netUnitPrice: overridePricing.netUnitPrice,
-          convertedNetUnitPrice: overridePricing.convertedNetUnitPrice,
-          addOn: overridePricing.addOn,
-          convertedAddOn: overridePricing.convertedAddOn,
-          shippingCost: overridePricing.shippingCost,
-          convertedShippingCost: overridePricing.convertedShippingCost,
-          leadTime: overridePricing.leadTime
-        }
-      }));
-    }
-  }, [
-    line.id,
-    overridePricing,
-    selectedValue,
-    setSelectedLines,
-    quoteExchangeRate
-  ]);
 
   const additionalChargesByQuantity =
     line.quantity?.reduce(
@@ -604,30 +625,6 @@ const LinePricingOptions = ({
     return acc;
   }, {});
 
-  const taxableAdditionalChargesByQuantity =
-    line.quantity?.reduce(
-      (acc, quantity) => {
-        const charges = Object.values(line.additionalCharges ?? {}).reduce(
-          (chargeAcc, charge) => {
-            if (charge.taxable === false) return chargeAcc;
-            const amount = charge.amounts?.[quantity];
-            return chargeAcc + amount;
-          },
-          0
-        );
-        acc[quantity] = charges;
-        return acc;
-      },
-      {} as Record<number, number>
-    ) ?? {};
-
-  const convertedTaxableAdditionalChargesByQuantity = Object.entries(
-    taxableAdditionalChargesByQuantity
-  ).reduce<Record<number, number>>((acc, [quantity, amount]) => {
-    acc[Number(quantity)] = amount * quoteExchangeRate;
-    return acc;
-  }, {});
-
   // Sort options by quantity from least to greatest
   const sortedOptions = [...options].sort((a, b) => a.quantity - b.quantity);
 
@@ -636,42 +633,9 @@ const LinePricingOptions = ({
       <RadioGroup
         className="w-full"
         value={selectedValue}
-        onValueChange={(value) => {
-          const selectedOption =
-            value === "custom"
-              ? overridePricing
-              : options.find((opt) => opt.quantity.toString() === value);
-
-          if (selectedOption) {
-            setSelectedLines((prev) => ({
-              ...prev,
-              [line.id!]: {
-                quantity: selectedOption.quantity,
-                netUnitPrice: selectedOption.netUnitPrice ?? 0,
-                convertedNetUnitPrice:
-                  selectedOption.convertedNetUnitPrice ?? 0,
-                addOn:
-                  additionalChargesByQuantity[selectedOption.quantity] || 0,
-                convertedAddOn:
-                  convertedAdditionalChargesByQuantity[
-                    selectedOption.quantity
-                  ] || 0,
-                taxableAddOn:
-                  taxableAdditionalChargesByQuantity[selectedOption.quantity] ||
-                  0,
-                convertedTaxableAddOn:
-                  convertedTaxableAdditionalChargesByQuantity[
-                    selectedOption.quantity
-                  ] || 0,
-                shippingCost: selectedOption.shippingCost ?? 0,
-                convertedShippingCost:
-                  selectedOption.convertedShippingCost ?? 0,
-                leadTime: selectedOption.leadTime
-              }
-            }));
-            setSelectedValue(value);
-          }
-        }}
+        onValueChange={(value) =>
+          onPick({ ...pick, value: value === "custom" ? value : Number(value) })
+        }
       >
         <Table>
           <Thead>
@@ -788,7 +752,7 @@ const LinePricingOptions = ({
                   )
               )
             )}
-            {showOverride && (
+            {overridePricing && (
               <Tr>
                 <Td>
                   <RadioGroupItem value="custom" id={`${line.id}:custom`} />
@@ -801,12 +765,7 @@ const LinePricingOptions = ({
                     className="w-[120px]"
                     aria-label={t`Custom quantity`}
                     value={overridePricing.quantity}
-                    onChange={(quantity) =>
-                      setOverridePricing((v) => ({
-                        ...v,
-                        quantity
-                      }))
-                    }
+                    onChange={(quantity) => updateAdjustment({ quantity })}
                   >
                     <NumberInput
                       size="md"
@@ -828,15 +787,14 @@ const LinePricingOptions = ({
                       currencyDecimals
                     )}
                     onChange={(netUnitPrice) =>
-                      setOverridePricing((v) => ({
-                        ...v,
+                      updateAdjustment({
                         netUnitPrice: shouldConvertCurrency
                           ? netUnitPrice / quoteExchangeRate
                           : netUnitPrice,
                         convertedNetUnitPrice: shouldConvertCurrency
                           ? netUnitPrice
                           : netUnitPrice * quoteExchangeRate
-                      }))
+                      })
                     }
                   >
                     <NumberInput
@@ -859,15 +817,14 @@ const LinePricingOptions = ({
                       currencyDecimals
                     )}
                     onChange={(shippingCost) =>
-                      setOverridePricing((v) => ({
-                        ...v,
+                      updateAdjustment({
                         shippingCost: shouldConvertCurrency
                           ? shippingCost / quoteExchangeRate
                           : shippingCost,
                         convertedShippingCost: shouldConvertCurrency
                           ? shippingCost
                           : shippingCost * quoteExchangeRate
-                      }))
+                      })
                     }
                   >
                     <NumberInput
@@ -890,15 +847,14 @@ const LinePricingOptions = ({
                       currencyDecimals
                     )}
                     onChange={(addOn) =>
-                      setOverridePricing((v) => ({
-                        ...v,
+                      updateAdjustment({
                         addOn: shouldConvertCurrency
                           ? addOn / quoteExchangeRate
                           : addOn,
                         convertedAddOn: shouldConvertCurrency
                           ? addOn
                           : addOn * quoteExchangeRate
-                      }))
+                      })
                     }
                   >
                     <NumberInput
@@ -917,12 +873,7 @@ const LinePricingOptions = ({
                       unitDisplay: "long"
                     }}
                     value={overridePricing.leadTime}
-                    onChange={(leadTime) =>
-                      setOverridePricing((v) => ({
-                        ...v,
-                        leadTime
-                      }))
-                    }
+                    onChange={(leadTime) => updateAdjustment({ leadTime })}
                   >
                     <NumberInput
                       size="md"
@@ -951,17 +902,23 @@ const LinePricingOptions = ({
           </Tbody>
         </Table>
       </RadioGroup>
-      {!showOverride && (
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setShowOverride(true);
-            setSelectedValue("custom");
-          }}
-        >
-          Add Adjustment
-        </Button>
-      )}
+      <HStack>
+        {!overridePricing && (
+          <Button
+            variant="secondary"
+            onClick={() =>
+              onPick({ value: "custom", adjustment: newAdjustment })
+            }
+          >
+            <Trans>Add Adjustment</Trans>
+          </Button>
+        )}
+        {selectedValue && (
+          <Button variant="ghost" onClick={() => onPick({ value: 0 })}>
+            <Trans>Clear selection</Trans>
+          </Button>
+        )}
+      </HStack>
     </VStack>
   );
 };

@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { z } from "zod";
+import type { selectedLineSchema } from "~/modules/sales/sales.models";
 import type {
   QuotationLine,
   QuotationPrice,
@@ -89,6 +91,44 @@ function priced(line: Line, price: Price, exchangeRate: number): SelectedLine {
     unitPrice: price.unitPrice ?? 0,
     convertedUnitPrice: price.convertedUnitPrice ?? 0
   };
+}
+
+type OrderLine = z.infer<typeof selectedLineSchema>;
+
+/**
+ * An adjustment can have the same quantity as a quoted break. Keep the
+ * choice separate from the draft when the user switches between them.
+ */
+export type OrderPick = {
+  value: number | "custom";
+  adjustment?: OrderLine;
+};
+
+/** Unlike the summary, the Won drawer starts with no lines picked. */
+export function selectOrderLines(
+  lines: Line[],
+  prices: Price[],
+  exchangeRate: number,
+  picks: Record<string, OrderPick>
+): Record<string, OrderLine> {
+  const selected: Record<string, OrderLine> = {};
+  for (const line of lines) {
+    if (!line.id) continue;
+    const pick = picks[line.id];
+    if (!pick) continue;
+    if (pick.value === "custom") {
+      if (pick.adjustment) selected[line.id] = pick.adjustment;
+    } else if (pick.value === 0) {
+      // Conversion uses an explicit zero to mark a partially won quote.
+      selected[line.id] = deselectedLine;
+    } else if (line.quantity?.includes(pick.value)) {
+      const price = prices.find(
+        (p) => p.quoteLineId === line.id && p.quantity === pick.value
+      );
+      if (price) selected[line.id] = priced(line, price, exchangeRate);
+    }
+  }
+  return selected;
 }
 
 /**

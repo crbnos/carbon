@@ -31,6 +31,7 @@ cd apps/erp && pnpm exec vitest list app/modules/sales
 ## Where to start reading
 
 - The price of a line: `resolvePrice` (`sales.server.ts`), then `applyPriceRules` (`sales.utils.ts`).
+- Quantity breaks on the quote summary and in the Won drawer: `selectQuoteLines` and `selectOrderLines` (`ui/Quotes/quote-summary-selection.ts`).
 - Quote to order, RFQ to quote: `convertQuoteToOrder` (`sales.service.ts`).
 - Can a quote's lead time be kept, before it is won: `checkQuoteDeliveryDates` (`sales.service.ts`).
 - May this document or line pass the sales rules: `salesDocumentGate` (`sales.service.ts`).
