@@ -836,11 +836,88 @@ export async function getScannedOperation(
   return client
     .from("jobOperation")
     .select(
-      "id, description, job(jobId), jobMakeMethod(item(readableIdWithRevision, name))"
+      "id, jobId, description, job(jobId), workCenter(name), jobMakeMethod(item(readableIdWithRevision, name))"
     )
     .eq("id", operationId)
     .eq("companyId", companyId)
     .maybeSingle();
+}
+
+/**
+ * The readable ID of a kanban of the company that is `kanbanId` and is linked
+ * to `jobId`: the card a scanned Start or Complete came from, or nothing.
+ */
+export async function getJobKanban(
+  client: SupabaseClient<Database>,
+  {
+    kanbanId,
+    jobId,
+    companyId
+  }: { kanbanId: string; jobId: string; companyId: string }
+) {
+  return client
+    .from("kanban")
+    .select("kanbanId")
+    .eq("kanbanId", kanbanId)
+    .eq("jobId", jobId)
+    .eq("companyId", companyId)
+    .limit(1)
+    .maybeSingle();
+}
+
+/**
+ * What a scanned end link would record: the operation's quantities, its
+ * process's complete-all setting and the good quantity recorded so far.
+ */
+export async function getScannedCompletion(
+  client: SupabaseClient<Database>,
+  operationId: string,
+  companyId: string
+) {
+  return Promise.all([
+    client
+      .from("jobOperation")
+      .select(
+        "operationQuantity, targetQuantity, quantityReworked, jobMakeMethodId, ...process(completeAllOnScan), jobMakeMethod(requiresSerialTracking, requiresBatchTracking)"
+      )
+      .eq("id", operationId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    client
+      .from("productionQuantity")
+      .select("quantity")
+      .eq("type", "Production")
+      .eq("jobOperationId", operationId)
+      .eq("companyId", companyId)
+  ]);
+}
+
+/**
+ * What `serialCompletionSpawn` reads: a serial unit's quantity and status,
+ * and how many units its make method has, whatever their status.
+ */
+export async function getUnitSpawnFacts(
+  client: SupabaseClient<Database>,
+  {
+    unitId,
+    jobMakeMethodId,
+    companyId
+  }: { unitId: string; jobMakeMethodId: string; companyId: string }
+) {
+  const [unit, units] = await Promise.all([
+    client
+      .from("trackedEntity")
+      .select("quantity, status")
+      .eq("id", unitId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    client
+      .from("trackedEntity")
+      .select("id", { count: "exact", head: true })
+      .contains("attributes", { "Job Make Method": jobMakeMethodId })
+      .eq("companyId", companyId)
+  ]);
+  return { unit, units };
 }
 
 /**

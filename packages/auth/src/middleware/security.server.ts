@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils/redirect";
+import { redirect, withoutRoutesParam } from "@carbon/utils/redirect";
 import {
   createContext,
   type MiddlewareFunction,
@@ -14,7 +14,8 @@ import {
   type ContentSecurityPolicyOptions,
   createNonce,
   isCrossOriginRequestAllowed,
-  isCrossSiteNavigation
+  isCrossSiteNavigation,
+  isNavigationFromThisSite
 } from "../lib/security";
 
 /** Where every app receives CSP violation reports (`api+/csp-report.ts`). */
@@ -111,29 +112,57 @@ export function rejectCrossSiteNavigation(request: Request): void {
 
 const SCAN_CONFIRM_PARAM = "confirm";
 
+// Never a real host: only what a path resolves to against it is read.
+const BASE = "https://own.invalid";
+
+/**
+ * `link` marked to confirm, for a link that forwards to a GET writer behind a
+ * printed code: the writer then asks, though the hop reaches it from this site.
+ * A data request's `_routes` is left out, as `getCurrentPath` leaves it out.
+ *
+ * @param shown - Query values the writer's confirm shows, such as the card
+ *   that forwarded the link. Display only: anyone can write them into a link.
+ */
+export function markedToConfirm(
+  link: string,
+  shown: Record<string, string | null> = {}
+): string {
+  const url = new URL(withoutRoutesParam(link), BASE);
+  for (const [name, value] of Object.entries(shown)) {
+    if (value) url.searchParams.set(name, value);
+  }
+  url.searchParams.set(SCAN_CONFIRM_PARAM, "1");
+  return url.origin === BASE ? `${url.pathname}${url.search}` : url.href;
+}
+
 /**
  * For a loader that writes on GET behind a printed code (a traveler's start
- * and end, a kanban card). A phone's camera or lens app hands the scanned link
- * to the browser as a navigation from another site, so refusing it breaks
- * scanning. True means the loader must write nothing and show the scan for the
- * person to confirm: the confirm posts to the route's action from this site.
+ * and end, a kanban card). It writes at once only for a request a page of this
+ * site started (`isNavigationFromThisSite`): a scanner typing into Carbon, the
+ * ERP's redirect to the MES. A link from anywhere else asks first: a phone's
+ * camera or lens app, Safari opening an iPhone Camera link (`none`), a
+ * bookmark, or a browser that sends no `Sec-Fetch-Site`. True means the loader
+ * must write nothing and show the scan for the person to confirm: the confirm
+ * posts to the route's action from this site.
  *
  * The confirm rides in the URL, so Back, a reload, a revalidation or the
  * return from sign-in shows it again: each of those arrives from this site and
  * would otherwise write.
  *
- * @throws a redirect to the same link marked to confirm, for a navigation
- * from another site. Call it before `authorize`, so a sign-in returns there.
+ * @throws a redirect to the same link marked to confirm, for a request from
+ * anywhere else. Call it before anything that can send the person to sign in,
+ * MFA or unlock (`authorize`, the MES layout's `userMiddleware`), so they
+ * return to the mark.
  */
 export function mustConfirmScan(request: Request): boolean {
   const url = new URL(request.url);
   if (url.searchParams.has(SCAN_CONFIRM_PARAM)) return true;
-  if (!isCrossSiteNavigation(request.headers)) return false;
-  log.info("Asked to confirm a cross-site navigation to {pathname}", {
-    pathname: url.pathname
+  if (isNavigationFromThisSite(request.headers)) return false;
+  log.info("Asked to confirm a scanned link opened from {site}", {
+    pathname: url.pathname,
+    site: request.headers.get("sec-fetch-site") ?? "no header"
   });
-  url.searchParams.set(SCAN_CONFIRM_PARAM, "1");
-  throw redirect(`${url.pathname}${url.search}`);
+  throw redirect(markedToConfirm(`${url.pathname}${url.search}`));
 }
 
 /**

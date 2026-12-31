@@ -9,6 +9,7 @@ import {
   batchPropertyValue,
   inventoryCountLineState,
   isShippableEntityStatus,
+  kanbanReplenishment,
   type NonNettableUnit,
   nonNettableSource,
   receiptLinesMissingDefaultBin,
@@ -337,5 +338,55 @@ describe("receiptLinesMissingDefaultBin", () => {
     expect(
       receiptLinesMissingDefaultBin([{ ...line, locationId: "loc_b" }], facts)
     ).toEqual([]);
+  });
+});
+
+describe("kanbanReplenishment", () => {
+  const card = {
+    replenishmentSystem: "Make" as const,
+    autoRelease: false,
+    autoStartJob: false,
+    jobReadableId: null,
+    supplierName: "Northwind Metals",
+    fromStorageUnitName: "Stores A1"
+  };
+
+  it("adds a Buy card's line to a purchase order for its supplier", () => {
+    expect(
+      kanbanReplenishment({ ...card, replenishmentSystem: "Buy" })
+    ).toEqual({ kind: "purchaseOrderLine", supplierName: "Northwind Metals" });
+  });
+
+  it("releases a Transfer card's stock transfer from its From storage unit", () => {
+    expect(
+      kanbanReplenishment({ ...card, replenishmentSystem: "Transfer" })
+    ).toEqual({ kind: "stockTransfer", fromStorageUnitName: "Stores A1" });
+  });
+
+  // Auto Start starts the timer only on a job that Auto Release released.
+  it.each([
+    [false, false, { kind: "job", releases: false, startsTimer: false }],
+    [true, false, { kind: "job", releases: true, startsTimer: false }],
+    [false, true, { kind: "job", releases: false, startsTimer: false }],
+    [true, true, { kind: "job", releases: true, startsTimer: true }]
+  ])(
+    "makes a Make card's job: auto release %s, auto start %s",
+    (autoRelease, autoStartJob, made) => {
+      expect(
+        kanbanReplenishment({ ...card, autoRelease, autoStartJob })
+      ).toEqual(made);
+    }
+  );
+
+  // A Make card whose job is still open opens the collision page instead.
+  it("makes nothing for a Make card whose job is still open, and starts no timer", () => {
+    expect(
+      kanbanReplenishment({
+        ...card,
+        autoRelease: true,
+        autoStartJob: true,
+        jobReadableId: "J000042"
+      })
+    ).toEqual({ kind: "openJob", jobReadableId: "J000042" });
   });
 });

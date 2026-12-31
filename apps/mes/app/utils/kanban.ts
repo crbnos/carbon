@@ -97,3 +97,85 @@ export function kanbanCompleteTarget({
   if (soleUnitId) return { action: "complete", trackedEntityId: soleUnitId };
   return { action: "select" };
 }
+
+/**
+ * Whether `pathname` is a start or end link (`/x/start/:id`, `/x/end/:id`): a
+ * kanban card's or a traveler's code, which writes on GET.
+ */
+export function isScanWriterPath(pathname: string): boolean {
+  return /^\/x\/(?:start|end)\/[^/]+\/?$/.test(pathname);
+}
+
+/**
+ * What a kanban Complete scan records at an operation: what is left of it
+ * (reworked quantity left out) when its process completes all on scan, else
+ * one. It finishes the operation when that reaches the target, or the
+ * operation quantity when there is none.
+ */
+export function completeScanQuantity(operation: {
+  completeAll: boolean;
+  operationQuantity: number | null;
+  targetQuantity: number | null;
+  quantityReworked: number | null;
+  /** Good quantity already recorded at it. */
+  completed: number;
+}): { quantity: number; finishes: boolean } {
+  const quantity = operation.completeAll
+    ? Math.max(
+        0,
+        (operation.operationQuantity ?? 0) -
+          operation.completed -
+          (operation.quantityReworked ?? 0)
+      )
+    : 1;
+  const target = operation.targetQuantity ?? operation.operationQuantity ?? 0;
+  return { quantity, finishes: quantity + operation.completed >= target };
+}
+
+/**
+ * The unit a Complete scan's write works on, as `resolveWorkUnit` names it:
+ * none for an untracked part or a lot, a serial unit, or a refusal.
+ */
+export type CompleteScanUnit =
+  | { kind: "lot" }
+  | { kind: "refused" }
+  | {
+      kind: "serial";
+      /** A first operation whose completion makes the next unit opens that
+       *  unit instead of finishing (`serialCompletionSpawn`). */
+      movesToNextUnit: boolean;
+    };
+
+/**
+ * What a Complete scan's confirm says it records, as `endOperationByScan`
+ * writes it; null when the write records nothing because it names no unit. A
+ * serial scan completes one unit, complete all on scan or not, and then
+ * finishes the operation as any scan does, unless it moves on to the next
+ * unit. With nothing left the write names no unit and only finishes.
+ */
+export function completeScanConfirmation(
+  scan: { quantity: number; finishes: boolean },
+  unit: CompleteScanUnit
+): { quantity: number; finishes: boolean } | null {
+  if (scan.quantity === 0) return scan;
+  if (unit.kind === "refused") return null;
+  if (unit.kind === "lot") return scan;
+  return { quantity: 1, finishes: scan.finishes && !unit.movesToNextUnit };
+}
+
+/** The query parameter the ERP's kanban Start and Complete cards add to the
+ *  MES link they forward to a confirm. */
+const SCANNED_KANBAN_PARAM = "kanban";
+
+/**
+ * The kanban ID a card passed with the link it forwarded, when it reads as
+ * one. Anyone can write it into a link: the confirm names the card only when
+ * a kanban of the company with this ID is linked to the operation's job
+ * (`getJobKanban`).
+ */
+export function scannedKanbanId(url: URL): string | null {
+  const passed = url.searchParams.get(SCANNED_KANBAN_PARAM);
+  return passed && /^[\p{L}\p{N}][\p{L}\p{N} ._/-]{0,39}$/u.test(passed)
+    ? passed
+    : null;
+}

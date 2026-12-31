@@ -4,6 +4,10 @@
 
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import {
+  markedToConfirm,
+  mustConfirmScan
+} from "@carbon/auth/middleware/security.server";
 import type { Database } from "@carbon/database";
 import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -21,7 +25,10 @@ async function handleKanbanStart({
   client: SupabaseClient<Database>;
   companyId: string;
   id: string;
-}): Promise<{ data: string; error: null } | { data: null; error: string }> {
+}): Promise<
+  | { data: string; kanbanId: string | null; error: null }
+  | { data: null; error: string }
+> {
   const kanban = await getKanban(client, id, companyId);
   if (kanban.error) {
     return {
@@ -46,6 +53,7 @@ async function handleKanbanStart({
   if (!operation) {
     return {
       data: path.to.job(kanban.data.jobId!),
+      kanbanId: kanban.data.kanbanId,
       error: null
     };
   }
@@ -63,11 +71,15 @@ async function handleKanbanStart({
 
   return {
     data: path.to.external.mesJobOperationStart(operation.id, type),
+    kanbanId: kanban.data.kanbanId,
     error: null
   };
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
+  // Before `authorize`, so a sign-in returns to the mark. The hop to the MES
+  // is same-site, so the MES asks only when the link it gets is marked.
+  const confirm = mustConfirmScan(request);
   const { client, companyId } = await authorize(request, {});
 
   const { id } = params;
@@ -76,12 +88,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const result = await handleKanbanStart({ client, companyId, id });
   if (result.error !== null) return { error: result.error };
 
-  // A redirect, not a page that sends the browser on: a link opened from
-  // another site still reaches the MES from another site, so the MES asks
-  // before it starts the timer.
+  // The job's page only reads; the MES start link writes.
   throw result.data.startsWith("/")
     ? redirect(result.data)
-    : redirectExternal(result.data);
+    : redirectExternal(
+        // The MES confirm names the card (`scannedKanbanId`).
+        confirm
+          ? markedToConfirm(result.data, { kanban: result.kanbanId })
+          : result.data
+      );
 }
 
 export default function KanbanStartRoute() {

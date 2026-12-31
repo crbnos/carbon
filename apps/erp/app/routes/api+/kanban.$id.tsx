@@ -18,6 +18,7 @@ import {
   type KanbanScan,
   scanKanban
 } from "~/modules/inventory/inventory.server";
+import type { KanbanReplenishment } from "~/modules/inventory/inventory.utils";
 import { serviceContext } from "~/modules/service-context.server";
 import { path } from "~/utils/path";
 
@@ -63,34 +64,27 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const { id } = params;
   if (!id) throw notFound("id not found");
 
-  // Writes on GET. A camera app's scan writes nothing: the person confirms
-  // from this page.
+  // Writes on GET. A link opened from outside Carbon writes nothing: the
+  // person confirms from this page.
   if (mustConfirmScan(request)) {
     const { api } = await authorize(request, {});
-    // Any employee may scan a card, but reading one takes View on kanbans:
-    // without it the page names no item, and the scan still runs.
-    const kanban = await api.inventory.getKanban({ kanbanId: id });
-    if (kanban.error?.category === "notFound") {
+    // Read as `scanKanban` reads it: whoever may replenish the card sees what
+    // it is and what replenishing makes, View on kanbans or not.
+    const card = await api.inventory.getKanbanCard({ kanbanId: id });
+    if (card.error?.category === "notFound") {
       throw redirect(
         path.to.authenticatedRoot,
-        await flash(request, error(kanban.error, "Kanban not found"))
+        await flash(request, error(card.error, "Kanban not found"))
       );
     }
-    if (kanban.error && kanban.error.category !== "forbidden") {
+    // A key without View reads nothing and still gets the confirm.
+    if (card.error && card.error.category !== "forbidden") {
       logger.warning("Kanban scan confirmation could not read the card", {
         kanbanId: id,
-        error: kanban.error
+        error: card.error
       });
     }
-    const card = kanban.data
-      ? {
-          readableIdWithRevision: kanban.data.readableIdWithRevision,
-          name: kanban.data.name,
-          quantity: kanban.data.quantity,
-          locationName: kanban.data.locationName
-        }
-      : null;
-    return { confirm: { card }, data: null, error: null };
+    return { confirm: { card: card.data ?? null }, data: null, error: null };
   }
 
   return { confirm: null, ...(await replenish(request, id)) };
@@ -118,13 +112,46 @@ export default function KanbanRedirectRoute() {
   const promise = useLoaderData<typeof loader>();
   const { t } = useLingui();
 
+  function replenishmentNote(made: KanbanReplenishment): string {
+    switch (made.kind) {
+      case "purchaseOrderLine":
+        return made.supplierName
+          ? t`Adds a line to an open purchase order for ${made.supplierName}, or to a new one`
+          : t`Adds a line to an open purchase order, or to a new one`;
+      case "stockTransfer":
+        return made.fromStorageUnitName
+          ? t`Releases a stock transfer from ${made.fromStorageUnitName}`
+          : t`Releases a stock transfer`;
+      case "openJob":
+        return t`Its job ${made.jobReadableId} is still open, so nothing is made`;
+      case "job":
+        // A job that fails the release checks stays Draft.
+        return made.startsTimer
+          ? t`Creates a job; if it passes the release checks, releases it and starts a timer on its first operation`
+          : made.releases
+            ? t`Creates a job, and releases it if it passes the release checks`
+            : t`Creates a job`;
+    }
+  }
+
   if (promise.confirm) {
     const { card } = promise.confirm;
     return (
       <div className="flex h-screen w-screen">
         <ScanConfirmation
           title={card?.readableIdWithRevision ?? t`Kanban Card`}
-          details={card ? [card.name, card.quantity, card.locationName] : []}
+          details={
+            card
+              ? [
+                  card.kanbanId,
+                  card.name,
+                  card.quantity,
+                  card.locationName,
+                  card.storageUnitName
+                ]
+              : []
+          }
+          note={card ? replenishmentNote(card.replenishment) : null}
           confirmLabel={t`Replenish`}
           cancelTo={path.to.authenticatedRoot}
         />
