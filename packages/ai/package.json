@@ -1,0 +1,37 @@
+{
+  "name": "@carbon/ai",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./features": "./src/features.ts",
+    "./choose": "./src/choose.ts"
+  },
+  "scripts": {
+    "clean": "rimraf .turbo node_modules",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "catalog:",
+    "@carbon/env": "workspace:*",
+    "@carbon/logger": "workspace:*",
+    "@opentelemetry/api": "catalog:",
+    "@tanstack/ai": "catalog:",
+    "@tanstack/ai-anthropic": "catalog:",
+    "@tanstack/ai-bedrock": "catalog:",
+    "@tanstack/ai-gemini": "catalog:",
+    "@tanstack/ai-openai": "catalog:",
+    "@tanstack/ai-openrouter": "catalog:"
+  },
+  "devDependencies": {
+    "@carbon/config": "workspace:*",
+    "@types/node": "catalog:",
+    "rimraf": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "zod": "catalog:"
+  }
+}

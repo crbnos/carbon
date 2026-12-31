@@ -12,6 +12,7 @@ import {
   effectiveComponents
 } from "@carbon/database/tax-components";
 import {
+  AiIntegration,
   integrations as availableIntegrations,
   Email,
   emailSettingsForm,
@@ -61,6 +62,7 @@ import {
   unmappedNoTaxCodeDirections,
   type XeroProvider
 } from "@carbon/ee/accounting";
+import { getAiSettingsDrawer } from "@carbon/ee/ai.server";
 import {
   ensureOnshapeReleaseWebhook,
   getIntegrationServerHooks,
@@ -152,6 +154,7 @@ import {
 import { IntegrationForm, SyncActivity } from "~/modules/settings/ui";
 import { AccountingSyncControl } from "~/modules/settings/ui/Integrations/AccountingSyncControl";
 import { AccountMapping } from "~/modules/settings/ui/Integrations/AccountMapping";
+import { AiSettings } from "~/modules/settings/ui/Integrations/AiSettings";
 import { ConnectionsTab } from "~/modules/settings/ui/Integrations/ConnectionsTab";
 import { DimensionMapping } from "~/modules/settings/ui/Integrations/DimensionMapping";
 import type { IntegrationFormTab } from "~/modules/settings/ui/Integrations/IntegrationForm";
@@ -633,6 +636,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
+  // The AI drawer's model choices and its live readout. A failed read still
+  // opens the drawer, with no readout; a model can be typed instead.
+  const aiSettings =
+    integrationId === AiIntegration.id
+      ? await getAiSettingsDrawer(getCarbonServiceRole(), companyId).catch(
+          (error) => {
+            logger.error("Failed to read the AI settings", {
+              companyId,
+              error
+            });
+            return { models: [], context: null };
+          }
+        )
+      : null;
+
   // A failed read still opens the page, with no Gmail accounts to pick.
   const gmailAccounts =
     integrationId === Email.id
@@ -670,6 +688,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       // A fresh Email install starts on server mail where the server has it.
       metadata: emailForm?.initialMetadata ?? {},
       dynamicOptions,
+      // The AI drawer installs from its own layout too.
+      aiSettings,
       syncActivity: null,
       accountMapping: null,
       accountingSync: null,
@@ -1190,6 +1210,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     installed: integrationData.data.active,
     metadata: flattenedMetadata,
     dynamicOptions,
+    aiSettings,
     syncActivity,
     accountMapping,
     accountingSync,
@@ -1815,6 +1836,7 @@ export default function IntegrationRoute() {
     installed,
     metadata,
     dynamicOptions,
+    aiSettings,
     syncActivity,
     accountMapping,
     accountingSync,
@@ -1987,6 +2009,12 @@ export default function IntegrationRoute() {
           : undefined
       }
       dynamicOptions={dynamicOptions}
+      settingsBody={
+        aiSettings ? (
+          <AiSettings models={aiSettings.models} context={aiSettings.context} />
+        ) : undefined
+      }
+      size={aiSettings ? "lg" : undefined}
       tabs={tabs.length > 0 ? tabs : undefined}
       defaultTab={defaultTab}
       headerExtra={

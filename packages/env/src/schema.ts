@@ -598,10 +598,15 @@ export const schema = define({
   },
   AI_BASE_URL: {
     group: "ai",
-    description: "Base URL of the model provider",
+    description:
+      "OpenAI-compatible server for this server's key; not set means OpenAI",
     type: url
   },
-  AI_MODEL: { group: "ai", description: "Model used to extract documents" },
+  AI_MODEL: {
+    group: "ai",
+    description:
+      "Model every AI feature uses on this server's key (default gpt-6-luna)"
+  },
   EXTRACTION_CONFIDENCE_THRESHOLD: {
     group: "ai",
     description: "Minimum confidence to accept an extracted field (0.85)",

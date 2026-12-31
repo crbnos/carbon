@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { getAi } from "@carbon/ee/ai.server";
 import { EXTRACTION_CONFIDENCE_THRESHOLD } from "@carbon/env";
 import { storage } from "@carbon/files";
 import { extractPdfText } from "@carbon/files/pdf";
@@ -152,44 +153,29 @@ export const extractDocumentFunction = inngest.createFunction(
             : "You are an ERP data extraction assistant. Extract RFQ (Request for Quote) data from this PDF. For each field, provide the extracted value and a confidence score between 0.0 and 1.0. If a field is not found or you are unsure, set value to null and confidence to 0.0." +
               matchingInstruction;
 
-        // 6. Call AI with structured output validated against the zod schema
-        const { generateObject } = await import("ai");
-        const { createOpenAI } = await import("@ai-sdk/openai");
-
-        const aiApiKey =
-          process.env.AI_API_KEY || process.env.OPENAI_API_KEY || "mock-key";
-        const aiBaseUrl = process.env.AI_BASE_URL;
-        const aiModelName = process.env.AI_MODEL || "gpt-4o";
-
-        const provider = createOpenAI({
-          apiKey: aiApiKey,
-          baseURL: aiBaseUrl,
-          fetch: async (url, init) => {
-            return fetch(url, {
-              ...init,
-              signal: AbortSignal.timeout(60_000)
-            });
-          }
-        });
-
-        const model = provider.chat(aiModelName);
-
+        // 6. Call AI with structured output validated against the zod schema.
+        // A failure throws: the catch below marks the extraction failed, and
+        // Inngest retries it.
         const prompt = `${systemPrompt}\n\nCandidate records to match against:\n${candidatesSection}\n\nHere is the text extracted from the PDF document:\n\n${pdfText}`;
 
-        const { object: validated } =
-          extraction.documentType === "purchaseInvoice"
-            ? await generateObject({
-                model,
-                maxRetries: 5,
-                schema: invoiceExtractionSchema,
-                prompt
-              })
-            : await generateObject({
-                model,
-                maxRetries: 5,
-                schema: rfqExtractionSchema,
-                prompt
-              });
+        const ai = await getAi(client, companyId);
+        const { data: validated, error: aiError } = await ai.structured(
+          "documentExtraction",
+          {
+            schema:
+              extraction.documentType === "purchaseInvoice"
+                ? invoiceExtractionSchema
+                : rfqExtractionSchema,
+            prompt,
+            threadId: documentExtractionId,
+            timeoutMs: 60_000
+          }
+        );
+        if (aiError) {
+          throw aiError.kind === "off"
+            ? new Error(aiError.reason)
+            : new Error(aiError.message, { cause: aiError.cause });
+        }
 
         // 7. Filter by confidence threshold
         const threshold = EXTRACTION_CONFIDENCE_THRESHOLD;

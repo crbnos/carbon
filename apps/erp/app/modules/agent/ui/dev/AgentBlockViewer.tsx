@@ -9,8 +9,8 @@ import {
   DropdownMenuTrigger,
   IconButton
 } from "@carbon/react";
-import type { UIMessage } from "ai";
 import { LuFlaskConical } from "react-icons/lu";
+import type { ChatMessage } from "~/modules/agent/agent.models";
 import { BLOCK_FIXTURES, type BlockFixture } from "./blockFixtures";
 
 /**
@@ -18,29 +18,29 @@ import { BLOCK_FIXTURES, type BlockFixture } from "./blockFixtures";
  * developing. Flows through the identical render path (no backend, no special-casing).
  */
 export function AgentBlockViewer({
-  setMessages
+  showMessage
 }: {
-  setMessages: (updater: (prev: UIMessage[]) => UIMessage[]) => void;
+  showMessage: (message: ChatMessage) => void;
 }) {
   if (!import.meta.env.DEV) return null;
 
   function inject(fixture: BlockFixture) {
     const rand = () => Math.random().toString(36).slice(2, 8);
-    const msg = {
+    showMessage({
       id: `preview-${fixture.label}-${rand()}`,
       role: "assistant",
       parts: [
         { type: "text", text: `**[${fixture.label}]** preview` },
         ...fixture.blocks.map((b) => ({
-          type: `tool-${b.toolName}`,
+          type: "tool" as const,
           toolCallId: `prev-${rand()}`,
-          state: "output-available",
+          name: b.toolName,
+          state: "done" as const,
           input: b.input,
           output: { shown: true }
         }))
       ]
-    } as unknown as UIMessage;
-    setMessages((prev) => [...prev, msg]);
+    });
   }
 
   return (

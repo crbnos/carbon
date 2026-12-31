@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { UIMessage } from "@tanstack/ai";
 import { z } from "zod";
 import type { BrowsingContext } from "./types";
 
@@ -28,6 +29,8 @@ export const browsingContext = z.object({
 export const chatRequest = z
   .object({
     threadId: z.string().min(1),
+    /** The browser's id for the run, so its chat client can follow the run's events. */
+    runId: z.string().min(1).max(200).optional(),
     trigger: z
       .enum(["submit-message", "regenerate-message"])
       .default("submit-message"),
@@ -39,6 +42,108 @@ export const chatRequest = z
     path: ["text"]
   });
 export type ChatRequest = z.infer<typeof chatRequest>;
+
+// Messages
+
+/** A tool call in an answer. `running` has no result yet; `done` and `error` returned. */
+export type ChatToolPart = {
+  type: "tool";
+  toolCallId: string;
+  name: string;
+  state: "running" | "done" | "error";
+  input: unknown;
+  output?: unknown;
+};
+export type ChatPart = { type: "text"; text: string } | ChatToolPart;
+
+/**
+ * A chat message as Carbon stores, sends to the model and shows it. The AI
+ * library's own message types stay in the stream (`collectAnswer`) and the
+ * hook (`fromUIMessage`).
+ */
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  parts: ChatPart[];
+};
+
+export const messageText = (message: ChatMessage) =>
+  message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
+
+/** A tool's arguments or result as the stream carries them: JSON text, parsed. */
+export const parseToolJson = (value: unknown) => {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return value;
+  }
+};
+
+/**
+ * The chat client's message as the panel shows it: text, and each tool call
+ * with its result folded in. Thinking and other parts are not shown.
+ */
+export function fromUIMessage(message: UIMessage): ChatMessage | null {
+  if (message.role !== "user" && message.role !== "assistant") return null;
+  const results = new Map(
+    message.parts.flatMap((part) =>
+      part.type === "tool-result" ? [[part.toolCallId, part] as const] : []
+    )
+  );
+  const parts = message.parts.flatMap((part): ChatPart[] => {
+    if (part.type === "text") return [{ type: "text", text: part.content }];
+    if (part.type !== "tool-call") return [];
+    const result = results.get(part.id);
+    const output =
+      part.output !== undefined ? part.output : parseToolJson(result?.content);
+    const state: ChatToolPart["state"] =
+      result?.state === "error" || part.state === "error"
+        ? "error"
+        : result?.state === "complete" || part.output !== undefined
+          ? "done"
+          : "running";
+    return [
+      {
+        type: "tool",
+        toolCallId: part.id,
+        name: part.name,
+        state,
+        input: part.input ?? parseToolJson(part.arguments),
+        ...(state === "running" ? {} : { output })
+      }
+    ];
+  });
+  return { id: message.id, role: message.role, parts };
+}
+
+/** A stored thread, loaded into the chat client. */
+export function toUIMessage(message: ChatMessage): UIMessage {
+  return {
+    id: message.id,
+    role: message.role,
+    parts: message.parts.flatMap((part): UIMessage["parts"] => {
+      if (part.type === "text") return [{ type: "text", content: part.text }];
+      return [
+        {
+          type: "tool-call",
+          id: part.toolCallId,
+          name: part.name,
+          arguments: JSON.stringify(part.input ?? {}),
+          input: part.input,
+          state: "complete",
+          output: part.output
+        },
+        {
+          type: "tool-result",
+          toolCallId: part.toolCallId,
+          content: JSON.stringify(part.output ?? null),
+          state: part.state === "error" ? "error" : "complete"
+        }
+      ];
+    })
+  };
+}
 
 /**
  * The assistant message id is minted by the server and is the row's id, so feedback

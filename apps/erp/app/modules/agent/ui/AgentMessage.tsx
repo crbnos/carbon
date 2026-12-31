@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getToolName, isToolUIPart, type UIMessage } from "ai";
+import type { ChatMessage, ChatToolPart } from "~/modules/agent/agent.models";
 import { AgentFeedback } from "./AgentFeedback";
 import { AgentTextPart } from "./AgentTextPart";
 import { AgentBlockButton } from "./blocks/AgentBlockButton";
@@ -22,8 +22,14 @@ const DONE_LABEL: Record<string, string> = {
 };
 
 // Plain, quiet italic line per tool call — no box, no icon.
-function AgentToolStep({ name, state }: { name: string; state: string }) {
-  const done = state === "output-available" || state === "output-error";
+function AgentToolStep({
+  name,
+  state
+}: {
+  name: string;
+  state: ChatToolPart["state"];
+}) {
+  const done = state !== "running";
   const text = done
     ? (DONE_LABEL[name] ?? name)
     : `${RUNNING_LABEL[name] ?? name}…`;
@@ -38,7 +44,7 @@ export function AgentMessage({
   isLast,
   isStreaming
 }: {
-  message: UIMessage;
+  message: ChatMessage;
   threadId: string | null;
   isLast: boolean;
   isStreaming: boolean;
@@ -66,47 +72,44 @@ export function AgentMessage({
             );
           }
           // UI-block tools → rich blocks (rendered from part.input):
-          if (part.type === "tool-present_choice") {
-            return <AgentBlockChoice key={part.type + i} input={part.input} />;
+          if (part.name === "present_choice") {
+            return (
+              <AgentBlockChoice key={part.toolCallId} input={part.input} />
+            );
           }
           // Wrap in a block so multiple blocks stack vertically (inline <a>/button
           // would otherwise flow onto the same row).
-          if (part.type === "tool-present_link") {
+          if (part.name === "present_link") {
             return (
-              <div key={part.type + i} className="my-1">
+              <div key={part.toolCallId} className="my-1">
                 <AgentBlockLink input={part.input} />
               </div>
             );
           }
-          if (part.type === "tool-present_button") {
+          if (part.name === "present_button") {
             return (
-              <div key={part.type + i} className="my-1">
+              <div key={part.toolCallId} className="my-1">
                 <AgentBlockButton input={part.input} />
               </div>
             );
           }
-          if (part.type === "tool-navigate") {
+          if (part.name === "navigate") {
             return (
               <AgentNavigate
-                key={part.type + i}
-                output={
-                  part.state === "output-available" ? part.output : undefined
-                }
+                key={part.toolCallId}
+                output={part.state === "done" ? part.output : undefined}
                 toolCallId={part.toolCallId}
               />
             );
           }
           // Read tools → the quiet italic step line:
-          if (isToolUIPart(part)) {
-            return (
-              <AgentToolStep
-                key={part.type + i}
-                name={getToolName(part)}
-                state={part.state}
-              />
-            );
-          }
-          return null;
+          return (
+            <AgentToolStep
+              key={part.toolCallId}
+              name={part.name}
+              state={part.state}
+            />
+          );
         })}
       </div>
       {!isUser && isLast && !isStreaming && threadId && (

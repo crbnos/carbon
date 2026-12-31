@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { AiIntegration } from "./ai/config";
 import { Email } from "./email/config";
 import { Gmail } from "./gmail/config";
 import { GoogleCalendar } from "./google-calendar/config";
@@ -22,6 +23,12 @@ import { StripeConnect } from "./stripe-connect/config";
 import type { QuickInstallConnector } from "./types";
 import { Xero } from "./xero/config";
 
+export { AiIntegration } from "./ai/config";
+export {
+  type AiSettingsContext,
+  type AiSettingsPreview,
+  previewAiSettings
+} from "./ai/preview";
 export { Email } from "./email/config";
 export type {
   CompanyTransport,
@@ -76,6 +83,7 @@ import {
 
 export const integrations = [
   // Radan,
+  AiIntegration,
   Email,
   Gmail,
   GoogleCalendar,

@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./accounting": "./src/accounting/index.ts",
     "./api-keys.server": "./src/api-keys.server.ts",
+    "./ai.server": "./src/ai/service.server.ts",
     "./approvals": "./src/approvals/index.ts",
     "./approvals.server": "./src/approvals/service.ts",
     "./approvals/document.server": "./src/approvals/document.server.ts",
@@ -91,7 +92,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/openai": "catalog:",
+    "@carbon/ai": "workspace:*",
     "@carbon/api": "workspace:*",
     "@carbon/auth": "workspace:*",
     "@carbon/content": "workspace:*",
@@ -113,7 +114,6 @@
     "@slack/bolt": "4.4.0",
     "@slack/types": "2.20.1",
     "@slack/web-api": "catalog:",
-    "ai": "catalog:",
     "axios": "catalog:",
     "jose": "catalog:",
     "kysely": "catalog:",

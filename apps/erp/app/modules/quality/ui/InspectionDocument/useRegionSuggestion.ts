@@ -6,6 +6,7 @@ import { toast } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback } from "react";
+import { useAiFeatureEnabled } from "~/hooks/useAiFeatureEnabled";
 import type { BalloonRegionAnalysis } from "~/modules/quality/quality.models";
 import { path } from "~/utils/path";
 import { cropInspectionAnchorToPngBlob } from "./drawingRaster";
@@ -38,10 +39,11 @@ export function useRegionSuggestion({
   setFeatureRows
 }: UseRegionSuggestionArgs) {
   const { t } = useLingui();
+  const aiEnabled = useAiFeatureEnabled("inspectionBalloon");
   return useCallback(
     async (balloonId: string, region: PctRect & { pageNumber: number }) => {
       try {
-        if (pdfFile === null && !pdfUrl) {
+        if (!aiEnabled || (pdfFile === null && !pdfUrl)) {
           return;
         }
         const bytes = await readPdfBytes(pdfFile, pdfUrl);
@@ -69,6 +71,8 @@ export function useRegionSuggestion({
               })
             }
           );
+          // 409: AI is off for this company. The values stay for the person.
+          if (analyzeRes.status === 409) return;
           const payloadUnknown: unknown = await analyzeRes.json();
           const payload = payloadUnknown as {
             success?: boolean;
@@ -95,6 +99,14 @@ export function useRegionSuggestion({
         toast.error(t`Could not prepare region image for analysis`);
       }
     },
-    [pdfFile, pdfUrl, renderedPageWidthPx, diagramId, setFeatureRows, t]
+    [
+      aiEnabled,
+      pdfFile,
+      pdfUrl,
+      renderedPageWidthPx,
+      diagramId,
+      setFeatureRows,
+      t
+    ]
   );
 }

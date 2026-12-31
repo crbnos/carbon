@@ -18,6 +18,7 @@ import {
 } from "@carbon/ee";
 import {
   ChoiceCardGroup,
+  CreatableCombobox,
   Array as FormArray,
   Input,
   Number as NumberInput,
@@ -354,6 +355,9 @@ function SettingFieldInner({ setting }: { setting: IntegrationSetting }) {
         </div>
       );
 
+    case "combobox":
+      return <ComboboxSettingField setting={setting} />;
+
     case "options": {
       const listOptions = setting.listOptions ?? [];
 
@@ -402,9 +406,46 @@ function SettingFieldInner({ setting }: { setting: IntegrationSetting }) {
       );
     }
 
-    default:
-      return null;
+    default: {
+      // A new setting type fails to compile here until it has a case.
+      const unhandled: never = setting.type;
+      return unhandled;
+    }
   }
+}
+
+/**
+ * A dropdown that also takes a typed value. The current value is always an
+ * option, so a stored or typed id the list does not have still shows.
+ */
+function ComboboxSettingField({ setting }: { setting: IntegrationSetting }) {
+  const [value, setValue] = useControlField<string>(setting.name);
+  const current = value == null ? "" : String(value);
+  const options = (setting.listOptions ?? []).map((option) => {
+    const normalized = normalizeOption(option);
+    return { value: normalized.value, label: normalized.label };
+  });
+  if (current && !options.some((option) => option.value === current)) {
+    options.push({ value: current, label: current });
+  }
+
+  return (
+    <div className="w-full">
+      <CreatableCombobox
+        name={setting.name}
+        label={setting.label}
+        options={options}
+        value={current}
+        isOptional={!setting.required}
+        onCreateOption={(input) => setValue(input.trim())}
+      />
+      {setting.description && (
+        <p className="text-xs text-muted-foreground mt-1">
+          {setting.description}
+        </p>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -472,13 +513,6 @@ function CardSelector({ setting }: { setting: IntegrationSetting }) {
  * boolean (see `packages/ee/src/email/config.tsx`).
  */
 function SwitchField({ setting }: { setting: IntegrationSetting }) {
-  const [value, setValue] = useControlField<boolean | string>(setting.name);
-  // The control value arrives as a boolean OR the string "true"/"false" — the
-  // config default (`value: "true"`) and the persisted hidden input below are
-  // both strings, so a strict `=== true` renders every default-on switch as off.
-  // Treat both representations of "on" as checked.
-  const checked = value === true || value === "true";
-
   return (
     <div className="flex items-center justify-between gap-4 w-full p-3 border rounded-lg">
       <div className="flex flex-col flex-1">
@@ -490,18 +524,30 @@ function SwitchField({ setting }: { setting: IntegrationSetting }) {
         )}
       </div>
       <div className="shrink-0">
-        <Switch
-          checked={checked}
-          onCheckedChange={setValue}
-          aria-label={setting.label}
-        />
-        <input
-          type="hidden"
-          name={setting.name}
-          value={checked ? "true" : "false"}
-        />
+        <FormSwitch name={setting.name} label={setting.label} />
       </div>
     </div>
+  );
+}
+
+/**
+ * A switch bound to the surrounding form that always posts "true" or "false"
+ * (see `SwitchField` for why). For an integration that lays out its own
+ * settings (`settingsBody`).
+ */
+export function FormSwitch({ name, label }: { name: string; label: string }) {
+  const [value, setValue] = useControlField<boolean | string>(name);
+  // The control value arrives as a boolean OR the string "true"/"false" — the
+  // config default (`value: "true"`) and the persisted hidden input below are
+  // both strings, so a strict `=== true` renders every default-on switch as off.
+  // Treat both representations of "on" as checked.
+  const checked = value === true || value === "true";
+
+  return (
+    <>
+      <Switch checked={checked} onCheckedChange={setValue} aria-label={label} />
+      <input type="hidden" name={name} value={checked ? "true" : "false"} />
+    </>
   );
 }
 
@@ -674,6 +720,14 @@ interface IntegrationFormProps {
     actionId: string,
     response: Record<string, unknown>
   ) => void;
+  /**
+   * Replaces the generated fields inside the settings form, for settings that
+   * need a layout of their own (AI). It renders the integration's own field
+   * names, so the schema and the save are unchanged.
+   */
+  settingsBody?: ReactNode;
+  /** The drawer's width. Default: `lg` with tabs, else `md`. */
+  size?: "md" | "lg";
 }
 
 export function IntegrationForm({
@@ -687,7 +741,9 @@ export function IntegrationForm({
   headerExtra,
   actionStates,
   actionsTab,
-  onActionStarted
+  onActionStarted,
+  settingsBody,
+  size
 }: IntegrationFormProps) {
   const { t, i18n } = useLingui();
   const permissions = usePermissions();
@@ -1112,7 +1168,9 @@ export function IntegrationForm({
         {tabBar}
         <ScrollArea
           className={cn(
-            "-mx-2 pb-8",
+            // DrawerBody aligns its children to the start: without stretch,
+            // the form is only as wide as its widest field.
+            "-mx-2 self-stretch pb-8",
             hasTabs ? "h-[calc(100dvh-320px)]" : "h-[calc(100dvh-240px)]"
           )}
         >
@@ -1143,7 +1201,7 @@ export function IntegrationForm({
 
             {setupInstructions}
 
-            {settingsFields}
+            {settingsBody ?? settingsFields}
 
             {!showActionsTab && actionsSection}
           </VStack>
@@ -1200,7 +1258,7 @@ export function IntegrationForm({
         if (!open) onClose();
       }}
     >
-      <DrawerContent size={hasTabs ? "lg" : "md"}>
+      <DrawerContent size={size ?? (hasTabs ? "lg" : "md")}>
         {hasTabs ? (
           <Tabs
             value={activeTab}

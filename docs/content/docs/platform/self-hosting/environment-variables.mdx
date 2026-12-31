@@ -94,8 +94,9 @@ The ERP keeps the address you set and only refreshes the event key in it, so a r
 ## AI & analytics
 
 <EnvVars>
-<EnvVar name="OPENAI_API_KEY" type="string">Powers AI features (embeddings, assist).</EnvVar>
-<EnvVar name="ANTHROPIC_API_KEY" type="string">Anthropic key for Claude-backed features.</EnvVar>
+<EnvVar name="AI_API_KEY" type="string">The server's own AI key. It serves every AI feature a company has not set up in Settings > Integrations > AI. `OPENAI_API_KEY` is still read as this key.</EnvVar>
+<EnvVar name="AI_BASE_URL" type="url">Optional. An OpenAI-compatible server for that key, such as Ollama or vLLM. Unset means OpenAI.</EnvVar>
+<EnvVar name="AI_MODEL" type="string">Optional. The one model every AI feature uses on that key. Default `gpt-6-luna`.</EnvVar>
 <EnvVar name="POSTHOG_API_HOST" type="url">PostHog host for product analytics.</EnvVar>
 <EnvVar name="POSTHOG_PROJECT_PUBLIC_KEY" type="string">PostHog project key.</EnvVar>
 </EnvVars>

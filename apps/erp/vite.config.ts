@@ -67,15 +67,8 @@ export default defineConfig(({ command, isSsrBuild, mode }) => {
    * The production server bundles every dependency. Left as bare imports they
    * are read from node_modules one file at a time when a function starts —
    * over 4,000 files, most of an ~8 s Vercel cold start.
-   *
-   * The AI SDK stays external: @ai-sdk/provider-utils require()s `undici`
-   * relative to its own file at runtime, which only resolves from where pnpm
-   * installed it.
    */
-  const ssrBuild = {
-    noExternal: true as const,
-    external: ["ai", "@ai-sdk/anthropic", "@ai-sdk/openai", "@ai-sdk/react"],
-  };
+  const ssrBuild = { noExternal: true as const };
   const ssrResolve =
     command === "build" ? ssrBuild : { noExternal: ssrNoExternal };
 

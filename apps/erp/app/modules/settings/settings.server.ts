@@ -54,6 +54,7 @@ import {
   upsertTaxCodeMappings,
   validateDimensionSlots
 } from "@carbon/ee/accounting";
+import { getAi } from "@carbon/ee/ai.server";
 import { deleteApiKey, saveApiKey } from "@carbon/ee/api-keys.server";
 import {
   disableAuditLog,
@@ -3393,7 +3394,9 @@ export const suggestAccountMappings = defineServiceFn({
   }),
   permission: Permissions.Settings.Integrations.Edit,
   async run(ctx, { accounts, providerAccounts }) {
+    const ai = await getAi(ctx.asSystem.supabase, ctx.company.id);
     const result = await suggestAccountMatchesWithAI({
+      ai,
       accounts,
       providerAccounts
     });

@@ -2,17 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { openai } from "@ai-sdk/openai";
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
-import { getLogger } from "@carbon/logger";
-import { generateText, Output } from "ai";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { getAi } from "@carbon/ee/ai.server";
 import type { ActionFunctionArgs } from "react-router";
 import type { ZodSchema } from "zod";
 import { z } from "zod";
 import { fieldMappings, importSchemas } from "~/modules/shared/shared.models";
-
-const logger = getLogger("erp", "table-columns");
 
 const inputSchema = z.object({
   fileColumns: z.array(z.string())
@@ -20,7 +17,7 @@ const inputSchema = z.object({
 });
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  await authorize(request);
+  const { companyId } = await authorize(request);
 
   const { table } = params;
   if (!table) {
@@ -84,11 +81,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
     (c) => !Object.values(matched).includes(c)
   );
 
-  try {
-    const { output: object } = await generateText({
-      model: openai("gpt-4o"),
-      output: Output.object({ schema: unmatchedSchema }),
-      prompt: `
+  const ai = await getAi(getCarbonServiceRole(), companyId);
+  const { data, error } = await ai.structured("importColumnMapping", {
+    schema: unmatchedSchema,
+    prompt: `
       The following columns are the headings from a CSV import file for importing a ${table}.
       Map these column names to the correct fields in our database (${unmatchedFields.join(", ")}) by providing the matching column name for each field.
 
@@ -96,15 +92,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
       Columns:
       ${unmatchedFileColumns.join(",")}
-      `,
-      temperature: 0.2
-    });
-
-    return { ...matched, ...object };
-  } catch (error) {
-    logger.error("Error", { error: error });
-    return matched;
-  }
+      `
+  });
+  // createAi logged a failed call; the exact matches still stand.
+  if (error) return matched;
+  return { ...matched, ...data };
 }
 
 export function getZodSchemaFieldsShallow(schema: ZodSchema) {

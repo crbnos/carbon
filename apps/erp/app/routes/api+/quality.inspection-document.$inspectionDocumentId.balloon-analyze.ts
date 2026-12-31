@@ -4,7 +4,9 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { Permissions } from "@carbon/database/access";
+import { getAi } from "@carbon/ee/ai.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { balloonRegionAnalysisRequestSchema } from "~/modules/quality/quality.models";
@@ -110,23 +112,28 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
-  const mime = mediaType ?? "image/png";
-
-  try {
-    const object = await runInspectionBalloonRegionVisionAnalysis({
+  const ai = await getAi(getCarbonServiceRole(), companyId);
+  const { data: analysis, error } =
+    await runInspectionBalloonRegionVisionAnalysis({
+      ai,
       imageBytes,
-      mediaType: mime
+      mediaType: mediaType ?? "image/png"
     });
-
-    return data({ success: true as const, analysis: object });
-  } catch (error) {
-    const message = getErrorMessage(error, "Analysis failed");
-    return data(
-      {
-        success: false as const,
-        message
-      },
-      { status: 502 }
-    );
+  if (error) {
+    // Off: the company's AI settings refuse it. Else the provider failed:
+    // createAi logged its error, which is not for the browser.
+    return error.kind === "off"
+      ? data(
+          { success: false as const, message: error.reason },
+          { status: 409 }
+        )
+      : data(
+          {
+            success: false as const,
+            message: "The drawing could not be read. Try again."
+          },
+          { status: 502 }
+        );
   }
+  return data({ success: true as const, analysis });
 }

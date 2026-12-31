@@ -16,7 +16,7 @@ paths:
 ```bash
 # The corpus, the glossary, every docs link and anchor, the stemmer
 cd docs/content && pnpm exec vitest list
-# The agent: history, doc search and reads, the chat request, the prompt
+# The agent: history, a turn against a scripted model, doc search and reads, the chat request, the prompt
 cd apps/erp && pnpm exec vitest list app/modules/agent
 ```
 
@@ -26,7 +26,7 @@ No database or browser test covers the agent's threads.
 
 - A thread read loads only the newest `MAX_THREAD_MESSAGES` messages, and never the read-tool outputs.
 - A retry answers the stored question only when its text matches; otherwise it saves and answers the sent text (`startAgentTurn`).
-- An answer is saved in one transaction under the id the server minted (`generateMessageId`); a failed turn saves nothing.
+- An answer is saved in one transaction under the id the server minted (`newAssistantMessageId`); a failed turn saves nothing.
 - Threads are deleted `AGENT_THREAD_TTL_DAYS` after their last message (`purgeStaleAgentThreads`, from the daily `cleanup` cron).
 - The browser follows a `navigate` result only when it is a `/x/` url (`resolvePage`, `AgentNavigate`).
 
@@ -35,7 +35,7 @@ No database or browser test covers the agent's threads.
 - What each consumer reads: `agentDocs` (`docs/content/src/agent-kb.ts`), `parsePage` and `stripComponents` (`docs/content/src/corpus.ts`), `docs/lib/corpus.ts` (llms.txt), `docs/app/api/search/route.ts` (site search).
 - The agent's doc search and reads: `searchDocs`, `readDoc` (`agent.service.ts`), over `createDocSearch` (`packages/ee/src/mcp/doc-search.ts`).
 - The agent's tools: `createAgentTools` (`agent.service.ts`).
-- A turn: `startAgentTurn` (`agent.server.ts`), then `streamChat` (`agent.service.ts`).
+- A turn: the chat route resolves the model (`ai.model("agentChat")`), then `startAgentTurn` (`agent.server.ts`), then `streamChat` and `answerTurn` (`agent.service.ts`).
 - Stored rows ↔ model and panel messages: `buildModelHistory`, `toDisplayMessages`, `toStoredParts` (`agent.service.ts`).
 
 ## Domain terms
@@ -59,7 +59,7 @@ No database or browser test covers the agent's threads.
 
 - docs site — Fumadocs reads `docs/content/docs` and `docs/content/guides` via `docs/source.config.ts`.
 - ee / MCP — `createDocSearch` shares the `search_tools` engine, aliases and `stemInflection`.
-- utils — the model is `agentChatModel` (`packages/utils/src/llm.ts`).
+- @carbon/ai — the company's AI settings choose the model (`agentChat`, `agentTitle`).
 - jobs — `purgeStaleAgentThreads` runs from `cleanup`.
 - ERP/MES field help — `@carbon/content/glossary`; any docs link uses `docUrl` / `DOCS_URL`.
 
@@ -73,4 +73,4 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - The package: `docs/content/AGENTS.md`
-- The chat SDK: `apps/erp/app/modules/agent/AGENTS.md`
+- The agent's chat stream and hook: `apps/erp/app/modules/agent/AGENTS.md`

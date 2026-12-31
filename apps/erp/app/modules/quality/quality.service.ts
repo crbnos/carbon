@@ -33,7 +33,7 @@ import {
 
 const logger = getLogger("erp", "quality");
 
-import { openai } from "@ai-sdk/openai";
+import type { Ai } from "@carbon/ai";
 
 import type { PermissionRule } from "@carbon/api/permissions";
 import { completeIssueWithDispositionInput } from "@carbon/api/postings";
@@ -84,7 +84,6 @@ import {
 } from "@carbon/errors";
 import { trigger } from "@carbon/jobs";
 import { NotificationEvent } from "@carbon/notifications";
-import { generateText, Output } from "ai";
 import { sql } from "kysely";
 import template from "lodash.template";
 import { nanoid } from "nanoid";
@@ -135,7 +134,6 @@ import {
   nonConformanceSource
 } from "./quality.models";
 import {
-  type BalloonRegionAnalysis,
   balloonRegionAnalysisResultSchema,
   type inspectionDispositionValidator,
   type inspectionSaveAnchorsPayloadValidator,
@@ -7113,35 +7111,20 @@ const BALLOON_REGION_ANALYSIS_SCHEMA_DESCRIPTION =
 /**
  * Runs vision extraction on a prepared PNG/JPEG/WebP buffer (caller validates size and auth).
  */
-export async function runInspectionBalloonRegionVisionAnalysis(args: {
+export function runInspectionBalloonRegionVisionAnalysis(args: {
+  ai: Ai;
   imageBytes: Buffer;
   mediaType: string;
-}): Promise<BalloonRegionAnalysis> {
-  const { imageBytes, mediaType } = args;
-  const { output: object } = await generateText({
-    model: openai("gpt-4o"),
-    output: Output.object({
-      schema: balloonRegionAnalysisResultSchema,
-      name: "balloon_region_analysis",
-      description: BALLOON_REGION_ANALYSIS_SCHEMA_DESCRIPTION
-    }),
-    instructions: BALLOON_REGION_ANALYSIS_SYSTEM,
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "text", text: BALLOON_REGION_ANALYSIS_USER_MESSAGE },
-          {
-            type: "image",
-            image: imageBytes,
-            mediaType
-          }
-        ]
-      }
-    ],
-    temperature: 0.1
+}) {
+  const { ai, imageBytes, mediaType } = args;
+  return ai.structured("inspectionBalloon", {
+    schema: balloonRegionAnalysisResultSchema.describe(
+      BALLOON_REGION_ANALYSIS_SCHEMA_DESCRIPTION
+    ),
+    system: BALLOON_REGION_ANALYSIS_SYSTEM,
+    prompt: BALLOON_REGION_ANALYSIS_USER_MESSAGE,
+    images: [{ data: imageBytes, mediaType }]
   });
-  return object;
 }
 
 export const issueLocked = "Cannot modify a closed issue. Reopen it first.";

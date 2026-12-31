@@ -331,6 +331,7 @@ import {
 import { type MentionAttrs, RichText } from "./RichText";
 import { ScanConfirmation } from "./ScanConfirmation";
 import { ScrollArea, ScrollBar } from "./ScrollArea";
+import { SegmentedControl, SegmentedControlItem } from "./SegmentedControl";
 import {
   Select,
   SelectContent,
@@ -742,6 +743,8 @@ export {
   ScanConfirmation,
   ScrollArea,
   ScrollBar,
+  SegmentedControl,
+  SegmentedControlItem,
   Select,
   SelectContent,
   SelectGroup,

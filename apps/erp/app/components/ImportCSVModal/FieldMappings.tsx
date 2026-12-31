@@ -42,6 +42,7 @@ import {
   usePermissions,
   useUser
 } from "~/hooks";
+import { useAiFeatureEnabled } from "~/hooks/useAiFeatureEnabled";
 import PaymentTermForm from "~/modules/accounting/ui/PaymentTerms/PaymentTermForm";
 import ShippingMethodForm from "~/modules/inventory/ui/ShippingMethods/ShippingMethodForm";
 import type {
@@ -96,6 +97,7 @@ export function FieldMapping({
   const initialized = useRef(false);
   // Until the columns are matched there is no mapping to check: Next waits.
   const [matching, setMatching] = useState(true);
+  const aiMappingEnabled = useAiFeatureEnabled("importColumnMapping");
   const { validate } = useFormContext();
   const { fileColumns, filePath, firstRows } = useCsvContext();
   const fetcher = useAction<typeof action>({
@@ -158,8 +160,9 @@ export function FieldMapping({
       }
     }
 
-    // If all fields matched exactly, skip the LLM call
+    // If all fields matched exactly, or AI is off, skip the LLM call
     if (
+      !aiMappingEnabled ||
       Object.keys(exactMatches).length === Object.keys(mappableFields).length
     ) {
       initialized.current = true;

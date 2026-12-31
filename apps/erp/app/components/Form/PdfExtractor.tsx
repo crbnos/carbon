@@ -11,6 +11,7 @@ import { LuCircleCheck } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { FileDropzone } from "~/components";
 import { useUser } from "~/hooks";
+import { useAiFeatureEnabled } from "~/hooks/useAiFeatureEnabled";
 import { useDocumentExtraction } from "~/hooks/useDocumentExtraction";
 import type { ExtractedDocumentData } from "~/modules/documents/documents.models";
 
@@ -45,6 +46,7 @@ export function PdfExtractor({
   >(null);
 
   const { extraction } = useDocumentExtraction(extractionId, documentType);
+  const extractionEnabled = useAiFeatureEnabled("documentExtraction");
 
   // Adopt each newly-created extraction id (a re-upload returns a fresh one).
   // Keying on the id — not `!extractionId` — avoids re-latching the prior id
@@ -126,6 +128,8 @@ export function PdfExtractor({
   const isExtracting =
     extractionId !== null && status !== "completed" && status !== "failed";
   const isBusy = uploading || fetcher.state !== "idle" || isExtracting;
+
+  if (!extractionEnabled) return null;
 
   return (
     <div className="mt-6 flex flex-col gap-2">

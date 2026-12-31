@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { openai } from "@ai-sdk/openai";
 import type { PermissionRule } from "@carbon/api/permissions";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { unwrap } from "@carbon/api/service-tools.server";
@@ -114,6 +113,7 @@ import {
 import { QuoteEmail } from "@carbon/documents/email";
 import { getQuoteDisplayId } from "@carbon/documents/pdf";
 import type { PartNumberDisplay } from "@carbon/documents/utils";
+import { getAi } from "@carbon/ee/ai.server";
 import { defaultUpgradeMessage, resolveRequirement } from "@carbon/ee/plan";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import { requireProjectRevenueEntitlement } from "@carbon/ee/project-revenue.server";
@@ -227,7 +227,6 @@ import type {
   PostgrestSingleResponse,
   SupabaseClient
 } from "@supabase/supabase-js";
-import { generateText, Output } from "ai";
 import { type Selectable, sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
@@ -16094,29 +16093,22 @@ export async function createQuoteLineForFile(
   const userId = ctx.auditUserId;
   const partName = fileName.replace(/\.[^/.]+$/, "");
 
-  let readableId = partName;
-  let revision = "0";
-  try {
-    const { output } = await generateText({
-      model: openai("gpt-4o-mini"),
-      output: Output.object({
-        schema: z.object({
-          partId: z
-            .string()
-            .describe("The part identifier extracted from the filename"),
-          revision: z
-            .string()
-            .nullable()
-            .describe("The revision number if present, null if not found")
-        })
-      }),
-      prompt: `Extract the part ID and revision from this filename: "${partName}". The part ID should be the main identifier, and revision should be any version/revision indicator if present.`
-    });
-    readableId = output.partId;
-    revision = output.revision || "0";
-  } catch (error) {
-    logger.error("Failed to parse part filename", { error });
-  }
+  const ai = await getAi(serviceRole, companyId);
+  const { data: parsed } = await ai.structured("quoteLineFromFile", {
+    schema: z.object({
+      partId: z
+        .string()
+        .describe("The part identifier extracted from the filename"),
+      revision: z
+        .string()
+        .nullable()
+        .describe("The revision number if present, null if not found")
+    }),
+    prompt: `Extract the part ID and revision from this filename: "${partName}". The part ID should be the main identifier, and revision should be any version/revision indicator if present.`,
+    threadId: quoteId
+  });
+  const readableId = parsed?.partId ?? partName;
+  let revision = parsed?.revision || "0";
 
   // A revision that exists already gets a suffix.
   const existing = await serviceRole
