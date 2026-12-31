@@ -13,7 +13,7 @@ type JobOperationBatchStatus =
  */
 export const jobOperationBatchStatus = /* @__PURE__ */ defineMachine<
   JobOperationBatchStatus,
-  "releasable" | "dissolvable"
+  "releasable" | "dissolvable" | "recorded"
 >({
   table: "jobOperationBatch",
   column: "status",
@@ -28,6 +28,8 @@ export const jobOperationBatchStatus = /* @__PURE__ */ defineMachine<
   },
   sets: {
     releasable: ["Planned"],
-    dissolvable: ["Planned", "Active"]
+    dissolvable: ["Planned", "Active"],
+    // Phase 1 of completion has recorded the members' quantities.
+    recorded: ["Completing", "Completed"]
   }
 });

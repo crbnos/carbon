@@ -27,6 +27,19 @@ export function scrapApprovalPrompt(data: unknown): ScrapApprovalPrompt | null {
 }
 
 /**
+ * Whether the route refused a scrap that left nothing behind, so the form
+ * keeps its input to send again.
+ */
+export function scrapRetryable(data: unknown): boolean {
+  return (
+    !!data &&
+    typeof data === "object" &&
+    "scrapRetry" in data &&
+    data.scrapRetry === true
+  );
+}
+
+/**
  * The approver's sign-off inside a scrap form: who approves and their PIN.
  * Rendered after the scrap route answered that an approval rule applies; the
  * form is then sent again with `approverId` and `approverPin`.
@@ -132,10 +145,23 @@ export function ScrapApprovalStep({
             <Trans>No approver available</Trans>
           </AlertTitle>
           <AlertDescription>
-            <Trans>
-              No one who can approve this scrap has a console PIN. Ask an admin
-              to set one for an approver.
-            </Trans>
+            {prompt.noApproverReason === "only-recorder" ? (
+              <Trans>
+                You are the only approver for scrap of this value, and you
+                cannot approve your own scrap. Ask an admin to add another
+                approver to the scrap rule.
+              </Trans>
+            ) : prompt.noApproverReason === "no-active-approver" ? (
+              <Trans>
+                No active employee can approve scrap of this value. Ask an admin
+                to add an approver to the scrap rule.
+              </Trans>
+            ) : (
+              <Trans>
+                No one who can approve this scrap has a console PIN. Ask an
+                admin to set one for an approver.
+              </Trans>
+            )}
           </AlertDescription>
         </Alert>
       ) : (

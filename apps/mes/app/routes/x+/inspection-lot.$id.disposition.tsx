@@ -20,7 +20,7 @@ import { dispositionInspection } from "@carbon/database/quality";
 import { hasEnabledScrapRule } from "@carbon/ee/approvals/scrap.server";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
-import type { ActionFunctionArgs } from "react-router";
+import { type ActionFunctionArgs, data } from "react-router";
 import { getDatabaseClient } from "#/services/database.server";
 import { erpPosting } from "#/services/erp";
 import {
@@ -444,7 +444,16 @@ export async function action({ request, params }: ActionFunctionArgs) {
       return { scrapApproval: outcome.prompt };
     }
     if (outcome.status === "refused") {
-      return fail(outcome.error ?? null, outcome.message);
+      // The approval step refused before anything was recorded: the dialog
+      // keeps the decision and what was typed, to send again. A posting
+      // error may have dispositioned the lot, so it leaves the dialog.
+      if (!outcome.error) {
+        return data(
+          { success: false, scrapRetry: true },
+          await flash(request, error(null, outcome.message))
+        );
+      }
+      return fail(outcome.error, outcome.message);
     }
   } else {
     const closed = await closeAndPost();

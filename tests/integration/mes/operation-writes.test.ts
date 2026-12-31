@@ -635,9 +635,13 @@ const postWithoutApproval = (async ({ post: postScrap }) => {
     : { status: "posted", data: posted.data };
 }) as typeof postScrapWithApproval;
 
-const scrap = ({ deps, caller, op }: Scene, fields = {}) =>
+const scrap = (
+  { deps, caller, op }: Scene,
+  fields = {},
+  postWithApproval = postWithoutApproval
+) =>
   scrapOperationQuantity(
-    { ...deps, postWithApproval: postWithoutApproval },
+    { ...deps, postWithApproval },
     {
       ...caller,
       sessionUserId: caller.userId,
@@ -662,6 +666,43 @@ test("Scrap scraps only a named open unit", async ({ client, company }) => {
       input: { type: "jobOperationScrap", trackedEntityId: scene.unit(3) }
     }
   ]);
+});
+
+// The dialog keeps what the operator typed whenever nothing was scrapped:
+// the approval step refused before recording, or the posting refused and its
+// approval was removed. A failure that may have posted closes it.
+test("Scrap answers a refusal that scrapped nothing as one to send again", async ({
+  client,
+  company
+}) => {
+  const scene = await createScene(client, company, LATER);
+  const answer = (outcome: Awaited<ReturnType<typeof postScrapWithApproval>>) =>
+    scrap(
+      scene,
+      { trackedEntityId: scene.unit(3) },
+      (async () => outcome) as typeof postScrapWithApproval
+    );
+  const dataOf = (response: unknown) => (response as { data: unknown }).data;
+  const again = { success: false, scrapRetry: true };
+
+  const check = "Could not check whether this scrap needs approval. Try again.";
+  const unchecked = await answer({ status: "refused", message: check });
+  expect(dataOf(unchecked)).toEqual(again);
+  expect(await toast(unchecked)).toBe(check);
+
+  const refused = await answer({
+    status: "refused",
+    message: "Insufficient quantity",
+    error: { message: "Insufficient quantity", status: 422 }
+  });
+  expect(dataOf(refused)).toEqual(again);
+
+  const lost = await answer({
+    status: "refused",
+    message: "Service unavailable",
+    error: { message: "Service unavailable", status: 503 }
+  });
+  expect(dataOf(lost)).toEqual({});
 });
 
 // --- step records -----------------------------------------------------------

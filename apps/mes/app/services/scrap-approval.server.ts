@@ -17,6 +17,7 @@ import {
   recordScrapApprovals
 } from "@carbon/ee/approvals/scrap.server";
 import { verifyEmployeePin } from "@carbon/ee/console.server";
+import { isServiceError } from "@carbon/errors";
 import { getLogger } from "@carbon/logger";
 import { getClientIp } from "@carbon/utils/headers";
 import {
@@ -39,6 +40,11 @@ export type ScrapPostingResult<T> = {
   error: { message: string; status?: number } | null;
 };
 
+/**
+ * A `refused` outcome carries `error` only when the posting refused or
+ * failed. Without it the approval step refused before anything was recorded,
+ * and the same scrap can be sent again.
+ */
 export type ScrapApprovalOutcome<T> =
   | { status: "posted"; data: T | null }
   | { status: "approval-required"; prompt: ScrapApprovalPrompt }
@@ -60,9 +66,9 @@ export type ScrapApprovalOutcome<T> =
  *    valued included) removes the record. Any other failure may have posted
  *    (a timeout after the commit), so the record stays with no `postedAt`,
  *    unless `postedDespiteError` says it posted.
- * 5. A scrap approved before (`alreadyApproved`, a resumed batch completion)
- *    posts without asking, and marks the record it names posted once the
- *    posting succeeds.
+ * 5. A scrap that passed the rules before (`alreadyApproved`, a resumed
+ *    batch completion) posts without asking, and marks the record it names
+ *    posted once the posting succeeds.
  *
  * Parts scrapped together (a `parts` subject) are one approval of their
  * summed value, recorded as one scrap per line and settled together: the
@@ -88,8 +94,8 @@ export async function postScrapWithApproval<T>(args: {
    */
   post: (valued?: { quantity: number }) => Promise<ScrapPostingResult<T>>;
   /**
-   * The approval this scrap already has (a resumed batch completion), with
-   * the record to mark posted when the posting succeeds; null when it has none.
+   * Whether this scrap passed the rules before (a resumed batch completion),
+   * with the approval to mark posted when the posting succeeds; null: ask.
    */
   alreadyApproved?: () => Promise<{ scrapRequestId: string | null } | null>;
   /** Whether a failed posting still committed the scrap; "unknown" keeps the record. */
@@ -162,6 +168,16 @@ export async function postScrapWithApproval<T>(args: {
       )
     });
   } catch (error) {
+    // What is scrapped was refused (not this company's, not at this
+    // operation): its reason, not a failed check.
+    if (isServiceError(error) && error.status < 500) {
+      logger.warning("Scrap refused before its approval check", {
+        companyId,
+        subject: args.subject.type,
+        error
+      });
+      return { status: "refused", message: error.message };
+    }
     // Fail closed: an unknown answer must not let the scrap through.
     logger.error("Failed to check scrap approval", {
       companyId,
@@ -191,6 +207,7 @@ export async function postScrapWithApproval<T>(args: {
       currencyCode: requirement.currencyCode,
       decimalPlaces: requirement.decimalPlaces,
       approvers: requirement.approvers,
+      noApproverReason: requirement.noApproverReason,
       ...(error ? { error } : {})
     }
   });
