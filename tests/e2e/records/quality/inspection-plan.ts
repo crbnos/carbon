@@ -11,10 +11,16 @@ import {
   type TestFormInput,
   unique
 } from "@carbon/testing/helpers";
-import type { inspectionDocumentValidator } from "~/modules/quality/quality.models";
+import type {
+  inspectionDocumentCopyFromValidator,
+  inspectionDocumentValidator
+} from "~/modules/quality/quality.models";
 
 const newPlan =
   form<TestFormInput<typeof inspectionDocumentValidator>>("inspectionPlan");
+const copyFromPlan = form<
+  TestFormInput<typeof inspectionDocumentCopyFromValidator>
+>("inspectionPlan.copyFrom");
 
 /** A plan for `part`, by the part ID its picker lists it by. */
 async function create(
@@ -56,4 +62,29 @@ export class InspectionPlan extends TestRecord<Made<typeof create>> {
     await ui.enter(label, "Tol-", tolerance);
     await ui.sees("Saved");
   }
+
+  /** Makes this plan a copy of `plan`, a plan of `part`, in the editor's
+   *  Copy From window. The plan is a Draft, and what it held is replaced. */
+  async copyFrom({
+    part,
+    plan
+  }: {
+    part: { readableId: string };
+    plan: { name: string };
+  }) {
+    await this.app.goto(`/x/inspection-document/${this.made.id}`);
+    await this.ui.press("Copy From");
+    await this.ui.save(copyFromPlan, {
+      partId: part.readableId,
+      copyFromId: plan.name
+    });
+  }
+
+  readonly assert = {
+    /** Opened again, its grid shows a characteristic of this nominal. */
+    hasCharacteristic: async ({ nominal }: { nominal: number }) => {
+      await this.app.goto(`/x/inspection-document/${this.made.id}`);
+      await this.ui.sees(String(nominal));
+    }
+  };
 }

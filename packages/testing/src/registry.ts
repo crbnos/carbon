@@ -80,6 +80,7 @@ export const TestRegistry = {
     "fixedAsset.register",
     "group",
     "inspectionPlan",
+    "inspectionPlan.copyFrom",
     "inventoryAdjustment",
     "issue.association",
     "itemPostingGroup",

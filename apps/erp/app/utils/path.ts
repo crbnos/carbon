@@ -185,6 +185,7 @@ export const path = {
         ),
       inspectionDocuments: (itemId: string) =>
         generatePath(`${api}/quality/inspection-documents/${itemId}`),
+      inspectionPlanParts: `${api}/quality/inspection-plan-parts`,
       inspectionTrackedEntities: (itemId: string) =>
         generatePath(`${api}/quality/inspection-tracked-entities/${itemId}`),
       integrationConnect: (piece: string) =>
@@ -1643,6 +1644,8 @@ export const path = {
       generatePath(`${x}/inspection-document/${id}`),
     inspectionDocumentActivate: (id: string) =>
       generatePath(`${x}/inspection-document/${id}/activate`),
+    inspectionDocumentCopyFrom: (id: string) =>
+      generatePath(`${x}/inspection-document/${id}/copy-from`),
     inspectionDocumentModel: (id: string) =>
       generatePath(`${x}/inspection-document/${id}/model`),
     inspectionDocuments: `${x}/quality/inspection-plans`,

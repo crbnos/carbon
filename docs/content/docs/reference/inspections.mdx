@@ -208,6 +208,26 @@ An inspection plan has versions. The **Inspection Plans** list groups plans by p
 - A Draft can be assigned to an item's **Receipt** slot or a method operation before it is published, so a plan can be tried on real lots while it is still being written. A lot reads its plan live, so edits to that Draft reach its open lots; Publish the Draft to fix the characteristics.
 - A version that any lot used cannot be deleted, because its characteristics hold the lots' measurements. Publish a new version to replace it.
 
+### Copy from another plan
+
+A new part revision usually needs the plan of the revision before it, with a few changes. **Copy From** makes a Draft plan a copy of any other plan, of the same part or another one, so you do not write it again from nothing.
+
+<Steps>
+  <Step>Create the plan for the new revision (**Add Inspection Plan**: the part and a name). It opens as an empty Draft.</Step>
+  <Step>Choose **Copy From**: the button in the drop zone of an empty plan, or **Copy From** in the plan's **⋮** menu.</Step>
+  <Step>Pick the **Part**, the revision to copy from, then the **Inspection Plan** version. The **Part** list holds the parts that have a plan to copy. The **Inspection Plan** list shows every version of that part's plans with its status, Archived ones too.</Step>
+  <Step>Choose **Copy**. The plan now holds the copy. Change what the new revision needs, then **Publish** it.</Step>
+</Steps>
+
+<Callout type="warn" title="Copy From replaces the whole plan">
+Everything on the Draft is deleted and replaced: its drawing or model, balloons, characteristics, parameters, sampling rule and work instructions. Only its name and part stay. It cannot be undone. The window says so before you confirm.
+</Callout>
+
+- The copy takes the characteristics with their balloons in place, the parameters, the default sampling rule, the work instructions, and the drawing or model. The drawing or model file is shared with the plan it came from, not copied; **Replace PDF** on the copy uploads a new file and leaves the other plan's drawing alone.
+- **Copy From** works on a Draft only. On an Active or Archived version it is disabled: make a new version first, then copy into that.
+- It waits for your own edits to save, so it is disabled while the toolbar shows **Saving…**.
+- A Draft that a lot was inspected against cannot be copied over, because its characteristics hold the lot's measurements.
+
 ### Parameters
 
 Parameters are fixed key/value pairs the inspector reads before measuring: "Ambient temp" / "20 ±2 °C", "Fixture" / "F-12". In the plan editor, open the **Parameters** tab beside **Characteristics** and use **Add Parameter**. The grid has **Key** and **Value**, kept in the order you enter them. A row with no key is not saved.
@@ -317,6 +337,15 @@ The plan changed under the editor (another user published or edited it). Reload 
 
 ### "This plan version has inspections, so it cannot be deleted. Publish a new version to replace it."
 A lot used this version, and its characteristics hold the lot's measurements. Publish a new version instead.
+
+### "This plan version has inspections, so it cannot be copied over. Make a new version and copy into that."
+**Copy From** would delete the Draft's characteristics, and a lot recorded measurements against them (a Draft can be on a receipt assignment or an operation). Use **New Version**, then **Copy From** on the new Draft.
+
+### "This part already has an inspection plan for that model. Make a new version of that plan instead."
+**Copy From** would give this plan a model that another plan of the same part already holds, and a part has one plan for each model. Open that plan and use **New Version**.
+
+### "An inspection plan cannot be copied from itself" / "The inspection plan to copy from could not be found"
+**Copy From** needs another plan version. The second message means the picked version was deleted since the list loaded: pick again.
 
 ### Permission-gated: recording samples or dispositioning a lot
 Recording samples and dispositioning a lot require `quality` **update** (and, in the ERP, the employee role), enforced again by row-level security. Creating a manual inspection needs `quality` **create**, cancelling one needs **update**, deleting one needs **delete**. The shop floor queue itself needs no quality permission. A blocked action means your role lacks that quality permission.

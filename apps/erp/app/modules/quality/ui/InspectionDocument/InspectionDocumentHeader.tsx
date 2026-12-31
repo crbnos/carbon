@@ -26,6 +26,7 @@ import {
 } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import {
+  LuCopy,
   LuEllipsisVertical,
   LuExternalLink,
   LuFileDown,
@@ -63,6 +64,8 @@ type InspectionDocumentHeaderProps = {
   onReplacePdf: () => void;
   pdfExporting: boolean;
   onDownloadPdf: () => void;
+  /** Opens the Copy From window, which overwrites this Draft version. */
+  onCopyFrom: () => void;
   onDelete: () => void;
   tab: EditorTab;
   onTabChange: (tab: EditorTab) => void;
@@ -94,6 +97,7 @@ export default function InspectionDocumentHeader({
   onReplacePdf,
   pdfExporting,
   onDownloadPdf,
+  onCopyFrom,
   onDelete,
   tab,
   onTabChange,
@@ -147,9 +151,17 @@ export default function InspectionDocumentHeader({
               <LuExternalLink className="mr-2 size-4" />
               {t`View Item Master`}
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {/* It overwrites the plan, so it waits for every edit to land. */}
+            <DropdownMenuItem
+              disabled={!canUpdate || hasPendingEdits}
+              onClick={onCopyFrom}
+            >
+              <LuCopy className="mr-2 size-4" />
+              {t`Copy From`}
+            </DropdownMenuItem>
             {hasPdf && (
               <>
-                <DropdownMenuSeparator />
                 <DropdownMenuItem
                   disabled={uploading || !canUpdate}
                   onClick={onReplacePdf}

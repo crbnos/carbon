@@ -30,6 +30,7 @@ cd apps/erp && pnpm exec vitest list app/modules/quality
 - Open an issue: `createIssue` (`quality.server.ts`). Close it and post its dispositions: `completeIssue` (`quality.server.ts`), which calls `closeIssue` (`quality.service.ts`).
 - Decide a receipt or manual lot: `acceptInspection`, `rejectInspection`, `partialInspection`. The engine under them: `dispositionInspection` in `packages/database/src/quality.ts`.
 - Save an inspection plan: `saveInspectionDocument`. Its versions: `createInspectionDocumentVersion`, `activateInspectionDocumentVersion` (`quality.server.ts`).
+- Overwrite a Draft plan with a copy of another plan (the editor's Copy From): `copyInspectionDocumentFrom` (`quality.server.ts`).
 - Save a calibration record and its gauge together: `saveGaugeCalibrationRecord` (`quality.service.ts`).
 - The lock every disposition writer takes first: `lockIssueDispositions` (`packages/database/src/quality.ts`).
 - Complete an issue from an integration with one disposition for every Pending part: `completeIssueWithDisposition` (`quality.service.ts`), the `complete-issue-with-disposition` posting. It refuses rather than overwrite a disposition a person set, or skip an approval.

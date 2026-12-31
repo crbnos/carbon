@@ -8,10 +8,10 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { Permissions } from "@carbon/database/access";
 import type { JSONContent } from "@carbon/react";
-import { ClientOnly, Spinner } from "@carbon/react";
+import { ClientOnly, Spinner, useDisclosure } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import type {
   LoaderFunctionArgs,
   MetaFunction,
@@ -25,6 +25,7 @@ import {
   getInspectionFeatures
 } from "~/modules/quality/quality.service";
 import type { InspectionDocumentContent } from "~/modules/quality/types";
+import InspectionDocumentCopyFromModal from "~/modules/quality/ui/InspectionDocument/InspectionDocumentCopyFromModal";
 import type { SamplingRule } from "~/modules/quality/ui/InspectionDocument/SamplingRuleModal";
 import type { BreadcrumbSegment, Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
@@ -139,6 +140,11 @@ export default function BalloonDetailRoute() {
     samplingStandard
   } = useLoaderData<typeof loader>();
   const content = diagram.content as InspectionDocumentContent | null;
+  const copyFrom = useDisclosure();
+  // The editor edits its own copy of the plan and saves the changes. Copy
+  // From replaces the plan under it, so the editor starts again from what
+  // the loader returns after the copy.
+  const [copies, setCopies] = useState(0);
 
   return (
     <div className="flex flex-col h-[calc(100dvh-var(--topbar-height)-var(--content-inset))] overflow-hidden w-full">
@@ -158,7 +164,7 @@ export default function BalloonDetailRoute() {
             }
           >
             <InspectionDocumentEditor
-              key={diagram.id}
+              key={`${diagram.id}:${copies}`}
               diagramId={diagram.id}
               name={diagram.name}
               partId={diagram.partId}
@@ -177,10 +183,18 @@ export default function BalloonDetailRoute() {
               version={diagram.version}
               status={diagram.status}
               versions={versions}
+              onCopyFrom={copyFrom.onOpen}
             />
           </Suspense>
         )}
       </ClientOnly>
+      <InspectionDocumentCopyFromModal
+        partId={diagram.partId}
+        id={diagram.id}
+        open={copyFrom.isOpen}
+        onClose={copyFrom.onClose}
+        onCopied={() => setCopies((count) => count + 1)}
+      />
     </div>
   );
 }

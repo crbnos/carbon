@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { cn, toast } from "@carbon/react";
+import { Button, cn, toast } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useDropzone } from "react-dropzone";
-import { LuFileUp, LuLoader } from "react-icons/lu";
+import { LuCopy, LuFileUp, LuLoader } from "react-icons/lu";
 import { UploadProgress } from "~/components/UploadProgress";
 import type { ModelUploadProgress } from "~/hooks/useModelUpload";
 
@@ -25,20 +25,27 @@ type InspectionDocumentDropzoneProps = {
   disabled?: boolean;
   onPdf: (file: File) => void;
   onModel: (file: File) => void;
+  /** Opens the Copy From window: the plan takes another plan's drawing or model. */
+  onCopyFrom: () => void;
+  /** A copy overwrites the plan, so it waits for every edit to land. */
+  isCopyFromDisabled: boolean;
 };
 
 /**
  * The right sidebar of a plan with no drawing or model (below the table on a
  * narrow screen): drop (or pick) a PDF drawing to balloon, or a STEP model
- * whose PMI the plan can follow. Once the plan has either, the viewer takes
- * the top of the page and this goes away.
+ * whose PMI the plan can follow, or copy another inspection plan. Once the
+ * plan has a drawing or a model, the viewer takes the top of the page and this
+ * goes away.
  */
 export default function InspectionDocumentDropzone({
   uploading,
   progress,
   disabled,
   onPdf,
-  onModel
+  onModel,
+  onCopyFrom,
+  isCopyFromDisabled
 }: InspectionDocumentDropzoneProps) {
   const { t } = useLingui();
 
@@ -97,6 +104,25 @@ export default function InspectionDocumentDropzone({
                 file.
               </Trans>
             </p>
+            {/* With the text, not at the foot of the sidebar: a toast lands
+                there, over the button, as the new plan opens. The click stays
+                off the drop zone, which would open the file picker. */}
+            {!uploading && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-2"
+                leftIcon={<LuCopy />}
+                isDisabled={disabled || isCopyFromDisabled}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onCopyFrom();
+                }}
+                onKeyDown={(event) => event.stopPropagation()}
+              >
+                {t`Copy From`}
+              </Button>
+            )}
           </>
         )}
       </div>

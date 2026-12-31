@@ -610,6 +610,12 @@ export const inspectionDocumentValidator = z.object({
   features: zfd.text(z.string().optional())
 });
 
+/** The Copy From window: the part narrows the plan list, the plan is copied. */
+export const inspectionDocumentCopyFromValidator = z.object({
+  partId: z.string().min(1, { message: "Part is required" }),
+  copyFromId: z.string().min(1, { message: "Inspection Plan is required" })
+});
+
 export const balloonFeatureValidator = z.object({
   id: zfd.text(z.string().optional()),
   inspectionDocumentId: z.string().min(1, { message: "Diagram is required" }),
