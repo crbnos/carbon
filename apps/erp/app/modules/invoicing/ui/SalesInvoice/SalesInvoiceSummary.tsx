@@ -494,14 +494,6 @@ const SalesInvoiceSummary = ({
                   currency={company?.baseCurrencyCode ?? "USD"}
                 />
               }
-              secondaryValue={
-                shouldConvertCurrency ? (
-                  <Money
-                    value={customerTotal}
-                    currency={routeData?.salesInvoice?.currencyCode ?? "USD"}
-                  />
-                ) : undefined
-              }
             />
           </div>
         </HStack>
