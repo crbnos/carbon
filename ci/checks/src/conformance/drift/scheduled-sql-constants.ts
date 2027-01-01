@@ -30,7 +30,8 @@ export const scheduledSqlConstants = defineCheck({
           constants: `${dir}/notification-digest.ts`,
           expected: [
             "c.total >= {DIGEST_THRESHOLD}",
-            "interval '{DIGEST_MIN_AGE_MIN} minutes'"
+            "interval '{DIGEST_MIN_AGE_MIN} minutes'",
+            `"event" NOT IN ({NOTIFY_OWNED_EVENTS})`
           ]
         },
         {
