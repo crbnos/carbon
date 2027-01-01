@@ -4,7 +4,15 @@
 
 import { resolveDate, resolveTimestamp } from "../dates.ts";
 import { seedReturnCredit } from "../helpers/return-credit.ts";
-import { insertId, insertRow, need, nextSequence, one, RICH } from "../sql.ts";
+import {
+  insertId,
+  insertRow,
+  insertStockMovement,
+  need,
+  nextSequence,
+  one,
+  RICH
+} from "../sql.ts";
 import type { Ctx } from "../types.ts";
 
 // Supplier quotes come back shortly before the RFQ closes and stay open well
@@ -676,7 +684,7 @@ export async function runTier5(ctx: Ctx): Promise<void> {
             unitOfMeasure: "EA",
             unitPrice: line.unitPrice
           });
-          await insertRow(ctx, "itemLedger", {
+          await insertStockMovement(ctx, {
             entryType: "Negative Adjmt.",
             documentType: "Purchase Return Shipment",
             documentId: shipmentId,

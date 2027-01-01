@@ -36,6 +36,7 @@ import {
 } from "../helpers/post-documents.ts";
 import {
   insertId,
+  insertStockMovement,
   insertMaybe,
   insertRow,
   kyselyOn,
@@ -1040,9 +1041,8 @@ function requirementColumns(
  * stripe (an item ledger row and its cost layer) and its Posted Transfers of
  * common stock. A Transfer writes what `post-project-stock-transfer` writes:
  * the header and line (with the drawn unit cost), the item ledger pair at one
- * bin, the common relief row and the project's layer. Common opening stock has
- * no cost layers, so the drawn cost is the item's unit cost, as a seeded
- * shipment's is. No journal: both owners are inventory.
+ * bin, the common relief row and the project's layer. The common draw joins
+ * the FIFO replay. Both owners hold inventory so the transfer has no journal.
  */
 async function seedProjectStock(ctx: Ctx): Promise<void> {
   const { companyId, userId, anchor } = ctx;
@@ -1061,7 +1061,7 @@ async function seedProjectStock(ctx: Ctx): Promise<void> {
     for (const entry of spec.projectStock.openingStock) {
       const itemRef = need(ctx.refs.items, entry.item);
       const postingDate = resolveDate(anchor, entry.dateOffset);
-      const itemLedgerId = await insertId(ctx, "itemLedger", {
+      const itemLedgerId = await insertStockMovement(ctx, {
         entryType: "Positive Adjmt.",
         documentType: "Inventory Receipt",
         postingDate,
@@ -1130,7 +1130,7 @@ async function seedProjectStock(ctx: Ctx): Promise<void> {
         locationId: plantId,
         storageUnitId
       };
-      await insertRow(ctx, "itemLedger", {
+      await insertStockMovement(ctx, {
         ...ledgerBase,
         quantity: -transfer.qty,
         projectId: null

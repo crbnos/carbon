@@ -525,12 +525,18 @@ test("Plaid feeds the statement importer once and a failed revocation pauses pul
   const { previewKey } = await previewBankFeedAccount(ctx, mapping);
   const feedId = await connectBankFeedAccount(ctx, { ...mapping, previewKey });
   const sync = () => syncBankFeed(db, companyId, feedId);
+  const lastSync = async () =>
+    (await getBankFeeds(ctx)).feeds.find((feed) => feed.id === feedId)
+      ?.lastSyncedAt;
+  expect(await lastSync()).toBeNull();
   expect(await sync()).toEqual({
     status: "ready",
     imported: 1,
     skipped: 0,
     review: 0
   });
+  // The drawer reads this again after a refresh and expects an ISO instant.
+  expect(await lastSync()).toMatch(/T.*Z$/);
   expect(await sync()).toEqual({
     status: "ready",
     imported: 0,

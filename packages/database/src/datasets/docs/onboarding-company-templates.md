@@ -52,7 +52,7 @@ Applies when you write demo data, change a tier, add an industry, or change how 
 - Lower a floor in `coverage.ts` in the same change that removes data on purpose; measure and add a floor for a new table.
 - After a tier refactor, diff the `Seeded row counts` block of a seed against a run from `main`.
 - When you add a status to a text-typed `COVERAGE` set, add it by hand.
-- Delete an authored journal's rows by hand before a re-apply when you changed it in the data: journals survive the wipe, and tier 09 adopts the old one.
+- Keep posted journals intact. Tier 09 reuses the original opening. A full demo reload can correct the former template stock amounts once in an open period (`carryDemoOpening` in `wipe.ts`). It keeps the original journal and posts the difference in `JE-SEED-006-STOCK`. Review any other opening discrepancy separately.
 - Running `plan-company.ts` yourself under portless, set `NODE_EXTRA_CA_CERTS` to `~/.portless/ca.pem`; only the dev seed's spawn sets it for you.
 
 ## Never
@@ -71,7 +71,7 @@ Applies when you write demo data, change a tier, add an industry, or change how 
 No conformance check covers `packages/database/src/datasets/`. The pre-commit hook runs `pnpm db:check:datasets` (skip with `CARBON_SKIP_DATASET_CHECK=1`):
 
 - `validateDataset`, with no database: references resolve, `COVERAGE` sets are exhibited, stock never goes negative, journals balance, invoice status matches settlements, date floors, the EUR direction, assembly node ids.
-- Then it applies each dataset to a scratch company, checks the `coverage.ts` floors, applies it again with `wipeFirst`, and rolls back.
+- Then it applies each dataset to a scratch company, checks the `coverage.ts` floors, applies it again with `wipeFirst`, and rolls back. After each apply, `checkStockPostings` compares posted stock amounts with costs by day and account.
 
 ## Copy from
 

@@ -159,6 +159,16 @@ export async function insertId(
   return row.id;
 }
 
+/** Restrict the FIFO replay to this seed. A company can already have stock. */
+export async function insertStockMovement(
+  ctx: Ctx,
+  values: Row
+): Promise<string> {
+  const id = await insertId(ctx, "itemLedger", values);
+  ctx.refs.stockMovements.push(id);
+  return id;
+}
+
 export async function rows<T extends Row>(
   client: PoolClient,
   text: string,

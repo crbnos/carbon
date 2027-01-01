@@ -10,7 +10,7 @@ import {
 } from "@carbon/database/accounting-cutover-reads";
 import { type KyselyDatabase, withTransaction } from "@carbon/database/client";
 import { bankStatementLineMatchStatus } from "@carbon/database/lifecycle";
-import { canonicalJson } from "@carbon/database/production-record";
+import { canonicalJson, toInstant } from "@carbon/database/production-record";
 import { getAppUrl } from "@carbon/env";
 import { ConflictError, RuleError, ValidationError } from "@carbon/errors";
 import { datetime } from "@carbon/utils/datetime";
@@ -153,7 +153,11 @@ export async function getBankFeeds({ db, companyId }: Context) {
     enabled: entitled && installed,
     configured: isPlaidConfigured(),
     connections,
-    feeds,
+    // Kysely returns a Date for timestamptz. The drawer expects an ISO string.
+    feeds: feeds.map((feed) => ({
+      ...feed,
+      lastSyncedAt: feed.lastSyncedAt ? toInstant(feed.lastSyncedAt) : null
+    })),
     reviews
   };
 }

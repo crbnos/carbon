@@ -28,6 +28,8 @@ describe("formatMoney", () => {
     expect(formatMoney(300, "en-US", "USD", 2)).toBe("$300.00");
     expect(formatMoney(3.5, "en-US", "USD", 2)).toBe("$3.50");
     expect(formatMoney(0, "en-US", "USD", 2)).toBe("$0.00");
+    expect(formatMoney(-0.000001, "en-US", "USD", 2)).toBe("$0.00");
+    expect(formatMoney(-0.005, "en-US", "USD", 2)).toBe("-$0.01");
     expect(formatMoney(1234.5, "en-US", "USD", 2)).toBe("$1,234.50");
   });
 });

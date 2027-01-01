@@ -18,6 +18,7 @@ import {
   consumeFifo,
   type DefaultPostingRole,
   memoJournal,
+  movementJournal,
   POSTING_ROLE_CLASS,
   type PostingJournal,
   paymentJournal,
@@ -91,6 +92,8 @@ export function periodFor(posting: PostingContext, date: string): string {
   return period.id;
 }
 
+export const SEED_STOCK_TAG = "Demo inventory";
+
 export async function insertPostingJournal(
   ctx: Ctx,
   posting: PostingContext,
@@ -99,6 +102,7 @@ export async function insertPostingJournal(
     documentId: string;
     postingDate: string;
     reasonAccountId?: string;
+    stock?: boolean;
     /** A void keeps its original's journalLineReferences. */
     referencePrefix?: string;
   }
@@ -116,6 +120,7 @@ export async function insertPostingJournal(
     accountingPeriodId: periodFor(posting, args.postingDate),
     description: journal.description,
     postingDate: args.postingDate,
+    tags: args.stock ? [SEED_STOCK_TAG] : undefined,
     sourceType: journal.sourceType,
     status: "Posted",
     postedAt: `${args.postingDate}T17:00:00Z`,
@@ -372,8 +377,8 @@ export async function postPurchaseInvoices(
 }
 
 /**
- * post-receipt and post-shipment in date order: receipts open FIFO layers that
- * shipments then draw on (calculateCOGS).
+ * Replay every stock movement in posting order. Receipts and opening stock
+ * share the FIFO queue that shipments, returns and consumption draw from.
  */
 export async function postInventoryDocuments(
   ctx: Ctx,
@@ -405,75 +410,105 @@ export async function postInventoryDocuments(
      ORDER BY s."postingDate", s."shipmentId", sl."createdAt", sl.id`,
     [ctx.companyId]
   );
-  // Scrap write-offs (tier 03) draw layers like any other decrease.
-  const scraps = await rows<{
+  type Movement = {
     itemLedgerId: string;
-    postingDate: string;
     itemId: string;
+    projectId: string | null;
+    documentId: string | null;
+    documentLineId: string | null;
+    documentType:
+      | Parameters<typeof movementJournal>[0]["documentType"]
+      | "Project Transfer"
+      | "Scrap";
+    entryType: string;
+    postingDate: string;
     quantity: string;
     comment: string | null;
     itemTrackingType: string | null;
     replenishmentSystem: string | null;
-    unitCost: string | null;
-  }>(
+    unitCost: string;
+    projectCost: string | null;
+  };
+  const movements = await rows<Movement>(
     ctx.client,
     `SELECT il.id AS "itemLedgerId", il."postingDate"::text AS "postingDate",
-            il."itemId", -il.quantity AS quantity, il.comment,
-            i."itemTrackingType", i."replenishmentSystem", ic."unitCost"
+            il."itemId", il."projectId", il."documentType", il."entryType",
+            il."documentId", il."documentLineId", il.quantity::text, il.comment,
+            i."itemTrackingType", i."replenishmentSystem",
+            ic."unitCost"::text, cl.cost::text AS "projectCost"
      FROM "itemLedger" il
      JOIN item i ON i.id = il."itemId" AND i."companyId" = il."companyId"
      JOIN "itemCost" ic ON ic."itemId" = i.id AND ic."companyId" = il."companyId"
-     WHERE il."companyId" = $1 AND il."documentType" = 'Scrap'
-       AND il."entryType" = 'Negative Adjmt.'
-     ORDER BY il."postingDate", il.id`,
-    [ctx.companyId]
+     LEFT JOIN "costLedger" cl ON cl."companyId" = il."companyId"
+       AND cl."projectId" = il."projectId" AND cl."itemId" = il."itemId"
+       AND cl."documentId" = il.id AND cl."documentType" = 'Inventory Receipt'
+     WHERE il."companyId" = $1 AND il.id = ANY($2::text[])
+     ORDER BY il."postingDate", il."entryNumber"`,
+    [ctx.companyId, ctx.refs.stockMovements]
   );
 
-  type Layer = {
-    line: PostedReceiptLine;
-    quantity: number;
-    cost: number;
-    remaining: number;
-  };
+  type Layer = { quantity: number; cost: number; remaining: number };
   const layersByItem = new Map<string, Layer[]>();
-  const layers: Layer[] = [];
+  const layers: (Layer & { line: PostedReceiptLine })[] = [];
+  const priced: (Layer & { movement: Movement })[] = [];
+  const addLayer = (itemId: string, layer: Layer) => {
+    const queue = layersByItem.get(itemId);
+    if (queue) queue.push(layer);
+    else layersByItem.set(itemId, [layer]);
+  };
   const events = [
     ...receipts.map((line) => ({
       kind: "receipt" as const,
       date: line.postingDate,
+      inbound: true,
       line
     })),
     ...shipments.map((row) => ({
       kind: "shipment" as const,
       date: row.postingDate,
+      inbound: false,
       row
     })),
-    ...scraps.map((scrap) => ({
-      kind: "scrap" as const,
-      date: scrap.postingDate,
-      scrap
+    ...movements.map((movement) => ({
+      kind: "movement" as const,
+      date: movement.postingDate,
+      inbound: Number(movement.quantity) > 0,
+      movement
     }))
   ].sort((a, b) =>
     a.date === b.date
-      ? (a.kind === "receipt" ? 0 : 1) - (b.kind === "receipt" ? 0 : 1)
+      ? Number(b.inbound) - Number(a.inbound)
       : a.date < b.date
         ? -1
         : 1
   );
   const shipmentCosts = new Map<string, number>();
-  const scrapCosts = new Map<string, number>();
   for (const event of events) {
-    if (event.kind === "scrap") {
-      const { scrap } = event;
-      if (scrap.itemTrackingType === "Non-Inventory") continue;
-      scrapCosts.set(
-        scrap.itemLedgerId,
-        consumeFifo(
-          layersByItem.get(scrap.itemId) ?? [],
-          Number(scrap.quantity),
-          Number(scrap.unitCost ?? 0)
-        )
-      );
+    if (event.kind === "movement") {
+      const { movement } = event;
+      if (movement.itemTrackingType === "Non-Inventory") continue;
+      const quantity = Number(movement.quantity);
+      const unitCost = Number(movement.unitCost);
+      const cost = event.inbound
+        ? quantity * unitCost
+        : -consumeFifo(
+            layersByItem.get(movement.itemId) ?? [],
+            -quantity,
+            unitCost
+          );
+      // A project's own opening layer never feeds common stock.
+      const layer = {
+        movement,
+        quantity,
+        cost:
+          movement.projectCost == null
+            ? round(cost)
+            : Number(movement.projectCost),
+        remaining: event.inbound ? quantity : 0
+      };
+      if (event.inbound && !movement.projectId)
+        addLayer(movement.itemId, layer);
+      priced.push(layer);
       continue;
     }
     if (event.kind === "receipt") {
@@ -486,10 +521,7 @@ export async function postInventoryDocuments(
         remaining: line.receivedQuantity
       };
       layers.push(layer);
-      layersByItem.set(line.itemId, [
-        ...(layersByItem.get(line.itemId) ?? []),
-        layer
-      ]);
+      addLayer(line.itemId, layer);
       continue;
     }
     const { row } = event;
@@ -539,6 +571,7 @@ export async function postInventoryDocuments(
     await insertPostingJournal(ctx, posting, {
       journal,
       documentId: receiptId,
+      stock: true,
       postingDate: first.postingDate
     });
   }
@@ -589,41 +622,75 @@ export async function postInventoryDocuments(
     await insertPostingJournal(ctx, posting, {
       journal,
       documentId: shipmentId,
+      stock: true,
       postingDate
     });
   }
 
-  for (const scrap of scraps) {
-    const cost = scrapCosts.get(scrap.itemLedgerId);
-    // A zero-value movement posts nothing, as bookAdjustment.
-    if (!cost) continue;
-    const quantity = Number(scrap.quantity);
-    await insertRow(ctx, "costLedger", {
-      itemLedgerType: "Negative Adjmt.",
-      costLedgerType: "Direct Cost",
-      adjustment: false,
-      documentType: "Scrap",
-      documentId: scrap.itemLedgerId,
-      itemId: scrap.itemId,
-      quantity: round(-quantity),
-      cost: round(-cost),
-      remainingQuantity: 0,
-      postingDate: scrap.postingDate
-    });
-    const journal = scrapJournal({
-      description: scrap.comment?.trim()
-        ? `Scrap — ${scrap.comment.trim()}`
-        : "Scrap",
-      quantity,
-      cost,
-      replenishmentSystem: scrap.replenishmentSystem,
-      itemTrackingType: scrap.itemTrackingType
-    });
+  const hasOpeningJournal = ctx.dataset.accounting.journalEntries.some(
+    (entry) => entry.sourceType === "Opening Balance"
+  );
+  for (const { movement, cost, quantity, remaining } of priced) {
+    const { documentType, itemId, postingDate } = movement;
+    // seedProjectStock wrote both transfer legs. Only the FIFO draw was missing.
+    if (documentType === "Project Transfer") continue;
+    const documentId = movement.documentId ?? movement.itemLedgerId;
+    if (movement.projectCost == null) {
+      await insertRow(ctx, "costLedger", {
+        itemLedgerType:
+          documentType === "Sales Return Receipt"
+            ? "Sale"
+            : documentType === "Purchase Return Shipment"
+              ? "Purchase"
+              : movement.entryType,
+        costLedgerType: "Direct Cost",
+        adjustment: false,
+        documentType,
+        documentId,
+        itemId,
+        quantity: round(quantity),
+        nominalCost: cost,
+        cost,
+        remainingQuantity: round(remaining),
+        postingDate
+      });
+    }
+    // Common opening stock is already in the authored opening journal.
+    if (
+      documentType === "Inventory Receipt" &&
+      !movement.projectId &&
+      hasOpeningJournal
+    )
+      continue;
+    if (!cost && (quantity >= 0 || documentType === "Scrap")) continue;
+    const journal =
+      documentType === "Scrap"
+        ? scrapJournal({
+            ...movement,
+            description: movement.comment?.trim()
+              ? `Scrap — ${movement.comment.trim()}`
+              : "Scrap",
+            quantity: -quantity,
+            cost: -cost
+          })
+        : movementJournal({
+            ...movement,
+            documentType,
+            documentLineReference:
+              documentType === "Sales Return Receipt" && movement.documentLineId
+                ? journalReference.to.receipt(movement.documentLineId)
+                : documentType === "Purchase Return Shipment"
+                  ? journalReference.to.shipment(documentId)
+                  : undefined,
+            quantity,
+            cost
+          });
     ctx.log(`journal — ${journal.description}`);
     await insertPostingJournal(ctx, posting, {
       journal,
-      documentId: scrap.itemLedgerId,
-      postingDate: scrap.postingDate
+      documentId,
+      stock: true,
+      postingDate
     });
   }
 }

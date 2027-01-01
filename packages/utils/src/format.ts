@@ -368,7 +368,11 @@ export function formatMoney(
 ): string {
   return new Intl.NumberFormat(
     locale,
-    moneyFormatOptions(decimalPlaces, { currency, minDecimalPlaces })
+    moneyFormatOptions(decimalPlaces, {
+      currency,
+      minDecimalPlaces,
+      signed: false
+    })
   ).format(value);
 }
 

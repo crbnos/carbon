@@ -3,10 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { PoolClient } from "pg";
+import { sumDecimals } from "../precision.ts";
 import { getGroupId, groups } from "../seed-data.ts";
 import { resolveDate } from "./dates.ts";
+import { SEED_STOCK_TAG } from "./helpers/post-documents.ts";
 import { insertId, nextJournalEntryId, quote, resetSequences } from "./sql.ts";
-import type { Ctx } from "./types.ts";
+import type { Ctx, DatasetKey } from "./types.ts";
 
 /**
  * Tables the seed never touches: identity/access, accounting reference, the
@@ -360,6 +362,9 @@ const DOCUMENT_JOURNAL_SOURCES = [
   "Debit Memo",
   "Purchase Receipt",
   "Sales Shipment",
+  "Sales Return Receipt",
+  "Purchase Return Shipment",
+  "Job Consumption",
   "Inventory Adjustment",
   "Reimbursement",
   "Service Job",
@@ -369,21 +374,136 @@ const DOCUMENT_JOURNAL_SOURCES = [
   "Lease Run"
 ];
 
+// The former demo booked two invented stock totals. Match the exact three
+// affected lines of that template before carrying forward its replacement.
+// No company balance or reconciliation difference is used as an input.
+const LEGACY_OPENING: Partial<Record<DatasetKey, [number, number, number]>> = {
+  satellite: [380000, 520000, 1540000],
+  defense: [380000, 520000, 1540000],
+  motor: [180000, 140000, 510000],
+  precision: [95000, 70000, 555000],
+  robotics: [210000, 160000, 580000]
+};
+
+async function carryDemoOpening(ctx: Ctx): Promise<boolean> {
+  const { client, companyId, dataset } = ctx;
+  const legacy = LEGACY_OPENING[dataset.key];
+  const opening = dataset.accounting.journalEntries.find(
+    (entry) =>
+      entry.sourceType === "Opening Balance" &&
+      entry.journalEntryId === "JE-SEED-006"
+  );
+  if (!legacy || !opening) return false;
+  const stock = opening.lines.find((line) => line.account === "1210");
+  const equity = opening.lines.find((line) => line.account === "3100");
+  if (!stock || !equity) return false;
+
+  const { rows } = await client.query<{
+    id: string;
+    day: string;
+    period: string;
+    legacy: boolean;
+  }>(
+    `SELECT j.id, j."postingDate"::text AS day, p.id AS period,
+       count(*) = 8 AND count(DISTINCT l."journalLineReference") = 8
+       AND count(*) FILTER (WHERE l.quantity = 1 AND (
+         (l."journalLineReference" = 'JE-SEED-006-2' AND a.number = '1210' AND l.amount = $3) OR
+         (l."journalLineReference" = 'JE-SEED-006-3' AND a.number = '1220' AND l.amount = $4) OR
+         (l."journalLineReference" = 'JE-SEED-006-8' AND a.number = '3100' AND l.amount = $5)
+       )) = 3 AS legacy
+     FROM journal j
+     JOIN "accountingPeriod" p ON p."companyId" = j."companyId" AND p.id = j."accountingPeriodId"
+     JOIN "journalLine" l ON l."companyId" = j."companyId" AND l."journalId" = j.id
+     JOIN account a ON a.id = l."accountId" AND a."companyGroupId" = $6
+     WHERE j."companyId" = $1 AND j."journalEntryId" = 'JE-SEED-006' AND j.description = $2
+       AND j."sourceType" = 'Opening Balance' AND j.status = 'Posted' AND p."closeStatus" = 'Open'
+     GROUP BY j.id, j."postingDate", p.id`,
+    [companyId, opening.description, ...legacy, ctx.companyGroupId]
+  );
+  const prior = rows[0];
+  if (!prior) return false;
+  ctx.refs.stockOpeningDate = prior.day;
+  if (!prior.legacy) return false;
+
+  const [raw, finished, retained] = legacy;
+  const rawChange = sumDecimals([stock.amount, -raw]);
+  const equityChange = sumDecimals([equity.amount, -retained]);
+  if (sumDecimals([rawChange, -finished, -equityChange]) !== 0) {
+    throw new Error(
+      "Seed: the revised opening stock and equity do not balance"
+    );
+  }
+  const correction = "JE-SEED-006-STOCK";
+  const existing = await client.query(
+    `SELECT 1 FROM journal WHERE "companyId" = $1 AND "journalEntryId" = $2`,
+    [companyId, correction]
+  );
+  if (existing.rowCount) return false;
+  const id = await insertId(ctx, "journal", {
+    journalEntryId: correction,
+    accountingPeriodId: prior.period,
+    description: "Demo opening stock correction for JE-SEED-006",
+    postingDate: prior.day,
+    sourceType: "Manual",
+    status: "Posted",
+    postedAt: `${resolveDate(ctx.anchor, 0)}T12:00:00Z`,
+    postedBy: ctx.userId
+  });
+  await client.query(
+    `INSERT INTO "journalLine"
+       ("journalId", "accountId", description, amount, quantity, "journalLineReference", "companyId", "createdBy")
+     SELECT $1, "accountId", description, change.amount, change.qty, $2 || '-' || change.n, $3, $4
+     FROM "journalLine" l
+     JOIN (VALUES (2, $5::numeric, $6::numeric), (3, $7::numeric, -1), (8, $8::numeric, 0))
+       AS change(n, amount, qty) ON l."journalLineReference" = 'JE-SEED-006-' || change.n
+     WHERE l."companyId" = $3 AND l."journalId" = $9`,
+    [
+      id,
+      correction,
+      companyId,
+      ctx.userId,
+      rawChange,
+      stock.quantity - 1,
+      -finished,
+      equityChange,
+      prior.id
+    ]
+  );
+  return true;
+}
+
 /**
  * Posted journals cannot be deleted (journal_posted_immutable), but their
  * documents are about to be: void each as the posting functions do, so the GL
  * carries no balances for documents that no longer exist.
  */
-async function reverseDocumentJournals(ctx: Ctx): Promise<void> {
+async function reverseDocumentJournals(
+  ctx: Ctx,
+  legacyDemo: boolean
+): Promise<void> {
   const { client, companyId } = ctx;
   const journals = await client.query<{
     id: string;
     journalEntryId: string;
     description: string | null;
     sourceType: string;
+    stockDate: string | null;
+    stockPeriodId: string | null;
   }>(
-    `SELECT j.id, j."journalEntryId", j.description, j."sourceType"
+    `SELECT j.id, j."journalEntryId", j.description, j."sourceType",
+            p.id AS "stockPeriodId",
+            CASE WHEN p.id IS NOT NULL THEN j."postingDate"::text END AS "stockDate"
      FROM journal j
+     -- Replaying the seed replaces historical stock layers. Offset only their
+     -- generated journals on the same day, and only while the period is open.
+     LEFT JOIN "accountingPeriod" p ON p."companyId" = j."companyId"
+       AND p.id = j."accountingPeriodId" AND p."closeStatus" = 'Open'
+       AND ($3 = ANY(j.tags) OR (
+         -- Before stock journals were tagged, the seed posted these three
+         -- sources with the same fixed UTC time as insertPostingJournal.
+         $4 AND j."sourceType" IN ('Purchase Receipt', 'Sales Shipment', 'Inventory Adjustment')
+         AND j."postedAt" = (j."postingDate" + time '17:00') AT TIME ZONE 'UTC'
+       ))
      WHERE j."companyId" = $1 AND j.status = 'Posted'
        -- Reverse Run keeps the run's source: the reversal already offsets its
        -- Reversed original, so voiding it would bring the original back
@@ -402,6 +522,9 @@ async function reverseDocumentJournals(ctx: Ctx): Promise<void> {
              UNION ALL SELECT id FROM "reimbursement" WHERE "companyId" = $1
              UNION ALL SELECT id FROM "serviceJob" WHERE "companyId" = $1
              UNION ALL SELECT id FROM "itemLedger" WHERE "companyId" = $1
+             UNION ALL SELECT id FROM "inventoryCount" WHERE "companyId" = $1
+             UNION ALL SELECT id FROM "maintenanceDispatch" WHERE "companyId" = $1
+             UNION ALL SELECT id FROM job WHERE "companyId" = $1
              UNION ALL SELECT id FROM lease WHERE "companyId" = $1
              UNION ALL SELECT id FROM "rentalAgreement" WHERE "companyId" = $1))
          -- a zero-cash payment's journal has no lines to match on
@@ -410,7 +533,7 @@ async function reverseDocumentJournals(ctx: Ctx): Promise<void> {
          OR j.id IN (
               SELECT "journalId" FROM "reimbursement" WHERE "companyId" = $1))
      ORDER BY j."postingDate", j."journalEntryId"`,
-    [companyId, DOCUMENT_JOURNAL_SOURCES]
+    [companyId, DOCUMENT_JOURNAL_SOURCES, SEED_STOCK_TAG, legacyDemo]
   );
   if (journals.rows.length === 0) return;
   const today = resolveDate(ctx.anchor, 0);
@@ -423,9 +546,9 @@ async function reverseDocumentJournals(ctx: Ctx): Promise<void> {
   for (const journal of journals.rows) {
     const voidId = await insertId(ctx, "journal", {
       journalEntryId: await nextJournalEntryId(ctx),
-      accountingPeriodId: period.rows[0]?.id,
+      accountingPeriodId: journal.stockPeriodId ?? period.rows[0]?.id,
       description: `VOID ${journal.description ?? journal.journalEntryId}`,
-      postingDate: today,
+      postingDate: journal.stockDate ?? today,
       sourceType: journal.sourceType,
       status: "Posted",
       postedAt: `${today}T12:00:00Z`,
@@ -448,11 +571,15 @@ async function reverseDocumentJournals(ctx: Ctx): Promise<void> {
   }
 }
 
-export async function wipeCompanyBusinessData(ctx: Ctx): Promise<void> {
+export async function wipeCompanyBusinessData(
+  ctx: Ctx,
+  reseedStock = false
+): Promise<void> {
   const { client, companyId } = ctx;
 
   await assertWipeable(ctx);
-  await reverseDocumentJournals(ctx);
+  const legacyDemo = reseedStock && (await carryDemoOpening(ctx));
+  await reverseDocumentJournals(ctx, legacyDemo);
 
   const tables = await companyScopedTables(client);
   const deleteSet = new Set(tables.filter((t) => !PRESERVED_TABLES.has(t)));

@@ -12,6 +12,7 @@ import { bootstrapIdByName } from "../helpers/bootstrap-lookup.ts";
 import { allItemSpecs, extensionTableFor } from "../item-tables.ts";
 import {
   insertId,
+  insertStockMovement,
   insertRow,
   maybeOne,
   need,
@@ -35,7 +36,7 @@ import type {
 // Every ops row is written in the shape the app's own create/transition paths
 // leave it.
 
-export async function runTier10(ctx: Ctx): Promise<void> {
+export async function seedMaintenance(ctx: Ctx): Promise<void> {
   const data = ctx.dataset.ops;
 
   ctx.log(`maintenance schedules — ${data.maintenanceSchedules.length}`);
@@ -47,6 +48,10 @@ export async function runTier10(ctx: Ctx): Promise<void> {
   for (const spec of data.maintenanceDispatches) {
     await seedDispatch(ctx, spec);
   }
+}
+
+export async function runTier10(ctx: Ctx): Promise<void> {
+  const data = ctx.dataset.ops;
 
   ctx.log(`work-center replacement parts — ${data.replacementParts.length}`);
   for (const spec of data.replacementParts) {
@@ -596,7 +601,7 @@ async function seedDispatch(
       unitOfMeasureCode: item.unitOfMeasureCode,
       unitCost: item.unitCost
     });
-    await insertRow(ctx, "itemLedger", {
+    await insertStockMovement(ctx, {
       postingDate: resolveDate(
         ctx.anchor,
         (spec.actualEnd ?? spec.plannedStart).offset

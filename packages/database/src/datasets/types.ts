@@ -2963,6 +2963,10 @@ export type SeedRefs = {
   items: Record<string, ItemRef>;
   makeMethods: Record<string, string>;
   documents: Record<string, string>;
+  /** Movements written by this apply that tier 09 must cost in date order. */
+  stockMovements: string[];
+  /** The original demo opening survives a re-apply on a later date. */
+  stockOpeningDate?: string;
   misc: Record<string, string>;
 };
 
@@ -3017,6 +3021,7 @@ export function emptyRefs(): SeedRefs {
     items: {},
     makeMethods: {},
     documents: {},
+    stockMovements: [],
     misc: {}
   };
 }

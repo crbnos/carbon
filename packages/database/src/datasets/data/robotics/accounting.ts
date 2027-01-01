@@ -309,16 +309,9 @@ export const JOURNAL_ENTRIES: JournalEntrySpec[] = [
       {
         account: "1210",
         description: "Raw materials on hand",
-        amount: 210000,
-        quantity: 1,
+        amount: 51599.6,
+        quantity: 2703,
         journalLineReference: "JE-SEED-006-2"
-      },
-      {
-        account: "1220",
-        description: "Finished goods on hand",
-        amount: 160000,
-        quantity: 1,
-        journalLineReference: "JE-SEED-006-3"
       },
       {
         account: "1350",
@@ -351,7 +344,7 @@ export const JOURNAL_ENTRIES: JournalEntrySpec[] = [
       {
         account: "3100",
         description: "Retained earnings brought forward",
-        amount: 580000,
+        amount: 261599.6,
         quantity: 1,
         journalLineReference: "JE-SEED-006-8"
       }

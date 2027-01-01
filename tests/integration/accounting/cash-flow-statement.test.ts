@@ -415,7 +415,7 @@ test("the ledger, cash flow and translated balance sheet retain same-currency su
       f.groupId,
       [f.companyId],
       "USD",
-      { buckets },
+      { buckets, includeCurrentYearEarnings: true },
       client
     )
   ]);
@@ -425,8 +425,14 @@ test("the ledger, cash flow and translated balance sheet retain same-currency su
     expect(result.data?.endingCash["2026-01"]).toBe(29625.794999);
   }
   expect(balanceSheet.error).toBeNull();
-  const cash = balanceSheet.data?.find((row) => row.id === f.id("cash"));
-  expect(cash?.periods["2026-01"]?.translatedBalance).toBe(29625.794999);
+  const january = (key: string) =>
+    balanceSheet.data?.find((row) => row.id === f.id(key))?.periods["2026-01"];
+  expect(january("cash")?.translatedBalance).toBe(29625.794999);
+  // A virtual close moves the whole December profit, including the fraction
+  // below the posting scale. No new journal absorbs a difference.
+  expect(january("retained")?.balanceAtDate).toBe(29500.794999);
+  expect(january("retained")?.yearEndClose).toBe(29500.794999);
+  expect(january("bs")?.translatedBalance).toBe(0);
 });
 
 test("a seller note has no cash effect but a cash loan and purchase show both flows", async ({

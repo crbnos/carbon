@@ -28,6 +28,9 @@ export type PostingRole =
   | "goodsReceivedNotInvoicedAccount"
   | "rawMaterialsAccount"
   | "finishedGoodsAccount"
+  | "workInProgressAccount"
+  | "inventoryAdjustmentVarianceAccount"
+  | "maintenanceAccount"
   | "indirectCostAccount"
   | "costOfGoodsSoldAccount"
   | "scrapAccount"
@@ -44,6 +47,9 @@ export const POSTING_ROLE_CLASS: Record<DefaultPostingRole, AccountClass> = {
   goodsReceivedNotInvoicedAccount: "Liability",
   rawMaterialsAccount: "Asset",
   finishedGoodsAccount: "Asset",
+  workInProgressAccount: "Asset",
+  inventoryAdjustmentVarianceAccount: "Expense",
+  maintenanceAccount: "Expense",
   indirectCostAccount: "Expense",
   costOfGoodsSoldAccount: "Expense",
   scrapAccount: "Expense"
@@ -57,6 +63,9 @@ export type PostingSourceType =
   | "Debit Memo"
   | "Purchase Receipt"
   | "Sales Shipment"
+  | "Sales Return Receipt"
+  | "Purchase Return Shipment"
+  | "Job Consumption"
   | "Inventory Adjustment";
 
 export type PostingLine = {
@@ -72,6 +81,11 @@ export type PostingLine = {
     | "Memo"
     | "Receipt"
     | "Sales Shipment"
+    | "Return Order"
+    | "Inventory Adjustment"
+    | "Inventory Count"
+    | "Job Consumption"
+    | "Maintenance Consumption"
     | "Scrap";
   documentLineReference?: string | null;
   accrual?: boolean;
@@ -490,6 +504,92 @@ export function shipmentJournal(args: {
     sourceType: "Sales Shipment",
     description: `Sales Shipment ${args.shipmentReadableId}`,
     lines
+  };
+}
+
+// The stock ledger, journal header and journal lines use different document
+// types. In particular, return lines name the receipt or shipment they follow.
+const MOVEMENT_POSTINGS = {
+  "Inventory Receipt": {
+    sourceType: "Inventory Adjustment",
+    documentType: "Inventory Adjustment",
+    offset: "inventoryAdjustmentVarianceAccount",
+    description: "Inventory Adjustment"
+  },
+  "Inventory Count": {
+    sourceType: "Inventory Adjustment",
+    documentType: "Inventory Count",
+    offset: "inventoryAdjustmentVarianceAccount",
+    description: "Inventory Adjustment"
+  },
+  "Sales Return Receipt": {
+    sourceType: "Sales Return Receipt",
+    documentType: "Receipt",
+    offset: "costOfGoodsSoldAccount",
+    description: "Cost of Goods Sold"
+  },
+  "Purchase Return Shipment": {
+    sourceType: "Purchase Return Shipment",
+    documentType: "Return Order",
+    offset: "goodsReceivedNotInvoicedAccount",
+    description: "Goods Received Not Invoiced"
+  },
+  "Job Consumption": {
+    sourceType: "Job Consumption",
+    documentType: "Job Consumption",
+    offset: "workInProgressAccount",
+    description: "WIP Account"
+  },
+  "Maintenance Consumption": {
+    sourceType: "Inventory Adjustment",
+    documentType: "Maintenance Consumption",
+    offset: "maintenanceAccount",
+    description: "Maintenance Expense"
+  }
+} as const;
+
+/** Stock movements carry signed quantities and extended costs. Journal lines
+ * keep the absolute quantity and sign each amount by its account's class. */
+export function movementJournal(args: {
+  documentType: keyof typeof MOVEMENT_POSTINGS;
+  documentLineReference?: string;
+  quantity: number;
+  cost: number;
+  replenishmentSystem: string | null;
+  itemTrackingType: string | null;
+}): PostingJournal {
+  const posting = MOVEMENT_POSTINGS[args.documentType];
+  const inventory = inventoryRoleFor(args);
+  const cost = round(args.cost);
+  const shared = {
+    quantity: round(Math.abs(args.quantity)),
+    documentType: posting.documentType,
+    documentLineReference: args.documentLineReference,
+    group: 0
+  };
+  const stock = roleLine(inventory.role, {
+    ...shared,
+    description: inventory.description,
+    amount: debit(
+      accountTypeFromClass(POSTING_ROLE_CLASS[inventory.role]),
+      cost
+    )
+  });
+  const offset = roleLine(posting.offset, {
+    ...shared,
+    description: posting.description,
+    amount: credit(
+      accountTypeFromClass(POSTING_ROLE_CLASS[posting.offset]),
+      cost
+    )
+  });
+  const offsetFirst =
+    args.documentType === "Purchase Return Shipment" ||
+    (args.documentType === "Job Consumption" && args.quantity < 0);
+  return {
+    sourceType: posting.sourceType,
+    description: args.documentType,
+    lines: offsetFirst ? [offset, stock] : [stock, offset]
   };
 }
 

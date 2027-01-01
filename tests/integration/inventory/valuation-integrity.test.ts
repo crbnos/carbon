@@ -82,6 +82,7 @@ import { importOpeningPurchaseReceipts } from "~/modules/purchasing/purchasing.s
 import {
   buildCostLedgerRow,
   buildItemLedgerRow,
+  getAccountingPeriodForDate,
   invokeCreate,
   invokePosting
 } from "~/modules/shared/shared.service";
@@ -429,13 +430,13 @@ test("M3 historical FIFO valuation stays exact ($50) before and after stock repl
   // When a genuine dated GL discrepancy DOES exist on a verified post-cutover
   // historical date, reconciliation creates one balanced Draft journal dated
   // that historical date and blocks duplicate submissions.
-  const activePeriod = await db
-    .selectFrom("accountingPeriod")
-    .select("id")
-    .where("companyId", "=", f.companyId)
-    .where("startDate", "<=", historicalDate)
-    .where("endDate", ">=", historicalDate)
-    .executeTakeFirstOrThrow();
+  // On the first of the month, neither the opening balance nor today's
+  // replacement posts in the cutover month. This adjustment opens its period.
+  const historicalPeriodId = await getAccountingPeriodForDate(
+    f.companyId,
+    db,
+    historicalDate
+  );
   await seedBatch(f, async (trx) => {
     const manual = await trx
       .insertInto("journal")
@@ -446,7 +447,7 @@ test("M3 historical FIFO valuation stays exact ($50) before and after stock repl
         postingDate: historicalDate,
         sourceType: "Manual",
         status: "Posted",
-        accountingPeriodId: activePeriod.id,
+        accountingPeriodId: historicalPeriodId,
         createdBy: USER
       })
       .returning("id")

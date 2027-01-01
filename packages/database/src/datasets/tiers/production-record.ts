@@ -16,6 +16,7 @@ import {
 import { resolveDate, resolveTimestamp } from "../dates.ts";
 import {
   insertId,
+  insertStockMovement,
   insertRow,
   kyselyOn,
   maybeOne,
@@ -214,7 +215,7 @@ async function consumeReceivedLot(
     consumedId = child.id;
   }
 
-  await insertRow(ctx, "itemLedger", {
+  await insertStockMovement(ctx, {
     entryType: "Consumption",
     documentType: "Job Consumption",
     documentId: jobId,

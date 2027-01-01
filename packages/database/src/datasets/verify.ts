@@ -128,6 +128,44 @@ export async function findMissingExchangeRates(
     .map((r) => `${r.table_name}: ${r.count} row(s) with no exchangeRate`);
 }
 
+/** Compare stored costs and posted amounts exactly. A current total can hide
+ * a receipt reversed on the wrong day or a posting to the wrong stock account. */
+async function checkStockPostings(client: PoolClient, companyId: string) {
+  const { rows } = await client.query<{
+    day: string;
+    account: string;
+    difference: string;
+  }>(
+    `WITH changes AS (
+       SELECT c."postingDate", CASE WHEN i."replenishmentSystem" IN ('Make', 'Buy and Make')
+                THEN d."finishedGoodsAccount" ELSE d."rawMaterialsAccount" END AS account, c.cost AS amount
+       FROM "costLedger" c
+       JOIN item i ON i.id = c."itemId" AND i."companyId" = c."companyId"
+       JOIN "accountDefault" d ON d."companyId" = c."companyId"
+       WHERE c."companyId" = $1
+       UNION ALL
+       SELECT j."postingDate", l."accountId", -l.amount
+       FROM journal j
+       JOIN "journalLine" l ON l."journalId" = j.id AND l."companyId" = j."companyId"
+       JOIN "accountDefault" d ON d."companyId" = j."companyId"
+       WHERE j."companyId" = $1 AND j.status IN ('Posted', 'Reversed')
+         AND l."accountId" IN (d."rawMaterialsAccount", d."finishedGoodsAccount")
+     )
+     SELECT "postingDate"::text AS day, account, sum(amount)::text AS difference
+     FROM changes
+     GROUP BY "postingDate", account
+     HAVING sum(amount) <> 0
+     ORDER BY "postingDate" LIMIT 1`,
+    [companyId]
+  );
+  const mismatch = rows[0];
+  if (mismatch) {
+    throw new Error(
+      `Stock cost differs from account ${mismatch.account} by ${mismatch.difference} on ${mismatch.day}`
+    );
+  }
+}
+
 /**
  * Apply one dataset to a throwaway company and roll the whole thing back.
  * Returns the failure rather than throwing it, so one broken dataset does not
@@ -166,6 +204,7 @@ export async function verifyDataset(
       log
     });
 
+    await checkStockPostings(client, companyId);
     const shortfalls = await findCoverageShortfalls(client, companyId, dataset);
     if (shortfalls.length > 0) {
       return {
@@ -209,6 +248,7 @@ export async function verifyDataset(
         log,
         wipeFirst: true
       });
+      await checkStockPostings(client, companyId);
     } catch (err) {
       return {
         key,
@@ -232,6 +272,8 @@ export async function verifyDataset(
     // The whole point of the exercise — on every path, including the throw.
     try {
       await client.query("ROLLBACK");
-    } catch {}
+    } catch {
+      // A dropped connection already rolled the transaction back.
+    }
   }
 }

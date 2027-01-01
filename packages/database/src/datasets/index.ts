@@ -21,6 +21,7 @@ import { robotics } from "./data/robotics/index.ts";
 import { satellite } from "./data/satellite/index.ts";
 import { ensureUnitsOfMeasure } from "./helpers/units-of-measure.ts";
 import { ensureSequences } from "./sql.ts";
+import { seedMaintenance } from "./tiers/10-ops.ts";
 import { selectTiers } from "./tiers/index.ts";
 import {
   buildCtx,
@@ -91,11 +92,11 @@ export async function applyDataset(
     await applyDatasetTiers(client, opts);
     await client.query("COMMIT");
   } catch (err) {
-    // A dropped connection is the likeliest cause of a mid-seed failure, and
-    // the ROLLBACK rejects too — swallow that so the original error survives.
     try {
       await client.query("ROLLBACK");
-    } catch {}
+    } catch {
+      // A dropped connection also rejects ROLLBACK. Keep the original error.
+    }
     throw err;
   }
 }
@@ -116,7 +117,7 @@ export async function applyDatasetTiers(
     dataset,
     timeZone,
     tiers = null,
-    log = () => {},
+    log = () => undefined,
     onProgress,
     wipeFirst = false
   } = opts;
@@ -132,6 +133,11 @@ export async function applyDatasetTiers(
     (m) => log(`  ${m}`)
   );
   const selected = selectTiers(tiers ?? null);
+  // Maintenance issues must draw from the same FIFO layers as shipments.
+  // Preserve the requested subset when only one of these tiers runs.
+  const maintenanceTier = selected.some((t) => t.n === 10)
+    ? selected.find((t) => t.n === 9 || t.n === 10)
+    : undefined;
 
   // Suppresses dispatch_event_batch (pgmq + pg_net). Sync interceptors
   // still run, so the satellite rows we depend on are still created.
@@ -147,13 +153,18 @@ export async function applyDatasetTiers(
 
   if (wipeFirst) {
     log("Wiping existing business data...");
-    await wipeCompanyBusinessData(ctx);
+    await wipeCompanyBusinessData(
+      ctx,
+      selected.some((tier) => tier.n === 3) &&
+        selected.some((tier) => tier.n === 9)
+    );
   }
 
   await onProgress?.({ done: 0, total: selected.length });
   for (let i = 0; i < selected.length; i++) {
     const tier = selected[i]!;
     log(`Tier ${tier.n}: ${tier.name}`);
+    if (tier === maintenanceTier) await seedMaintenance(ctx);
     await tier.run(ctx);
     await onProgress?.({ done: i + 1, total: selected.length });
   }

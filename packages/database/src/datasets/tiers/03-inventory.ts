@@ -4,7 +4,13 @@
 
 import { resolveDate, resolveTimestamp } from "../dates.ts";
 import { bootstrapIdByName } from "../helpers/bootstrap-lookup.ts";
-import { insertId, insertRow, need, nextSequence } from "../sql.ts";
+import {
+  insertId,
+  insertRow,
+  insertStockMovement,
+  need,
+  nextSequence
+} from "../sql.ts";
 import type { Ctx, TrackedStockSpec } from "../types.ts";
 
 // Mirrors post-inventory-adjustment's full-entity Scrap (the entity keeps its
@@ -40,7 +46,7 @@ async function scrapLot(
     quantity: entity.quantity,
     updatedBy: ctx.userId
   });
-  await insertRow(ctx, "itemLedger", {
+  await insertStockMovement(ctx, {
     entryType: "Negative Adjmt.",
     documentType: "Scrap",
     scrapReasonId: reasonId,
@@ -61,6 +67,13 @@ export async function runTier3(ctx: Ctx): Promise<void> {
 
   // ── Opening itemLedger entries (positive adjustments) ─────────────────────
   ctx.log("opening inventory balances");
+  // Both kinds of stock must exist on the opening journal's date. Walkthroughs
+  // without an opening journal start on the company's anchor date.
+  const openingOffset = ctx.dataset.accounting.journalEntries.find(
+    (entry) => entry.sourceType === "Opening Balance"
+  )?.postingOffset;
+  const openingDate =
+    ctx.refs.stockOpeningDate ?? resolveDate(ctx.anchor, openingOffset ?? 0);
   // A lot that names its shelf carries its own opening row (lots loop below),
   // so that (item, shelf)'s untracked row is skipped.
   const lotted = new Set(
@@ -71,9 +84,10 @@ export async function runTier3(ctx: Ctx): Promise<void> {
     const itemRef = need(ctx.refs.items, entry.item);
     const shelfId = need(ctx.refs.shelves, entry.shelf);
 
-    await insertRow(ctx, "itemLedger", {
+    await insertStockMovement(ctx, {
       entryType: "Positive Adjmt.",
       documentType: "Inventory Receipt",
+      postingDate: openingDate,
       itemId: itemRef.id,
       locationId: plantId,
       storageUnitId: shelfId,
@@ -128,9 +142,10 @@ export async function runTier3(ctx: Ctx): Promise<void> {
         }
       );
       if (stock.shelf) {
-        await insertRow(ctx, "itemLedger", {
+        await insertStockMovement(ctx, {
           entryType: "Positive Adjmt.",
           documentType: "Inventory Receipt",
+          postingDate: openingDate,
           itemId: itemRef.id,
           locationId: plantId,
           storageUnitId: need(ctx.refs.shelves, stock.shelf),
@@ -242,7 +257,7 @@ export async function runTier3(ctx: Ctx): Promise<void> {
       const delta = line.countedQuantity - line.snapshotQuantity;
       let postedItemLedgerId: string | undefined;
       if (delta !== 0) {
-        postedItemLedgerId = await insertId(ctx, "itemLedger", {
+        postedItemLedgerId = await insertStockMovement(ctx, {
           entryType: delta > 0 ? "Positive Adjmt." : "Negative Adjmt.",
           documentType: "Inventory Count",
           documentId: icId,

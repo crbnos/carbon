@@ -29,7 +29,14 @@ import {
 import { bootstrapIdByName } from "../helpers/bootstrap-lookup.ts";
 import { copyMethodToQuoteLine } from "../helpers/method-copy.ts";
 import { seedReturnCredit } from "../helpers/return-credit.ts";
-import { insertId, insertRow, need, nextSequence, RICH } from "../sql.ts";
+import {
+  insertId,
+  insertRow,
+  insertStockMovement,
+  need,
+  nextSequence,
+  RICH
+} from "../sql.ts";
 import type {
   Ctx,
   PriceBreak,
@@ -637,10 +644,11 @@ export async function runTier4(ctx: Ctx): Promise<void> {
             unitOfMeasure: "EA",
             unitPrice: line.unitPrice
           });
-          await insertRow(ctx, "itemLedger", {
+          await insertStockMovement(ctx, {
             entryType: "Positive Adjmt.",
             documentType: "Sales Return Receipt",
             documentId: receiptId,
+            documentLineId: lineIds[index],
             itemId: item.id,
             locationId: plantId,
             storageUnitId: shelfId,

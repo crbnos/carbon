@@ -1986,32 +1986,36 @@ export function closeIncomeStatement<T extends TrialBalanceAccount>(
     !a.isGroup && a.incomeBalance === "Income Statement";
 
   // Debit-signed income statement total moved to Retained Earnings.
-  let closedStart = 0;
-  let closedEnd = 0;
-  for (const a of accounts) {
-    if (!isIncomeStatement(a)) continue;
-    closedStart += toDebitSigned(a.class, args.closedAtStart[a.id] ?? 0);
-    closedEnd += toDebitSigned(a.class, args.closedAtEnd[a.id] ?? 0);
-  }
+  const income = accounts.filter(isIncomeStatement);
+  const closedTotal = (balances: Record<string, number>) =>
+    sumDecimals(income.map((a) => toDebitSigned(a.class, balances[a.id] ?? 0)));
+  const closedStart = closedTotal(args.closedAtStart);
+  const closedEnd = closedTotal(args.closedAtEnd);
 
   return accounts.map((a) => {
     const ending = a.balanceAtDate ?? 0;
-    const beginning = ending - (a.netChange ?? 0);
+    const beginning = sumDecimals([ending, -(a.netChange ?? 0)]);
     let rolledEnding: number;
     let rolledBeginning: number;
     if (isIncomeStatement(a)) {
-      rolledEnding = ending - (args.closedAtEnd[a.id] ?? 0);
-      rolledBeginning = beginning - (args.closedAtStart[a.id] ?? 0);
+      rolledEnding = sumDecimals([ending, -(args.closedAtEnd[a.id] ?? 0)]);
+      rolledBeginning = sumDecimals([
+        beginning,
+        -(args.closedAtStart[a.id] ?? 0)
+      ]);
     } else if (a.id === retainedEarnings.id) {
-      rolledEnding = ending + toDebitSigned(a.class, closedEnd);
-      rolledBeginning = beginning + toDebitSigned(a.class, closedStart);
+      rolledEnding = sumDecimals([ending, toDebitSigned(a.class, closedEnd)]);
+      rolledBeginning = sumDecimals([
+        beginning,
+        toDebitSigned(a.class, closedStart)
+      ]);
     } else {
       return a;
     }
     return {
       ...a,
       balanceAtDate: rolledEnding,
-      netChange: rolledEnding - rolledBeginning
+      netChange: sumDecimals([rolledEnding, -rolledBeginning])
     };
   });
 }
@@ -2085,7 +2089,7 @@ function hasPriorIncome(
 }
 
 function addHierarchyDelta(
-  deltas: Map<string, number>,
+  deltas: Map<string, number[]>,
   byId: Map<string, BalanceSheetAccount>,
   accountId: string,
   delta: number
@@ -2097,7 +2101,9 @@ function addHierarchyDelta(
     visited.add(cursor);
     const node = byId.get(cursor);
     if (!node || isStatementRoot(node)) break;
-    deltas.set(node.id, (deltas.get(node.id) ?? 0) + delta);
+    const amounts = deltas.get(node.id);
+    if (amounts) amounts.push(delta);
+    else deltas.set(node.id, [delta]);
     cursor = node.parentId;
   }
 }
@@ -2108,8 +2114,10 @@ function computeVirtualCloseDeltas(
   retainedEarnings: BalanceSheetAccount,
   closedAtEnd: Record<string, number>
 ): Map<string, number> {
-  const deltas = new Map<string, number>();
-  let closedDebitSigned = 0;
+  // A virtual close moves the original amounts, including imported fractions
+  // smaller than the posting scale. Rounding here would change total equity.
+  const deltas = new Map<string, number[]>();
+  const closedDebitSigned: number[] = [];
 
   for (const account of accounts) {
     if (account.isGroup || account.incomeBalance !== "Income Statement") {
@@ -2117,19 +2125,21 @@ function computeVirtualCloseDeltas(
     }
     const closed = closedAtEnd[account.id] ?? 0;
     if (closed === 0) continue;
-    closedDebitSigned += toDebitSigned(account.class, closed);
+    closedDebitSigned.push(toDebitSigned(account.class, closed));
     addHierarchyDelta(deltas, byId, account.id, -closed);
   }
 
   const priorFyNetIncome = toDebitSigned(
     retainedEarnings.class,
-    closedDebitSigned
+    sumDecimals(closedDebitSigned)
   );
   if (priorFyNetIncome !== 0) {
     addHierarchyDelta(deltas, byId, retainedEarnings.id, priorFyNetIncome);
   }
 
-  return deltas;
+  return new Map(
+    Array.from(deltas, ([id, amounts]) => [id, sumDecimals(amounts)])
+  );
 }
 
 /**
@@ -2172,7 +2182,7 @@ export function closeBalanceSheetPriorFiscalYears<
     if (!delta) return account;
     return {
       ...account,
-      balanceAtDate: round(account.balanceAtDate + delta)
+      balanceAtDate: sumDecimals([account.balanceAtDate, delta])
     };
   });
 }
@@ -2239,9 +2249,9 @@ export function closeBalanceSheetSeriesPriorFiscalYears<
       periods[key] = {
         ...existing,
         ...(args.includeLedgerClose && account.id === retainedEarnings.id
-          ? { yearEndClose: round(delta) }
+          ? { yearEndClose: delta }
           : {}),
-        balanceAtDate: round(existing.balanceAtDate + delta)
+        balanceAtDate: sumDecimals([existing.balanceAtDate, delta])
       };
     }
     return { ...account, periods };
@@ -2313,7 +2323,7 @@ export function getTrialBalanceRows(
 export function trialBalanceLedgerSummary(row: TrialBalanceRow) {
   return {
     opening: row.beginning,
-    netChange: round(row.debits - row.credits),
+    netChange: sumDecimals([row.debits, -row.credits]),
     close: row.close,
     closing: row.ending
   };
