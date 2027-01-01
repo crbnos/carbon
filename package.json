@@ -4,12 +4,14 @@
   "devDependencies": {
     "oxfmt": "0.79.0",
     "oxlint": "catalog:",
+    "@emotion/is-prop-valid": "1.4.0",
     "@lingui/cli": "catalog:",
     "@opentelemetry/semantic-conventions": "1.40.0",
     "@react-router/dev": "catalog:",
     "@react-router/remix-routes-option-adapter": "catalog:",
     "@types/aws-lambda": "8.10.164",
     "@types/node": "catalog:",
+    "babel-plugin-macros": "3.1.0",
     "cli-table3": "^0.6.5",
     "execa": "10.2.1",
     "libpg-query": "18.1.5",
@@ -87,7 +89,7 @@
     "typecheck": "turbo run typecheck --filter='*'",
     "typegen": "turbo run typegen"
   },
-  "packageManager": "pnpm@12.24.0",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=26.14.0"
   },

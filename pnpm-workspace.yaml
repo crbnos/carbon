@@ -122,15 +122,15 @@ overrides:
   "@types/react-dom": 18.3.7
   # One Node types version everywhere, so vite/vitest and third-party @types never load a second copy.
   "@types/node": "catalog:"
-  semver: 7.7.4
+  semver: 7.8.6
   # --- Security pins for transitive/leaf deps (advisories, critical/high) ---
   # Major-qualified selectors where multiple majors coexist in the tree.
   "@babel/core": 7.29.6
   "body-parser@1": 1.20.9
   "body-parser@2": 2.4.0
-  "@grpc/grpc-js": 1.14.5
+  "@grpc/grpc-js": 1.14.7
   "ajv@8": 8.18.0
-  axios: 1.20.0
+  axios: "catalog:"
   "@opentelemetry/auto-instrumentations-node": 0.81.0
   "@opentelemetry/exporter-prometheus": 0.223.0
   "@opentelemetry/propagator-jaeger": 2.12.0
@@ -141,38 +141,43 @@ overrides:
   "@rvf/set-get": 7.0.2
   "brace-expansion@1": 1.1.21
   "brace-expansion@2": 2.1.7
-  "brace-expansion@5": 5.0.12
+  "brace-expansion@5": 5.1.6
   "cross-spawn@6": 6.0.8
   "cross-spawn@7": 7.1.1
+  "domutils@3": 4.1.2
   engine.io: 6.6.13
   fast-uri: 3.1.9
   fast-xml-parser: 5.12.1
   follow-redirects: 1.16.2
   "form-data@3": 3.0.5
   "form-data@4": 4.0.6
-  "glob@10": 14.0.7
-  "glob@13": 14.0.7
+  "glob@10": 15.0.20
+  "glob@13": 15.0.20
+  "glob@14": 15.0.20
   hono: 4.13.11
   js-cookie: 3.0.7
-  js-yaml: 4.3.2
+  js-yaml: 4.3.3
   jsondiffpatch: 0.7.6
   linkify-it: 5.0.2
   "linguito>@ai-sdk/anthropic": 2.0.117
   "linguito>@ai-sdk/openai": 2.0.145
   "linguito>@ai-sdk/openai-compatible": 1.0.65
   "linguito>ai": 5.0.294
+  "linguito>npm-check-updates": 23.1.1
   "linguito>ollama-ai-provider": npm:ollama-ai-provider-v2@1.5.5
   "linguito>ts-deepmerge": 8.0.0
+  "linguito>zod": "catalog:"
   lodash: 4.18.1
   markdown-it: 14.3.3
-  "minimatch@9": 11.0.9
-  "minimatch@10": 11.0.9
+  "minimatch@9": 11.0.31
+  "minimatch@10": 11.0.31
   "nanoid@3": 3.3.18
   "nanoid@5": 5.1.16
   next: 16.4.6
+  "parse5@7": 8.1.1
   postcss: 8.5.32
-  "postcss-selector-parser@6": 6.1.5
-  protobufjs: 7.6.5
+  "postcss-selector-parser@6": 6.1.6
+  protobufjs: 7.6.6
   qs: 6.16.1
   sharp: 0.35.5
   seroval: 1.6.11
@@ -188,8 +193,8 @@ overrides:
   "undici@7": 7.30.1
   valibot: 1.4.2
   "vite-node>vite": 7.3.8
-  "ws@8": 8.23.1
-  "zod@4": 4.6.6
+  "ws@8": 8.23.4
+  "zod@4": "catalog:"
 
 catalog:
   '@ai-sdk/anthropic': 4.0.65
@@ -263,6 +268,7 @@ catalog:
   '@tiptap/pm': 2.27.3
   '@tiptap/react': 2.27.3
   '@tiptap/starter-kit': 2.27.3
+  '@types/papaparse': 5.5.3
   '@types/react': 18.3.28
   '@types/react-dom': 18.3.7
   '@types/node': '26'
@@ -272,7 +278,7 @@ catalog:
   '@vercel/functions': 3.9.9
   '@vercel/react-router': 1.2.6
   ai: 7.0.116
-  axios: 1.20.0
+  axios: 1.23.0
   better-result: 3.0.1
   botid: 1.5.11
   class-variance-authority: 0.7.1
@@ -290,6 +296,7 @@ catalog:
   nodemon: 3.1.14
   non.geist: 1.0.4
   oxlint: 1.94.0
+  papaparse: 5.7.2
   posthog-js: 1.438.9
   react: 18.3.1
   react-dom: 18.3.1
@@ -300,7 +307,7 @@ catalog:
   react-resizable-panels: 2.1.9
   react-router: 7.18.5
   remix-flat-routes: 0.8.5
-  rimraf: 6.1.4
+  rimraf: 6.1.7
   sst: 4.6.9
   supabase: 2.122.1
   tailwind-merge: 3.3.0
@@ -315,6 +322,6 @@ catalog:
   vite: 8.3.7
   vitest: 5.1.1
   zbsearch: 4.0.0
-  zod: 4.6.6
+  zod: 4.6.7
   zod-form-data: 3.0.3
   zustand: 5.0.12
