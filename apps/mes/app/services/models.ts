@@ -9,6 +9,10 @@ import { MAX_PHOTO_CAPTURES } from "@carbon/utils/photo-captures";
 import { parseAbsolute } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
+import {
+  MAX_PARTIAL_ID_TAG_REMARKS,
+  MAX_PARTIAL_ID_TAGS
+} from "#/utils/partialIdTags";
 
 // Round an optional produced/scrap quantity to internal precision at parse, so a
 // decimal typed on the floor is stored at the same scale everywhere.
@@ -301,7 +305,10 @@ export const nonScrapQuantityValidator = baseQuantityValidator;
  * The completed quantity the page showed; the route skips a stale completion.
  */
 export const completeQuantityValidator = nonScrapQuantityValidator.extend({
-  expectedQuantityComplete: zfd.numeric(z.number().min(0).optional())
+  expectedQuantityComplete: zfd.numeric(z.number().min(0).optional()),
+  // The partial ID tags dialog stays open after the log, so it asks for the
+  // result instead of a redirect.
+  returnResult: zfd.checkbox({ trueValue: "true" })
 });
 
 export const scrapQuantityValidator = baseQuantityValidator.extend({
@@ -577,6 +584,31 @@ export const materialRequestDeliveryValidator = z
     path: ["lots"],
     message: "Deliver from a bin or from lots, not both"
   });
+
+/** The tags of one log: one line per container. */
+export const partialIdTagsValidator = z.object({
+  /** Made by the dialog for one log's save; Try again sends it again. */
+  saveKey: z.string().uuid(),
+  /** The Production quantity the log recorded; the save checks the tags against it. */
+  productionQuantityId: z.string().min(1),
+  jobOperationId: z.string().min(1),
+  trackedEntityId: z.string().min(1).optional(),
+  printerRouteId: z.string().min(1).optional(),
+  lines: z
+    .array(
+      z.object({
+        // Stored and printed at internal precision, like every quantity. A
+        // line that rounds to nothing would make an empty container.
+        quantity: z
+          .number()
+          .transform((v) => round(v))
+          .pipe(z.number().positive()),
+        remarks: z.string().max(MAX_PARTIAL_ID_TAG_REMARKS).optional()
+      })
+    )
+    .min(1)
+    .max(MAX_PARTIAL_ID_TAGS)
+});
 
 export const maintenanceDispatchIssueValidator = z.object({
   maintenanceDispatchItemId: z.string().min(1, {

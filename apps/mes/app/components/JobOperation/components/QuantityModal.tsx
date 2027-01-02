@@ -23,13 +23,17 @@ import {
   ModalFooter,
   ModalHeader,
   ModalTitle,
+  Switch,
   VStack
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
-import { type RefObject, useRef, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
+import { useNavigate } from "react-router";
+import { usePartialIdTagPageHold } from "#/components/JobOperation/hooks/usePartialIdTagPageHold";
+import { usePartialIdTagSave } from "#/components/JobOperation/hooks/usePartialIdTagSave";
 import {
   finishValidator,
   nonScrapQuantityValidator,
@@ -42,7 +46,16 @@ import type {
   ProductionQuantity
 } from "#/services/types";
 import { OriginInput } from "#/utils/origin";
+import {
+  afterLog,
+  holdsPageAfterLog,
+  linesMatch,
+  mayCloseLogDialog,
+  type PrinterPlace
+} from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
+import { PartialIdTagFields, usePartialIdTagDraft } from "./PartialIdTagFields";
+import { PartialIdTagsOutcome } from "./PartialIdTagsOutcome";
 import { ScrapApprovalStep, useScrapApproval } from "./ScrapApproval";
 import ScrapReason from "./ScrapReason";
 
@@ -67,6 +80,7 @@ export function QuantityModal({
   trackedEntityId: selectedId,
   trackedEntityReadableId: selectedSerial,
   type,
+  partialIdTags,
   returnFocusRef,
   open = true,
   onClose
@@ -90,6 +104,12 @@ export function QuantityModal({
   // confirmation and the completion title so the operator knows which unit it is.
   trackedEntityReadableId?: string;
   type: "scrap" | "rework" | "complete" | "finish";
+  /**
+   * Set on the Log completed dialog of a screen that can print partial ID
+   * tags: the location and work center that pick its printer. Unset, the
+   * dialog shows no tags switch.
+   */
+  partialIdTags?: PrinterPlace;
   // Where focus goes on close when the control that opened the modal is gone
   // (an item in a sheet that closed as the modal opened).
   returnFocusRef?: RefObject<HTMLElement | null>;
@@ -108,18 +128,79 @@ export function QuantityModal({
       ? null
       : (document.activeElement as HTMLElement | null)
   );
-  // The action's redirect keeps the page the operation was opened from.
+  const navigate = useNavigate();
+  // Partial ID tags: the switch, and what the log answered while it was on.
+  const canTag =
+    type === "complete" && !parentIsSerial && partialIdTags !== undefined;
+  const [tagsOn, setTagsOn] = useState(false);
+  const tagsSwitchId = useId();
+  const [logged, setLogged] = useState<{
+    redirectTo: string | null;
+    warning: string | null;
+  } | null>(null);
+  const [logFailure, setLogFailure] = useState<string | null>(null);
+  // The second request: only the tags, never the quantity.
+  const tagSave = usePartialIdTagSave();
+  // Held from a log with tags until its result is shown and closed: a log
+  // that finishes the job would otherwise reload the page away from it.
+  const pageHold = usePartialIdTagPageHold();
+  // A log that failed or answered nothing readable leaves the dialog open: its
+  // totals read the operation as it is now, not as it was at submit.
+  const reopenLog = () => {
+    submitted.current = false;
+    setSubmittedBaseline(null);
+  };
+  // The action's redirect keeps the page the operation was opened from. With
+  // the tags switch on, the action answers its result instead and the dialog
+  // stays open (`afterLog`).
   const fetcher = useAction<ProductionQuantity>({
-    onSettled: (data) => {
-      if (approval.settle(data)) {
-        submitted.current = false;
+    onSettled: (answer) => {
+      // A scrap approval rule answers with its approvers: the dialog stays open
+      // for the approver's PIN, the quantity editable again, and the same form
+      // is sent again.
+      if (approval.settle(answer)) {
+        pageHold.release();
+        reopenLog();
         return;
       }
-      if (submitted.current) {
-        onClose();
+      if (!submitted.current) return;
+      const next = afterLog(answer, { tagsOn: sentWithTags.current });
+      if (!holdsPageAfterLog(next)) pageHold.release();
+      switch (next.next) {
+        case "close":
+          onClose();
+          return;
+        case "saveTags":
+          setLogged({ redirectTo: next.redirectTo, warning: next.warning });
+          tagSave.saveLog(next.productionQuantityId);
+          return;
+        case "showFailure":
+          reopenLog();
+          setLogFailure(next.message);
+          return;
+        case "stay":
+          reopenLog();
+          return;
       }
     }
   });
+  // With tags on the dialog waits for the log and its tags (`mayCloseLogDialog`).
+  // A log that finished the operation opens the next page on Close, as the
+  // action's redirect does with the switch off.
+  const closeDialog = () => {
+    if (
+      !mayCloseLogDialog({
+        tagsOn: sentWithTags.current,
+        logInFlight: submitted.current && logged === null,
+        tagsSaving: !tagSave.isSettled()
+      })
+    ) {
+      return;
+    }
+    pageHold.release();
+    if (logged?.redirectTo) navigate(logged.redirectTo);
+    onClose();
+  };
   // Each opening mounts a new confirmation. Realtime can change the page's
   // selected unit while this one is open, so bind its label and form together.
   const [{ trackedEntityId, trackedEntityReadableId }] = useState(() => ({
@@ -127,8 +208,18 @@ export function QuantityModal({
     trackedEntityReadableId: selectedSerial
   }));
   const [quantity, setQuantity] = useState(parentIsSerial ? 1 : 0);
+  const draft = usePartialIdTagDraft({ total: quantity, place: partialIdTags });
+  // The tag lines follow the logged quantity, in the handler that changes it.
+  const changeQuantity = (next: number) => {
+    setQuantity(next);
+    draft.rebuild(next);
+  };
   const [confirmedUnissued, setConfirmedUnissued] = useState(false);
   const submitted = useRef(false);
+  // What the last log was sent with. Its answer, its hold on the page and the
+  // close rule read this, never the switch: the switch may move before the
+  // answer, and the action answers as the log was sent.
+  const sentWithTags = useRef(false);
   const isSubmitting = fetcher.state !== "idle";
   // `operation` is live-patched via realtime; after submit it already includes what we
   // just logged, so snapshot at submit time — not mount — to avoid double-counting.
@@ -136,6 +227,10 @@ export function QuantityModal({
     complete: number;
     reworked: number;
   } | null>(null);
+
+  // Set at submit and cleared when a log is refused: the quantity and tags
+  // were taken as the log was sent, so later edits would reach neither.
+  const logLocked = logged !== null || submittedBaseline !== null;
 
   const baseline = submittedBaseline ?? {
     complete: operation.quantityComplete,
@@ -207,7 +302,7 @@ export function QuantityModal({
       open={open}
       onOpenChange={(open) => {
         if (!open) {
-          onClose();
+          closeDialog();
         }
       }}
     >
@@ -239,6 +334,28 @@ export function QuantityModal({
           fetcher={fetcher}
           onSubmit={() => {
             submitted.current = true;
+            sentWithTags.current = tagsOn;
+            setLogFailure(null);
+            if (tagsOn) {
+              tagSave.take({
+                body: {
+                  jobOperationId: operation.id,
+                  // A batch log names its lot; the route checks it is open here.
+                  ...(parentIsBatch && trackedEntityId
+                    ? { trackedEntityId }
+                    : {}),
+                  ...(draft.printerRoute
+                    ? { printerRouteId: draft.printerRoute.id }
+                    : {}),
+                  lines: draft.lines.map(({ quantity, remarks }) => ({
+                    quantity,
+                    remarks
+                  }))
+                },
+                printerName: draft.printerRoute?.name ?? null
+              });
+              pageHold.hold();
+            }
             setSubmittedBaseline({
               complete: operation.quantityComplete,
               reworked: operation.quantityReworked ?? 0
@@ -261,8 +378,18 @@ export function QuantityModal({
             <Hidden name="setupProductionEventId" />
             <Hidden name="laborProductionEventId" />
             <Hidden name="machineProductionEventId" />
+            {tagsOn && <Hidden name="returnResult" value="true" />}
             <OriginInput />
             <VStack spacing={2}>
+              {logFailure !== null && (
+                <Alert variant="destructive">
+                  <LuTriangleAlert className="h-4 w-4" />
+                  <AlertTitle>
+                    <Trans>The quantity is not logged</Trans>
+                  </AlertTitle>
+                  <AlertDescription>{logFailure}</AlertDescription>
+                </Alert>
+              )}
               {hasUnissuedTrackedMaterials && blockedByUnissued && (
                 <Alert variant="destructive">
                   <LuTriangleAlert className="h-4 w-4" />
@@ -366,10 +493,10 @@ export function QuantityModal({
                       label={t`Quantity`}
                       value={quantity}
                       onChange={(value) => {
-                        setQuantity(value);
+                        changeQuantity(value);
                         approval.reset();
                       }}
-                      isReadOnly={parentIsSerial}
+                      isReadOnly={parentIsSerial || logLocked}
                       minValue={0}
                       formatOptions={QUANTITY_FORMAT_OPTIONS}
                       size="lg"
@@ -380,8 +507,9 @@ export function QuantityModal({
                       variant="secondary"
                       size="lg"
                       className="h-12"
+                      disabled={logLocked}
                       onClick={() =>
-                        setQuantity(
+                        changeQuantity(
                           targetQuantity - baseline.complete - baseline.reworked
                         )
                       }
@@ -390,6 +518,48 @@ export function QuantityModal({
                     </Button>
                   )}
                 </div>
+              )}
+              {canTag && (
+                <div className="flex items-center justify-between rounded-lg border bg-card px-4 py-3">
+                  <label
+                    htmlFor={tagsSwitchId}
+                    className="flex-1 cursor-pointer text-sm font-medium"
+                  >
+                    <Trans>Print partial ID tags</Trans>
+                  </label>
+                  <Switch
+                    id={tagsSwitchId}
+                    checked={tagsOn}
+                    onCheckedChange={setTagsOn}
+                    // Locked from submit, when the baseline is set: the router
+                    // may never render its busy state.
+                    disabled={logLocked || isSubmitting}
+                  />
+                </div>
+              )}
+              {canTag && tagsOn && logged === null && (
+                <PartialIdTagFields
+                  draft={draft}
+                  total={quantity}
+                  formatOptions={QUANTITY_FORMAT_OPTIONS}
+                  isDisabled={logLocked}
+                />
+              )}
+              {logged?.warning && (
+                <Alert variant="warning">
+                  <LuTriangleAlert className="h-4 w-4" />
+                  <AlertTitle>
+                    <Trans>The quantity is logged</Trans>
+                  </AlertTitle>
+                  <AlertDescription>{logged.warning}</AlertDescription>
+                </Alert>
+              )}
+              {logged !== null && (
+                <PartialIdTagsOutcome
+                  save={tagSave.outcome}
+                  printerName={tagSave.printerName}
+                  onRetry={tagSave.save}
+                />
               )}
               {type === "scrap" ? (
                 <>
@@ -444,30 +614,43 @@ export function QuantityModal({
             </VStack>
           </ModalBody>
           <ModalFooter>
-            <Button variant="secondary" size="lg" onClick={onClose}>
-              <Trans>Cancel</Trans>
+            <Button
+              variant="secondary"
+              size="lg"
+              isDisabled={tagSave.isSaving || (tagsOn && isSubmitting)}
+              onClick={closeDialog}
+            >
+              {logged ? <Trans>Close</Trans> : <Trans>Cancel</Trans>}
             </Button>
 
-            <Button
-              size="lg"
-              variant={
-                type === "scrap" || (!isOperationComplete && type === "finish")
-                  ? "destructive"
-                  : "primary"
-              }
-              type="submit"
-              data-testid={getTestId("action", "submit")}
-              isLoading={isSubmitting}
-              disabled={
-                isSubmitting ||
-                (type === "scrap" && approval.isIncomplete) ||
-                (type === "complete" &&
-                  hasUnissuedTrackedMaterials &&
-                  (blockedByUnissued || !confirmedUnissued))
-              }
-            >
-              {actionButtonMap[type]}
-            </Button>
+            {logged === null && (
+              <Button
+                size="lg"
+                variant={
+                  type === "scrap" ||
+                  (!isOperationComplete && type === "finish")
+                    ? "destructive"
+                    : "primary"
+                }
+                type="submit"
+                data-testid={getTestId("action", "submit")}
+                isLoading={isSubmitting}
+                disabled={
+                  // Locked from submit, as the switch is: the router may render
+                  // its busy state late, and a second tap would log twice.
+                  logLocked ||
+                  isSubmitting ||
+                  (type === "scrap" && approval.isIncomplete) ||
+                  (type === "complete" &&
+                    hasUnissuedTrackedMaterials &&
+                    (blockedByUnissued || !confirmedUnissued)) ||
+                  // The lines must add up to the logged quantity.
+                  (tagsOn && !linesMatch(quantity, draft.lines))
+                }
+              >
+                {actionButtonMap[type]}
+              </Button>
+            )}
           </ModalFooter>
         </ValidatedForm>
       </ModalContent>

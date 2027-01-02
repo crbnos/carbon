@@ -10,7 +10,11 @@ import { holdsGate } from "@carbon/database/access";
 import { floorRule } from "@carbon/lib/production/floor";
 import { loadStartGates } from "@carbon/lib/production/start-gates";
 import { getLogger } from "@carbon/logger";
-import type { LoaderFunctionArgs, MetaFunction } from "react-router";
+import type {
+  LoaderFunctionArgs,
+  MetaFunction,
+  ShouldRevalidateFunction
+} from "react-router";
 import { useLoaderData, useParams } from "react-router";
 import { JobOperation } from "#/components/JobOperation";
 import { getCompanySettings } from "#/services/inventory.service";
@@ -57,6 +61,7 @@ import {
   OUTSIDE_PROCESSING_REFUSAL,
   resolveOperationView
 } from "#/utils/operationView";
+import { keepsPageForPartialIdTags } from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
 import { isUnitOnHold } from "#/utils/unitHold";
 
@@ -136,6 +141,13 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
     ],
     "Operation"
   );
+
+/**
+ * Log Completed saves its partial ID tags after the log: a reload first could
+ * leave the page before they are saved (`keepsPageForPartialIdTags`).
+ */
+export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
+  keepsPageForPartialIdTags(args) ? false : args.defaultShouldRevalidate;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { userId, companyId, permissions } = await authorize(request, {});

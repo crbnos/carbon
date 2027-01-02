@@ -66,6 +66,55 @@ test("seeds a company inserted without a group, as creating a company does", asy
   expect(company.companyGroupId).toEqual(expect.any(String));
 });
 
+// The migration numbers tags for the companies that existed then; the seed
+// is the only source for a company made later.
+test("a new company numbers partial ID tags with PT and 6 digits", async ({
+  db
+}) => {
+  const prefix = testId();
+  const companyId = `${prefix}-company`;
+  const userId = `${prefix}-user`;
+
+  await db
+    .insertInto("user")
+    .values({
+      id: userId,
+      email: `${prefix}@example.com`,
+      firstName: "Seed",
+      lastName: "Test"
+    })
+    .execute();
+  await db
+    .insertInto("userPermission")
+    .values({ id: userId, permissions: {} })
+    .execute();
+  await db
+    .insertInto("company")
+    .values({
+      id: companyId,
+      name: prefix,
+      baseCurrencyCode: "USD",
+      timezone: "America/New_York"
+    })
+    .execute();
+
+  const seeded = await invokePosting(
+    { db: db, companyId, userId },
+    "seed-company",
+    { identityOnly: false },
+    seedCompany
+  );
+  expect(seeded.error).toBeNull();
+
+  const sequence = await db
+    .selectFrom("sequence")
+    .select(["prefix", "size", "next"])
+    .where("companyId", "=", companyId)
+    .where("table", "=", "partialIdTag")
+    .executeTakeFirstOrThrow();
+  expect(sequence).toEqual({ prefix: "PT", size: 6, next: 0 });
+});
+
 // Country decides; with no country, the base currency does.
 const MEASUREMENT = [
   { countryCode: "NO", baseCurrencyCode: "NOK", metric: true },

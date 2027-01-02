@@ -12,7 +12,11 @@ import { loadStartGates } from "@carbon/lib/production/start-gates";
 import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
 import type { ComponentProps } from "react";
-import type { LoaderFunctionArgs, MetaFunction } from "react-router";
+import type {
+  LoaderFunctionArgs,
+  MetaFunction,
+  ShouldRevalidateFunction
+} from "react-router";
 import { useLoaderData, useParams } from "react-router";
 import { AssemblyView } from "#/components/AssemblyView";
 import { getCompanySettings } from "#/services/inventory.service";
@@ -45,6 +49,7 @@ import { makeDurations } from "#/utils/durations";
 import { type Handle, startGateRealtime } from "#/utils/handle";
 import { recordMeta } from "#/utils/meta";
 import { resolveOperationView } from "#/utils/operationView";
+import { keepsPageForPartialIdTags } from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
 import { operationUnits } from "#/utils/workUnit";
 
@@ -80,6 +85,13 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
     [data?.operation?.jobReadableId, data?.operation?.description],
     "Assembly"
   );
+
+/**
+ * Log Completed saves its partial ID tags after the log: a reload first could
+ * leave the page before they are saved (`keepsPageForPartialIdTags`).
+ */
+export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
+  keepsPageForPartialIdTags(args) ? false : args.defaultShouldRevalidate;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { userId, companyId, permissions } = await authorize(request);

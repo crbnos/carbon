@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import { getPickingListTravelerEntities } from "@carbon/database/travelers";
+import type { PartialIdTagLabelItem } from "@carbon/documents/labels";
 import { type KanbanLabelAction, kanbanLabelCode } from "@carbon/documents/zpl";
 import { ERP_URL } from "@carbon/env";
 import { loadProductLabelItems } from "@carbon/lib/item-print-facts.server";
@@ -11,6 +12,7 @@ import {
   loadPackingSlipDocument,
   type PackingSlipPDFProps
 } from "@carbon/lib/packing-slip-document.server";
+import { loadPartialIdTagLabels } from "@carbon/lib/partial-id-tag-label.server";
 import {
   loadSalesInvoiceDocument,
   type SalesInvoicePDFProps
@@ -139,6 +141,49 @@ export async function resolveStorageUnitData(
     items: [{ name: unit.name, id: unit.id }],
     readableId: unit.name
   };
+}
+
+/**
+ * One tag's label, or why it prints none (`partialIdTagRefusal`). The print
+ * queue records the refusal as the print's failure, so the Print Manager says
+ * why nothing printed.
+ *
+ * @throws When the tag cannot be read.
+ */
+export async function resolvePartialIdTagData(
+  client: SupabaseClient<Database>,
+  sourceDocumentId: string,
+  companyId: string
+): Promise<ResolvedData<PartialIdTagLabelItem> & { refusal: string | null }> {
+  const [tag] = await loadPartialIdTagLabels(client, {
+    companyId,
+    ids: [sourceDocumentId]
+  });
+  const refusal = partialIdTagRefusal(tag);
+  if (!tag || refusal) {
+    return { items: [], readableId: tag?.partialIdTagId ?? null, refusal };
+  }
+  const { status: _status, ...item } = tag;
+  return { items: [item], readableId: tag.partialIdTagId, refusal: null };
+}
+
+/**
+ * Why a tag prints no label, or null when it prints: a void tag no longer
+ * counts, and deleting a job deletes its tags.
+ */
+export function partialIdTagRefusal(
+  tag:
+    | {
+        partialIdTagId: string;
+        status: Database["public"]["Enums"]["partialIdTagStatus"];
+      }
+    | undefined
+): string | null {
+  if (!tag) return "The partial ID tag no longer exists";
+  if (tag.status === "Void") {
+    return `Partial ID tag ${tag.partialIdTagId} is void`;
+  }
+  return null;
 }
 
 async function queryTrackedEntities(

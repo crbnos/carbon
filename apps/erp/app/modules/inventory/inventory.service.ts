@@ -37816,7 +37816,7 @@ export async function issueMaterial(
           companyId
         );
 
-        await db.transaction().execute(async (trx) => {
+        const recorded = await db.transaction().execute(async (trx) => {
           await lockJob(trx);
           const entity = await lockProductionOutputForPosting(
             trx,
@@ -37826,7 +37826,7 @@ export async function issueMaterial(
           );
           // Provisional before the company's accounting cutover, Posted after it.
           const postingStatus = await journalPostingStatus(trx, companyId);
-          await trx
+          const quantity = await trx
             .insertInto("productionQuantity")
             .values({
               ...row,
@@ -37834,7 +37834,8 @@ export async function issueMaterial(
               companyId,
               createdBy: userId
             })
-            .executeTakeFirst();
+            .returning("id")
+            .executeTakeFirstOrThrow();
 
           const totalQuantity = await batchOutputQuantity(
             trx,
@@ -37860,10 +37861,13 @@ export async function issueMaterial(
             dimensionMap: accountingBatch.dimensionMap,
             db
           });
+          return quantity;
         });
 
+        // The MES names this row on the log's partial ID tags.
         return {
-          success: true
+          success: true,
+          productionQuantityId: recorded.id
         };
       }
 

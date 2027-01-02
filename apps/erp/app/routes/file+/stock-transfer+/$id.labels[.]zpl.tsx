@@ -5,11 +5,11 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { Permissions } from "@carbon/database/access";
 import { generateProductLabelZPL } from "@carbon/documents/zpl";
+import { getCompanyLogoForLabel } from "@carbon/lib/label-company.server";
 import { labelSizes } from "@carbon/utils/labels";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import {
-  getCompanyLogoForLabel,
   getDocumentTemplateConfig,
   resolveLabelLogo
 } from "~/modules/settings/settings.service";

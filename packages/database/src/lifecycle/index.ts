@@ -52,6 +52,7 @@ export { nonConformanceStatus } from "./nonConformance";
 export { nonConformanceActionTaskStatus } from "./nonConformanceActionTask";
 export { nonConformanceApprovalTaskStatus } from "./nonConformanceApprovalTask";
 export { nonConformanceReviewerStatus } from "./nonConformanceReviewer";
+export { partialIdTagStatus } from "./partialIdTag";
 export { paymentStatus } from "./payment";
 export { paymentRequestStatus } from "./paymentRequest";
 export { pickingListStatus } from "./pickingList";

@@ -15,7 +15,8 @@ import { typescript } from "../../sources/inputs";
 //
 // The labels are exempt: a label prints on label stock at a size chosen at
 // print time, and the tracking label has its own block template
-// (`productLabelBlocks`). `pending` lists the hand-built documents not moved
+// (`productLabelBlocks`). The partial ID tag is a label of one fixed 4x6
+// layout, shared line for line with its ZPL (`partialIdTagLines`). `pending` lists the hand-built documents not moved
 // yet; each move deletes its line.
 export const pdfResolvesTemplate = defineCheck({
   files: typescript,
@@ -39,6 +40,7 @@ export const pdfResolvesTemplate = defineCheck({
       "KanbanLabelPDF",
       "StorageUnitLabelPDF",
       "ProductLabelPDF",
+      "PartialIdTagPDF",
       "PickLabelPDF"
     ]);
     const pending = new Set([

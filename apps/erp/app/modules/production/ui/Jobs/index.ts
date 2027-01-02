@@ -19,6 +19,7 @@ import JobProperties from "./JobProperties";
 import JobRiskRegister from "./JobRiskRegister";
 import JobsTable from "./JobsTable";
 import JobStatus from "./JobStatus";
+import PartialIdTagsTable from "./PartialIdTagsTable";
 import ProductionEventForm from "./ProductionEventForm";
 import ProductionEventsTable from "./ProductionEventsTable";
 import ProductionQuantitiesTable from "./ProductionQuantitiesTable";
@@ -48,6 +49,7 @@ export {
   JobRiskRegister,
   JobStatus,
   JobsTable,
+  PartialIdTagsTable,
   ProductionEventForm,
   ProductionEventsTable,
   ProductionQuantitiesTable,

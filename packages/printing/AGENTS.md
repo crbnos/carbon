@@ -8,11 +8,11 @@ Printing: which printer a document goes to, the print job queue's types and read
 cd packages/printing && pnpm exec vitest list
 ```
 
-- Only the pick label's print permission has a test here (`src/registry.test.ts`). `tests/integration/settings/settings-operations.test.ts` covers the printer settings operations. Nothing covers routing, the cache or delivery.
+- Only the pick label's print permission has a test here (`src/registry.test.ts`). `tests/integration/settings/settings-operations.test.ts` covers the printer settings operations. `tests/integration/mes/partial-id-tag-print.test.ts` covers the delivery of a partial ID tag's job (`deliverPrintJob`): its tag check and its print record. Nothing covers routing, the cache or any other delivery.
 
 ## Rules no test proves yet
 
-- The print functions never retry (`retries` is 0 in both). A retried delivery would print the paper twice.
+- The print functions never retry (`retries` is 0 in both). A retried delivery would print the paper twice. `print-job-deliver` runs once per print job id (`idempotency`).
 - An automatic job is dropped when the same document was queued automatically in the last 30 seconds.
 - A printer change clears the company's cached configuration (`invalidatePrinterCache`).
 - Which printer a context resolves to is one function for the server cache and the browser (`resolveContextAssignment`).
@@ -47,7 +47,7 @@ cd packages/printing && pnpm exec vitest list
 ## How it connects
 
 - packages/jobs — generates and delivers jobs. It starts with `trigger` and `print-job`.
-- apps — the manual print routes `apps/erp/app/routes/x+/print.tsx` and `apps/mes/app/routes/x+/print.tsx`; the settings page `apps/erp/app/routes/x+/settings+/printing.tsx`. The inventory module queues the automatic prints.
+- apps — the manual print routes `apps/erp/app/routes/x+/print.tsx` and `apps/mes/app/routes/x+/print.tsx`; the settings page `apps/erp/app/routes/x+/settings+/printing.tsx`. The inventory module queues the automatic prints. The MES tag route `apps/mes/app/routes/x+/partial-id-tags.new.tsx` queues one print job per partial ID tag it saves (`savePartialIdTags`).
 - @carbon/kv — the configuration cache.
 - @carbon/documents — the PDF and ZPL renderers.
 - The root export must stay free of server imports: the browser loads it.

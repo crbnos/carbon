@@ -34,6 +34,7 @@ import { useUser } from "#/hooks";
 import type { BatchStep } from "#/services/operations.service";
 import { usePeople } from "#/stores";
 import { path } from "#/utils/path";
+import { GridCellInput, gridCellClass } from "./GridCellInput";
 import { useMeasurementLimits } from "./Step";
 
 // How a step type is captured in the grid: a typed cell per job (values differ
@@ -63,10 +64,6 @@ const initialValue = (kind: Kind, member: Member) => {
   if (kind === "person") return record.userValue ?? "";
   return record.value ?? "";
 };
-
-// Same bare, full-cell input as the Complete Batch grid.
-const cellClass =
-  "block h-full min-h-12 w-full bg-transparent px-3 text-base outline-none transition-colors focus:ring-2 focus:ring-inset focus:ring-ring disabled:cursor-not-allowed disabled:opacity-40";
 
 /**
  * Records one work-instruction step for every job in the batch from a single
@@ -243,13 +240,13 @@ function BatchRecordBody({
 
     if (kind === "number" || kind === "text") {
       return (
-        <input
-          type="text"
-          inputMode={kind === "number" ? "decimal" : "text"}
+        <GridCellInput
+          numeric={kind === "number"}
+          // Both kinds select on focus, so a typed value replaces the old one.
+          selectOnFocus
           aria-label={m ? jobIdOf(m.jobOperationId) : t`All jobs`}
           placeholder={m ? undefined : t`Same for every job`}
           value={value}
-          onFocus={(e) => e.currentTarget.select()}
           onChange={(e) =>
             onChange(
               kind === "number"
@@ -257,11 +254,7 @@ function BatchRecordBody({
                 : e.target.value
             )
           }
-          className={cn(
-            cellClass,
-            kind === "number" && "text-right font-mono tabular-nums",
-            outOfRange(value) && "bg-red-500/10 text-red-600"
-          )}
+          className={cn(outOfRange(value) && "bg-red-500/10 text-red-600")}
         />
       );
     }
@@ -275,7 +268,7 @@ function BatchRecordBody({
           aria-label={m ? jobIdOf(m.jobOperationId) : t`All jobs`}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className={cn(cellClass, !value && "text-muted-foreground")}
+          className={cn(gridCellClass, !value && "text-muted-foreground")}
         >
           <option value="">{m ? "—" : t`Same for every job`}</option>
           {options.map((o) => (

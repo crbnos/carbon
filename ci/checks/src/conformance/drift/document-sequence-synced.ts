@@ -51,6 +51,8 @@ export const documentSequenceSynced = defineCheck({
         "no form or API write takes its transferId (the transferId tools are warehouse transfers)",
       inspection: "no form or API write takes inspectionId",
       jobOperationBatch: "no form or API write takes a batch's readableId",
+      partialIdTag:
+        "its insert trigger replaces any partialIdTagId sent, except in a backup restore, which restores the counter with the tags",
       leaseRun:
         "a lease run is a revenueRecognitionRun of type Lease; no form or API write takes runId",
       reimbursement:

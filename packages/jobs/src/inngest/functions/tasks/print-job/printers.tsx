@@ -11,7 +11,11 @@
 
 import type { Database } from "@carbon/database";
 import { PICK_LABEL_REFUSALS } from "@carbon/database/pick-labels";
-import { canHoldPickLabel, resolveLabelLogo } from "@carbon/documents/labels";
+import {
+  canHoldPickLabel,
+  type PartialIdTagLabelItem,
+  resolveLabelLogo
+} from "@carbon/documents/labels";
 import {
   KanbanLabelPDF,
   ProductLabelPDF,
@@ -26,10 +30,12 @@ import {
   generateStorageUnitLabelZPL,
   type KanbanLabelItem
 } from "@carbon/documents/zpl";
-import { ERP_URL, SUPABASE_INTERNAL_URL } from "@carbon/env";
+import { ERP_URL, getMESUrl } from "@carbon/env";
 import { storage } from "@carbon/files";
 import { renderPdfToBuffer } from "@carbon/lib/document-data.server";
+import { getCompanyLogoForLabel } from "@carbon/lib/label-company.server";
 import { renderPackingSlipPdf } from "@carbon/lib/packing-slip-document.server";
+import { renderPartialIdTagLabels } from "@carbon/lib/partial-id-tag-render.server";
 import {
   loadPickLabelDocument,
   type PickLabelDocument,
@@ -51,6 +57,7 @@ import {
   type KanbanCardItem,
   resolveKanbanData,
   resolvePackingSlipData,
+  resolvePartialIdTagData,
   resolveSalesInvoiceData,
   resolveStorageUnitData,
   resolveTrackedEntityData,
@@ -218,6 +225,35 @@ export const documentTypePrinters: Record<DocumentTypeId, DocumentTypePrinter> =
       };
     },
 
+    partialIdTag: async ({ client, sourceDocumentId, companyId }) => {
+      const resolved = await resolvePartialIdTagData(
+        client,
+        sourceDocumentId,
+        companyId
+      );
+      if (resolved.refusal) {
+        return {
+          ...nothingToPrint,
+          readableId: resolved.readableId,
+          refusal: resolved.refusal
+        };
+      }
+      return {
+        readableId: resolved.readableId,
+        refusal: null,
+        documents: resolved.items.map((item) => ({
+          descriptionParts: [
+            item.itemReadableId,
+            `${item.containerNumber} of ${item.containerCount}`
+          ].filter(Boolean),
+          templateData: { ...item },
+          labelTemplateType: getLabelTemplateType("partialIdTag"),
+          renderBuiltIn: (target) =>
+            renderPartialIdTag(client, companyId, item, target)
+        }))
+      };
+    },
+
     packingSlip: async ({ client, sourceDocumentId, companyId }) => {
       const resolved = await resolvePackingSlipData(
         client,
@@ -361,11 +397,6 @@ function requireMediaSize(mediaSizeId: string, dpi: number): LabelSize {
   return withLabelDpi(mediaSize, dpi);
 }
 
-// Not the public storage prefix: nothing here reaches a browser. The expanded
-// logo path is fetched server-side by `resolveLabelLogo`, so this uses the
-// internal URL.
-const INTERNAL_STORAGE_URL_PREFIX = `${SUPABASE_INTERNAL_URL}/storage/v1/object/public/public/`;
-
 /**
  * Resolve the company's tracking-label template + logo for a built-in render.
  * Mirrors the interactive label routes (which use `getDocumentTemplateConfig`
@@ -377,39 +408,20 @@ async function loadProductLabelContext(
   companyId: string,
   labelSize: LabelSize
 ) {
-  const [templateRow, companyRow] = await Promise.all([
+  const [templateRow, labelCompany] = await Promise.all([
     client
       .from("documentTemplate")
       .select("*")
       .eq("companyId", companyId)
       .eq("documentType", "trackingLabel")
       .maybeSingle(),
-    client
-      .from("company")
-      .select("logoLight, logoLightIcon, name, city, countryCode")
-      .eq("id", companyId)
-      .maybeSingle()
+    getCompanyLogoForLabel(client, companyId)
   ]);
 
   const template = toDocumentTemplate(templateRow.data, "trackingLabel");
+  const logo = await resolveLabelLogo(labelCompany, template, labelSize);
 
-  const expand = (path: string | null | undefined) =>
-    path ? `${INTERNAL_STORAGE_URL_PREFIX}${path}` : null;
-  const company = companyRow.data
-    ? {
-        logoLight: expand(companyRow.data.logoLight),
-        logoLightIcon: expand(companyRow.data.logoLightIcon)
-      }
-    : null;
-
-  const logo = await resolveLabelLogo(company, template, labelSize);
-
-  return {
-    template,
-    logo,
-    labelCompany:
-      companyRow.data && company ? { ...companyRow.data, ...company } : null
-  };
+  return { template, logo, labelCompany };
 }
 
 function requireZplCapable(mediaSize: LabelSize): void {
@@ -516,6 +528,22 @@ async function renderKanbanCard(
       labelSize={labelSize}
     />
   );
+}
+
+/** One 4x6 partial ID tag, whatever the printer's media: the layout is fixed. */
+async function renderPartialIdTag(
+  client: Client,
+  companyId: string,
+  item: PartialIdTagLabelItem,
+  { format, dpi }: RenderTarget
+): Promise<GeneratedContent> {
+  const args = { companyId, labels: [item], baseUrl: getMESUrl(), dpi };
+  return format === "pdf"
+    ? pdfContent(await renderPartialIdTagLabels(client, { ...args, format }))
+    : {
+        content: await renderPartialIdTagLabels(client, { ...args, format }),
+        contentType: "zpl"
+      };
 }
 
 /**
