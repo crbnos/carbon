@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { $ } from "execa";
 
 import { client } from "./client";
+import { isGovCloudPaused } from "./govcloud";
 import { queuePermissionCacheFlush } from "./inngest";
 import type { LedgerDatabase, SupavisorConfig } from "./one-off-scripts";
 import {
@@ -53,6 +54,7 @@ export type Workspace = {
   slug: string;
   active: boolean;
   seeded: boolean;
+  aws: boolean;
   connection_string: string | null;
   database_connection_pooler_url: string | null;
   database_url: string | null;
@@ -226,6 +228,12 @@ async function migrate(): Promise<void> {
   await $`cp -r ../packages/database/src .`;
 
   for await (const workspace of workspaces as Workspace[]) {
+    if (isGovCloudPaused(workspace, process.env.GOVCLOUD_DEPLOYS)) {
+      console.log(
+        `⏭️  Skipping ${workspace.id}: GovCloud deploys are paused (GOVCLOUD_DEPLOYS is not "true")`
+      );
+      continue;
+    }
     try {
       console.log(`✅ 🥚 Migrating ${workspace.id}`);
       const {

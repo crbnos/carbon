@@ -359,8 +359,7 @@ function buildMcpServer<Ctx extends McpContext>(
           args && typeof args === "object" ? Object.keys(args) : typeof args
       });
 
-      // The HTTP API accepts and drops a field an operation does not take;
-      // an agent reads that success as "saved", so MCP names the field.
+      // Name unknown arguments before dispatch so the agent can correct the call.
       const meta = operationsByName.get(name);
       // A full-set list read takes `limit` / `offset` here, not in its input:
       // they page the response below, as describe_tool tells the caller.

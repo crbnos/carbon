@@ -16,6 +16,14 @@ const log = getLogger("query", "realtime-channel");
 // is live and still receiving, and reconnecting it only reloads the page.
 const RECONNECT_AFTER_HIDDEN_MS = 5 * 60_000;
 
+// How long a channel that failed to join, or that the server closed, waits
+// before it joins again: quick after a blip, polite when it keeps failing.
+const REJOIN_AFTER_MS = [1_000, 2_000, 5_000, 10_000, 30_000, 60_000];
+
+// The channels being left. Leaving closes a channel, and that close must not
+// read as the server closing it.
+const leaving = new WeakSet<RealtimeChannel>();
+
 // One "Realtime disconnected" toast however many channels are down: they share
 // its id, and it goes when the last channel that is down reconnects or unmounts.
 const DISCONNECTED_TOAST_ID = "realtime-disconnected";
@@ -67,11 +75,15 @@ interface UseRealtimeChannelOptions<TDeps extends any[]> {
    */
   private?: boolean;
   /**
-   * Called on each successful join. `isReconnect` is true after the first: no
-   * message is replayed, so the caller catches up on what it missed.
+   * Called on each successful join. `isReconnect` is true after the first,
+   * including a join after the server closed the channel: no message is
+   * replayed, so the caller catches up on what it missed.
    */
   onSubscribed?: (isReconnect: boolean) => void;
-  /** When true, CHANNEL_ERROR / TIMED_OUT open a toast. Defaults to true in dev, false in prod. */
+  /**
+   * When true, a failed join (CHANNEL_ERROR, TIMED_OUT) opens a toast.
+   * Defaults to true in dev, false in prod. It is logged either way.
+   */
   notifyOnSubscribeError?: boolean;
 }
 
@@ -105,6 +117,9 @@ export const useRealtimeChannel = <TDeps extends any[]>(
 
   useEffect(() => {
     if (!carbon) return;
+    // Set when this run is cleaned up: a status arriving later is for a
+    // channel this run no longer owns, and must not start another join.
+    let stopped = false;
 
     // Define teardown inline - NOT in dependency array
     const teardown = async () => {
@@ -114,6 +129,8 @@ export const useRealtimeChannel = <TDeps extends any[]>(
       if (!channel) return;
 
       isTearingDownRef.current = true;
+      // Leaving closes the channel; that close is not the server's.
+      leaving.add(channel);
       try {
         // Add timeout to prevent hanging indefinitely
         await Promise.race([
@@ -125,9 +142,25 @@ export const useRealtimeChannel = <TDeps extends any[]>(
       } catch (error) {
         log.error("Error removing channel", { topic, error });
       } finally {
-        channelRef.current = null;
+        // A join that started while this one was leaving keeps its channel.
+        if (channelRef.current === channel) channelRef.current = null;
         isTearingDownRef.current = false;
       }
+    };
+
+    /** Join again after a backoff. Returns the wait, for the log. */
+    const joinLater = () => {
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+      const delay =
+        REJOIN_AFTER_MS[
+          Math.min(retryCountRef.current, REJOIN_AFTER_MS.length - 1)
+        ]!;
+      retryCountRef.current++;
+      retryTimerRef.current = setTimeout(() => {
+        retryTimerRef.current = null;
+        void doSubscribeRef.current();
+      }, delay);
+      return delay;
     };
 
     if (!isRealtimeAuthSet || !enabled) {
@@ -156,11 +189,26 @@ export const useRealtimeChannel = <TDeps extends any[]>(
           dependencies as TDeps
         );
         channelRef.current = configuredChannel;
+        // The server says why it closes a channel ("Too many messages per
+        // second", an expired token) in a system message just before.
+        let closedBecause: string | undefined;
+        configuredChannel.on("system", {}, (payload) => {
+          if (payload?.status === "error") closedBecause = payload.message;
+        });
 
         const onStatus = async (
           status: `${REALTIME_SUBSCRIBE_STATES}`,
           err?: Error
         ) => {
+          // A channel this hook left, replaced, or no longer runs for.
+          if (
+            stopped ||
+            leaving.has(configuredChannel) ||
+            channelRef.current !== configuredChannel
+          ) {
+            return;
+          }
+
           if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) {
             retryCountRef.current = 0;
             onSubscribedRef.current?.(hasSubscribedRef.current);
@@ -169,42 +217,37 @@ export const useRealtimeChannel = <TDeps extends any[]>(
             return;
           }
 
-          const isRetriableError =
-            status === REALTIME_SUBSCRIBE_STATES.CHANNEL_ERROR ||
-            status === REALTIME_SUBSCRIBE_STATES.TIMED_OUT;
-
-          if (
-            isRetriableError &&
-            notifyOnSubscribeError &&
-            !isSilentReconnectRef.current
-          ) {
-            // A calm "reconnecting" indicator rather than a red toast; the
-            // underlying error is only logged.
-            if (err) {
-              log.warning("Realtime subscribe error", {
-                topic,
-                status,
-                error: formatSubscribeErr(err)
-              });
-            }
+          // A calm "reconnecting" indicator rather than a red toast.
+          if (notifyOnSubscribeError && !isSilentReconnectRef.current) {
             showDisconnected(toastKeyRef.current);
           }
 
-          if (isRetriableError) {
-            await teardown();
-            // Exponential backoff: 1s, 2s, 5s, 10s, 30s, 60s max — faster
-            // recovery on transient blips, still polite at steady state.
-            const schedule = [1_000, 2_000, 5_000, 10_000, 30_000, 60_000];
-            const delay =
-              schedule[Math.min(retryCountRef.current, schedule.length - 1)]!;
-            retryCountRef.current++;
-            retryTimerRef.current = setTimeout(() => {
-              retryTimerRef.current = null;
-              void doSubscribeRef.current();
-            }, delay);
-          } else if (status === REALTIME_SUBSCRIBE_STATES.CLOSED) {
-            await teardown();
+          if (status === REALTIME_SUBSCRIBE_STATES.CLOSED) {
+            // Phoenix never rejoins a channel the server closed, and the
+            // client has already dropped it. Until it joins again its
+            // messages are lost; the join after counts as a reconnect, so the
+            // listeners catch up.
+            channelRef.current = null;
+            log.warning(
+              "Realtime channel closed by the server; joining again",
+              {
+                topic,
+                reason: closedBecause ?? "none given",
+                retryInMs: joinLater()
+              }
+            );
+            return;
           }
+
+          // CHANNEL_ERROR or TIMED_OUT.
+          await teardown();
+          if (stopped) return;
+          log.warning("Realtime channel did not join; trying again", {
+            topic,
+            status,
+            error: formatSubscribeErr(err),
+            retryInMs: joinLater()
+          });
         };
         configuredChannel.subscribe(
           (status, err) => void onStatus(status, err)
@@ -265,6 +308,7 @@ export const useRealtimeChannel = <TDeps extends any[]>(
 
     // Cleanup on unmount or dependency change
     return () => {
+      stopped = true;
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("online", handleOnline);
       if (retryTimerRef.current) {

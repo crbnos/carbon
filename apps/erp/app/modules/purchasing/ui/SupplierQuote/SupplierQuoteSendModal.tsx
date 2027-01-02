@@ -21,9 +21,12 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { FetcherWithComponents } from "react-router";
-import { Recipients, SupplierContact } from "~/components/Form";
+import { Recipients, SupplierContact, TextArea } from "~/components/Form";
 import { useIntegrations } from "~/hooks/useIntegrations";
-import { supplierQuoteFinalizeValidator } from "~/modules/purchasing/purchasing.models";
+import {
+  DEFAULT_SUPPLIER_QUOTE_MESSAGE,
+  supplierQuoteFinalizeValidator
+} from "~/modules/purchasing/purchasing.models";
 import type {
   SupplierQuote,
   SupplierQuoteLine
@@ -123,6 +126,7 @@ const SupplierQuoteSendBody = ({
       defaultValues={{
         notification: notificationType as "Email" | "Share",
         supplierContact: quote?.supplierContactId ?? undefined,
+        message: DEFAULT_SUPPLIER_QUOTE_MESSAGE,
         cc: defaultCc
       }}
       fetcher={fetcher}
@@ -172,6 +176,9 @@ const SupplierQuoteSendBody = ({
               />
             }
           />
+          <div className="w-full" hidden={notificationType !== "Email"}>
+            <TextArea name="message" label={t`Email message`} rows={4} />
+          </div>
           {notificationType === "Email" && (
             <SupplierFilesPicker
               lines={lines}

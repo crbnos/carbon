@@ -6,8 +6,30 @@ import { getTestId } from "@carbon/testing";
 import { createUi, expect, unique } from "@carbon/testing/helpers";
 import { formatDate } from "@carbon/utils/date";
 import { parseDate } from "@internationalized/date";
+import type { Page } from "@playwright/test";
 import { inDays, thisMonthStart } from "../records/made-up.ts";
 import { test } from "../test.ts";
+
+/** Sets Date Issued on the open draft, as the finance user does. */
+async function setDateIssued(page: Page, date: string, fromDate: string) {
+  const issuedField = page.getByTestId(getTestId("field", "dateIssued"));
+  await issuedField.getByRole("button").click();
+  if (date.slice(0, 7) !== fromDate.slice(0, 7)) {
+    await page
+      .getByRole("button", {
+        name: date > fromDate ? "Next" : "Previous",
+        exact: true
+      })
+      .click();
+  }
+  await page
+    .getByRole("grid")
+    .getByText(String(parseDate(date).day), { exact: true })
+    .filter({ visible: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await expect(issuedField.getByRole("button")).toHaveText(formatDate(date));
+}
 
 test("posting an order invoice defaults to its draft issue date, previews its due date and books revenue on that day", async ({
   carbon,
@@ -25,28 +47,8 @@ test("posting an order invoice defaults to its draft issue date, previews its du
   await order.confirm();
   const invoice = await order.invoice();
 
-  // Set Date Issued on the draft, as the finance user does.
-  const issuedField = page.getByTestId(getTestId("field", "dateIssued"));
-  async function setDateIssued(date: string, fromDate: string) {
-    await issuedField.getByRole("button").click();
-    if (date.slice(0, 7) !== fromDate.slice(0, 7)) {
-      await page
-        .getByRole("button", {
-          name: date > fromDate ? "Next" : "Previous",
-          exact: true
-        })
-        .click();
-    }
-    await page
-      .getByRole("grid")
-      .getByText(String(parseDate(date).day), { exact: true })
-      .filter({ visible: true })
-      .click();
-    await page.keyboard.press("Escape");
-    await expect(issuedField.getByRole("button")).toHaveText(formatDate(date));
-  }
   const dialog = carbon.ui.dialog("salesInvoice.post");
-  await setDateIssued(tomorrow, today);
+  await setDateIssued(page, tomorrow, today);
   await carbon.ui.action("salesInvoice.post").tap();
   await dialog.shows({ postingDate: today });
   await dialog.sees("Invoice Date", "Due Date", inDays(30));
@@ -61,7 +63,7 @@ test("posting an order invoice defaults to its draft issue date, previews its du
   await expect(post).toBeDisabled();
   await dialog.press("Cancel");
 
-  await setDateIssued(invoiceDate, tomorrow);
+  await setDateIssued(page, invoiceDate, tomorrow);
   await carbon.ui.action("salesInvoice.post").tap();
   await dialog.shows({ postingDate: invoiceDate });
   await dialog.sees("Invoice Date", "Due Date", dueDate);
@@ -83,6 +85,42 @@ test("posting an order invoice defaults to its draft issue date, previews its du
     { "1110": { debit: 100 }, "4010": { credit: 100 } },
     invoiceDate
   );
+});
+
+test("a post dialog opened while the draft's new date still loads waits for it, then takes it", async ({
+  carbon,
+  page
+}) => {
+  const today = inDays(0);
+  const yesterday = inDays(-1);
+  const customer = await carbon.customer.create();
+  const { name: service } = await carbon.service.create();
+  const invoice = await carbon.salesInvoice.create({ customer });
+  await invoice.addLine({ service, quantity: 1, unitPrice: 100 });
+  const dialog = carbon.ui.dialog("salesInvoice.post");
+  const post = dialog.named("Post Invoice");
+
+  // Hold the page's reload after the save, as a slow machine does.
+  const releaseReload = Promise.withResolvers<void>();
+  await page.route(
+    (url) => url.pathname === `/x/sales-invoice/${invoice.id}/details.data`,
+    async (route) => {
+      await releaseReload.promise;
+      await route.continue();
+    }
+  );
+  try {
+    await setDateIssued(page, yesterday, today);
+    // Not `tap`, which waits for the reload as a person does not.
+    await page.getByTestId(getTestId("action", "salesInvoice.post")).click();
+    // Post is also disabled while its preview loads, so one look at it proves
+    // nothing: a click waits for it to be enabled, and it must not be.
+    await expect(post.click({ timeout: 3000 })).rejects.toThrow(/not enabled/);
+  } finally {
+    releaseReload.resolve();
+  }
+
+  await dialog.shows({ postingDate: yesterday });
 });
 
 test("a payment term changed after preview requires a fresh due date and a second confirmation", async ({
@@ -118,11 +156,13 @@ test("a payment term changed after preview requires a fresh due date and a secon
   // Run the term edit after the browser has submitted its confirmation and
   // before the server receives it. A background refetch may otherwise show
   // the new due date before the click, which is already safe to confirm.
+  let submitted = false;
   await page.route(
     (url) =>
       url.pathname.replace(/\.data$/, "") ===
       `/x/sales-invoice/${invoice.id}/post`,
     async (route) => {
+      submitted = true;
       try {
         await terms.fill("daysDue", 0);
         await terms.press("Save", { saves: true });
@@ -146,7 +186,12 @@ test("a payment term changed after preview requires a fresh due date and a secon
   try {
     await Promise.all([
       page.waitForRequest((request) => isRefresh(new URL(request.url()))),
-      post.click()
+      // The line just added reloads the page, and Post is disabled while its
+      // preview reloads with it: a click that lands then does nothing.
+      expect(async () => {
+        if (!submitted) await post.click({ timeout: 1000 });
+        expect(submitted).toBe(true);
+      }).toPass({ timeout: 15_000 })
     ]);
     await expect(post).toBeDisabled();
   } finally {

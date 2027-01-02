@@ -60,6 +60,7 @@ import {
   normalizePosition
 } from "@carbon/database/contract-position";
 import { isCostLayer } from "@carbon/database/cost-relief";
+import { classify } from "@carbon/database/database-error";
 import {
   loadDepositScope,
   loadPurchaseInvoiceDocumentIds,
@@ -1477,6 +1478,7 @@ export async function updatePurchaseInvoice(
     invoiceSupplierLocationId?: string | null;
     dateIssued?: string | null;
     dateDue?: string | null;
+    datePaid?: string | null;
     exchangeRate?: number;
     exchangeRateUpdatedAt?: string;
     customFields?: NonNullable<Json>;
@@ -4314,6 +4316,34 @@ export async function getAvailableOnAccountCredit(
   }
 }
 
+const DRAFT_EDIT_MESSAGES = {
+  payment: "Only draft payments can be edited",
+  memo: "Only draft memos can be edited"
+};
+
+// A post can acquire the row first. Keep the missing-row response when
+// the record is gone.
+async function checkDraftEditResult<T>(
+  client: SupabaseClient<Database>,
+  table: keyof typeof DRAFT_EDIT_MESSAGES,
+  id: string,
+  companyId: string,
+  result: { data: T | null; error: PostgrestError | null }
+) {
+  if (classify(result.error)?.kind !== "notFound") return result;
+  const current = await client
+    .from(table)
+    .select("status")
+    .eq("id", id)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (current.error) return { data: null, error: current.error };
+  if (current.data && current.data.status !== "Draft") {
+    throw new RuleError({ message: DRAFT_EDIT_MESSAGES[table] });
+  }
+  return result;
+}
+
 export async function upsertPayment(
   client: SupabaseClient<Database>,
   payment:
@@ -4323,12 +4353,18 @@ export async function upsertPayment(
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (Omit<z.infer<typeof paymentValidator>, "id" | "exchangeRate"> & {
+    | (Omit<
+        z.infer<typeof paymentValidator>,
+        "id" | "exchangeRate" | "customerContractId" | "purchaseOrderId"
+      > & {
         exchangeRate?: number;
+        customerContractId?: string | null;
+        purchaseOrderId?: string | null;
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
-      })
+      }),
+  options?: { draftOnly: true; companyId: string }
 ) {
   if ("createdBy" in payment) {
     return client
@@ -4348,7 +4384,37 @@ export async function upsertPayment(
       .select("id, paymentId")
       .single();
   }
-  return client
+  if (options?.draftOnly) {
+    const { companyId } = options;
+    const existing = await getPayment(client, payment.id, companyId);
+    if (existing.error) return { data: null, error: existing.error };
+    const saved = existing.data;
+    if (saved.status !== "Draft") {
+      throw new RuleError({ message: DRAFT_EDIT_MESSAGES.payment });
+    }
+
+    // A Payments editor can keep the saved deposit without View on its document.
+    const sameParty =
+      (payment.customerId ?? null) === saved.customerId &&
+      (payment.supplierId ?? null) === saved.supplierId &&
+      (payment.employeeId ?? null) === saved.employeeId;
+    const sameDocument =
+      (payment.salesOrderId ?? null) === saved.salesOrderId &&
+      (payment.rentalAgreementId ?? null) === saved.rentalAgreementId &&
+      (payment.customerContractId ?? null) === saved.customerContractId &&
+      (payment.purchaseOrderId ?? null) === saved.purchaseOrderId;
+    if (!sameParty || !sameDocument) {
+      const depositError = await checkDepositDocument(
+        client,
+        companyId,
+        payment,
+        saved
+      );
+      if (depositError) throw new ValidationError({ message: depositError });
+    }
+  }
+
+  const query = client
     .from("payment")
     .update({
       ...sanitize(payment),
@@ -4365,9 +4431,20 @@ export async function upsertPayment(
       // rejects the update.
       employeeId: payment.employeeId ?? null
     })
-    .eq("id", payment.id)
-    .select("id, paymentId")
-    .single();
+    .eq("id", payment.id);
+  if (options?.draftOnly) {
+    query.eq("companyId", options.companyId).eq("status", "Draft");
+  }
+  const updated = await query.select("id, paymentId").single();
+  return options?.draftOnly
+    ? checkDraftEditResult(
+        client,
+        "payment",
+        payment.id,
+        options.companyId,
+        updated
+      )
+    : updated;
 }
 
 /** RLS DELETE policy on payment restricts to status='Draft'. */
@@ -5485,7 +5562,8 @@ export async function upsertMemo(
         companyGroupId: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
-      })
+      }),
+  options?: { draftOnly: true }
 ): Promise<{
   data: { id: string; memoId: string } | null;
   error: import("@supabase/supabase-js").PostgrestError | null;
@@ -5498,11 +5576,14 @@ export async function upsertMemo(
   if (!("createdBy" in memo)) {
     const existing = await client
       .from("memo")
-      .select("amount, taxAmount, taxCodeId")
+      .select("amount, taxAmount, taxCodeId, status")
       .eq("id", memo.id)
       .eq("companyId", memo.companyId)
       .single();
     if (existing.error) return { data: null, error: existing.error };
+    if (options?.draftOnly && existing.data.status !== "Draft") {
+      throw new RuleError({ message: DRAFT_EDIT_MESSAGES.memo });
+    }
     stored = {
       amount: Number(existing.data.amount ?? 0),
       taxAmount: Number(existing.data.taxAmount ?? 0),
@@ -5538,13 +5619,16 @@ export async function upsertMemo(
       .single();
   }
   const { companyId, ...update } = values;
-  return client
+  const query = client
     .from("memo")
     .update(sanitize(update))
     .eq("id", update.id)
-    .eq("companyId", companyId)
-    .select("id, memoId")
-    .single();
+    .eq("companyId", companyId);
+  if (options?.draftOnly) query.eq("status", "Draft");
+  const updated = await query.select("id, memoId").single();
+  return options?.draftOnly
+    ? checkDraftEditResult(client, "memo", update.id, companyId, updated)
+    : updated;
 }
 
 /**
@@ -11153,8 +11237,7 @@ export async function postSalesInvoice(
               (salesOrderLine.quantityInvoiced ?? 0) + invoiceLine.quantity;
 
             const invoicedComplete =
-              newQuantityInvoiced >=
-              (salesOrderLine.quantityToInvoice ?? salesOrderLine.saleQuantity);
+              newQuantityInvoiced >= salesOrderLine.saleQuantity;
 
             return {
               ...acc,

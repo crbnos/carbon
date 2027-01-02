@@ -6,10 +6,13 @@ import { faker } from "@faker-js/faker/locale/en";
 import {
   type BrowserContext,
   type Dialog,
+  type Page,
   type Request,
   type Response,
-  test as base
+  test as base,
+  type WebSocket
 } from "@playwright/test";
+import { describeRealtimeFrame } from "./realtime-frames.ts";
 import { type App, createApp, createUi, type Ui } from "./ui.ts";
 
 export { expect } from "@playwright/test";
@@ -85,12 +88,33 @@ export const test = base.extend<
   // What the test's page asked for, attached as "network" when the test
   // fails: the trace records no network without its DOM snapshots, which the
   // suite leaves out (`tests/e2e/playwright.config.ts`). A request with no
-  // answer yet is one a wait that ran out may have waited for. Set up after
-  // `page`, so it is read before the page closes and ends what is in flight.
+  // answer yet is one a wait that ran out may have waited for. Realtime's
+  // frames are there too (`describeRealtimeFrame`): a picker that misses a
+  // row shows whether its channel joined, closed, or got the broadcast. Set up
+  // after `page`, so it is read before the page closes and ends what is in
+  // flight.
   network: [
     async ({ page }, use, testInfo) => {
       const context = page.context();
       const start = performance.now();
+      const frames: { at: number; line: string }[] = [];
+      const note = (line: string | undefined) => {
+        if (line) frames.push({ at: performance.now(), line });
+      };
+      const onSocket = (socket: WebSocket) => {
+        if (!/\/realtime\/v1\//.test(socket.url())) return;
+        note("socket opened");
+        socket.on("framesent", ({ payload }) =>
+          note(describeRealtimeFrame(payload, "sent"))
+        );
+        socket.on("framereceived", ({ payload }) =>
+          note(describeRealtimeFrame(payload, "received"))
+        );
+        socket.on("close", () => note("socket closed"));
+      };
+      const onPage = (opened: Page) => opened.on("websocket", onSocket);
+      for (const open of context.pages()) onPage(open);
+      context.on("page", onPage);
       type Sent = {
         at: number;
         ended?: number;
@@ -120,18 +144,28 @@ export const test = base.extend<
       context.off("response", onResponse);
       context.off("requestfinished", onEnd);
       context.off("requestfailed", onEnd);
+      context.off("page", onPage);
+      for (const open of context.pages()) open.off("websocket", onSocket);
       if (testInfo.status === testInfo.expectedStatus) return;
-      const lines = [...sent].map(([request, entry]) => {
-        const at = ((entry.at - start) / 1000).toFixed(3);
+      const seconds = (at: number) => ((at - start) / 1000).toFixed(3);
+      const requests = [...sent].map(([request, entry]) => {
         const took =
           entry.ended === undefined
             ? "no answer yet"
             : `${Math.round(entry.ended - entry.at)} ms`;
         const outcome = entry.failure ?? entry.status ?? "";
-        return `${at} s  ${request.method()} ${outcome}  ${took}  ${request.url()}`;
+        return {
+          at: entry.at,
+          line: `${seconds(entry.at)} s  ${request.method()} ${outcome}  ${took}  ${request.url()}`
+        };
       });
+      const realtime = frames.map(({ at, line }) => ({
+        at,
+        line: `${seconds(at)} s  WS ${line}`
+      }));
+      const lines = [...requests, ...realtime].sort((a, b) => a.at - b.at);
       await testInfo.attach("network", {
-        body: lines.join("\n"),
+        body: lines.map(({ line }) => line).join("\n"),
         contentType: "text/plain"
       });
     },

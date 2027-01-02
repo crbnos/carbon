@@ -866,6 +866,22 @@ export type SalesOrderLineSpec = {
   log?: string;
   /** The line's description (a contract line item, a CLIN). Omitted = the item's name. */
   description?: string;
+  /**
+   * Splits the line into `deliveries` order lines, as the app's delivery
+   * schedule does: one `salesOrderDeliverySchedule` row, the first delivery on
+   * `promisedDateOffset` (required) and the next at `frequency`, the quantity
+   * split in whole units (the first rows carry the remainder), every row at
+   * `unitPrice`. `ref` names the first delivery; `sortOrder` counts up from it.
+   */
+  deliverySchedule?: SalesOrderDeliveryScheduleSpec;
+};
+
+export type DeliveryScheduleFrequency =
+  Database["public"]["Enums"]["deliveryScheduleFrequency"];
+
+export type SalesOrderDeliveryScheduleSpec = {
+  frequency: DeliveryScheduleFrequency;
+  deliveries: number;
 };
 
 export type SalesOrderSpec = {

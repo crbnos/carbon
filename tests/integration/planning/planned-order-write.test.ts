@@ -89,7 +89,10 @@ test("a run updates, deletes and inserts Planned orders, and leaves a Firm one",
   db
 }) =>
   plannedRun(db, async (f, { write }) => {
-    await f.db.transaction().execute(write);
+    const { counts } = await f.db.transaction().execute(write);
+    // the fixture: one kept order updated, one unmatched deleted, one split
+    // inserted
+    expect(counts).toEqual({ created: 1, updated: 1, deleted: 1 });
 
     const stored = await f.db
       .selectFrom("plannedOrder")
@@ -115,6 +118,73 @@ test("a run updates, deletes and inserts Planned orders, and leaves a Firm one",
         status: "Planned",
         quantity: 4,
         splitIndex: 3
+      }
+    ]);
+  }));
+
+// What the run log keeps of the write (`planningRunChange`): a deleted order
+// is gone from `plannedOrder`, so its row here is the only record of it.
+test("a run reports each order it wrote: the old values of an update, a deleted order's values and a new order's id", ({
+  db
+}) =>
+  plannedRun(db, async (f, { write }) => {
+    const { changes } = await f.db.transaction().execute(write);
+
+    const inserted = await f.db
+      .selectFrom("plannedOrder")
+      .select("id")
+      .where("companyId", "=", f.companyId)
+      .where("splitIndex", "=", 3)
+      .executeTakeFirstOrThrow();
+    const order = {
+      itemId: f.partId,
+      locationId: f.locationId,
+      planningSegmentId: "",
+      orderType: "Make",
+      supplierId: null
+    };
+    expect(changes).toEqual([
+      {
+        ...order,
+        change: "Deleted",
+        plannedOrderId: `${f.prefix}-planned-unmatched`,
+        quantity: 10,
+        scrapQuantity: 0,
+        dueDate: "2289-01-05",
+        releaseDate: "2289-01-01",
+        previousQuantity: null,
+        previousScrapQuantity: null,
+        previousDueDate: null,
+        previousReleaseDate: null,
+        previousSupplierId: null
+      },
+      {
+        ...order,
+        change: "Updated",
+        plannedOrderId: `${f.prefix}-planned-kept`,
+        quantity: 15,
+        scrapQuantity: 0,
+        dueDate: "2289-01-08",
+        releaseDate: "2289-01-01",
+        previousQuantity: 10,
+        previousScrapQuantity: 0,
+        previousDueDate: "2289-01-05",
+        previousReleaseDate: "2289-01-01",
+        previousSupplierId: null
+      },
+      {
+        ...order,
+        change: "Created",
+        plannedOrderId: inserted.id,
+        quantity: 4,
+        scrapQuantity: 0,
+        dueDate: "2289-01-08",
+        releaseDate: "2289-01-01",
+        previousQuantity: null,
+        previousScrapQuantity: null,
+        previousDueDate: null,
+        previousReleaseDate: null,
+        previousSupplierId: null
       }
     ]);
   }));

@@ -469,17 +469,30 @@ export const RELEASED_ORDERS: SalesOpportunitySpec[] = [
       assignee: "self",
       status: "To Ship and Invoice",
       orderDateOffset: -8,
-      lines: STAGGERED_DELIVERIES.map((delivery) => ({
-        ref: `soline:toshipinvoice:${delivery.key}`,
-        // The tier appends the resolved promised date — it only exists at apply time.
-        log: `  delivery ${delivery.key}`,
-        item: "MCH-SPACER-KIT",
-        saleQuantity: 60,
-        unitPrice: 105,
-        status: "Ordered",
-        promisedDateOffset: delivery.promisedDateOffset,
-        sortOrder: delivery.sortOrder
-      }))
+      lines: [
+        ...STAGGERED_DELIVERIES.map((delivery) => ({
+          ref: `soline:toshipinvoice:${delivery.key}`,
+          // The tier appends the resolved promised date — it only exists at apply time.
+          log: `  delivery ${delivery.key}`,
+          item: "MCH-SPACER-KIT",
+          saleQuantity: 60,
+          unitPrice: 105,
+          status: "Ordered",
+          promisedDateOffset: delivery.promisedDateOffset,
+          sortOrder: delivery.sortOrder
+        })),
+        // A weekly delivery schedule: one line split into four dated deliveries.
+        {
+          ref: "soline:toshipinvoice:weekly",
+          item: "MCH-END-CAP",
+          saleQuantity: 40,
+          unitPrice: 232,
+          status: "Ordered",
+          promisedDateOffset: 14,
+          sortOrder: 4,
+          deliverySchedule: { frequency: "Week", deliveries: 4 }
+        }
+      ]
     }
   },
 

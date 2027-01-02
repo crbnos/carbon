@@ -891,7 +891,7 @@ export async function acceptInvite(
   serviceRole: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   code: string,
-  email?: string,
+  email: string,
   request?: Request
 ) {
   const invite = await serviceRole
@@ -915,11 +915,9 @@ export async function acceptInvite(
   }
 
   // GoTrue stores auth emails lower-cased, while an invite keeps the address
-  // as it was typed, so compare the normalized forms.
-  if (
-    email &&
-    invite.data.email.trim().toLowerCase() !== email.trim().toLowerCase()
-  ) {
+  // as it was typed, so compare the normalized forms. The caller has signed
+  // in as `email`: an invite code alone is not proof of the invited address.
+  if (invite.data.email.trim().toLowerCase() !== email.trim().toLowerCase()) {
     return {
       data: null,
       error: {

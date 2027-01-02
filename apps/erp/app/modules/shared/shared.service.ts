@@ -318,6 +318,11 @@ import {
   getSalesOrderCustomerDetails,
   getSalesOrderLines
 } from "~/modules/sales/sales.service";
+import {
+  isDeliveryAfterDueBy,
+  isOpenGoodsLine,
+  schedulableLineTypes
+} from "~/modules/sales/sales.utils";
 import { getCompany, withLogoUrls } from "~/modules/settings/settings.service";
 import type { CustomFieldsTableType } from "~/modules/settings/types";
 import { getUser, getUserDefaults } from "~/modules/users/users.service";
@@ -2613,6 +2618,28 @@ export async function getLocationTimeZone(
   const own = await getLocationOwnTimeZone(db, locationId, companyId);
   await redis.set(key, own ?? INHERIT, "EX", TTL_SECONDS);
   return own ?? getCompanyTimeZone(db, companyId);
+}
+
+/**
+ * The default "ship deliveries due by" date of a sales order with a delivery
+ * schedule: the last day of the current planning week, in the location's
+ * time zone (the company's when there is no location).
+ */
+export async function defaultDeliveryDueBy(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  locationId: string | null
+): Promise<string> {
+  const timeZone = locationId
+    ? await getLocationTimeZone(db, locationId, companyId)
+    : await getCompanyTimeZone(db, companyId);
+  const today = datetime.today(timeZone);
+  return startOfPlanningWeek(
+    today,
+    await getPlanningWeekStartDay(db, companyId)
+  )
+    .add({ days: 6 })
+    .toString();
 }
 
 /** Drop the cached company timezone — call after writing `company.timezone`. */
@@ -11653,7 +11680,9 @@ export async function convertDocument(
             remainingToInvoice
           );
 
-          if (quantityToInvoice > 0) {
+          // A line a contract bills is invoicedComplete with quantity left:
+          // no invoice bills it, so it adds no line and no subtotal.
+          if (quantityToInvoice > 0 && !line.invoicedComplete) {
             acc.push({
               ...line,
               quantityToInvoice
@@ -15868,13 +15897,7 @@ export async function createDocument(
           many(db, "salesOrderLine", {
             companyId,
             salesOrderId,
-            salesOrderLineType: [
-              "Part",
-              "Material",
-              "Tool",
-              "Fixture",
-              "Consumable"
-            ],
+            salesOrderLineType: [...schedulableLineTypes],
             locationId
           }),
         () =>
@@ -15911,6 +15934,35 @@ export async function createDocument(
       if (!salesOrder.data)
         throw new NotFoundError({ message: "Sales order not found" });
       if (salesOrderLines.error) throw new Error(salesOrderLines.error.message);
+
+      // A delivery schedule splits the order into dated lines; the shipment
+      // holds only the deliveries due by `dueBy`.
+      const hasSchedule = salesOrderLines.data.some(
+        (line) => line.deliveryScheduleId
+      );
+      const dueBy = hasSchedule
+        ? (payload.dueBy ??
+          (await defaultDeliveryDueBy(db, companyId, locationId)))
+        : null;
+      // A new shipment with nothing due would be empty: say when the next
+      // delivery is due instead. A rebuilt Draft shipment may end up empty.
+      if (dueBy !== null && !existingShipmentId) {
+        const open = salesOrderLines.data.filter(isOpenGoodsLine);
+        const later = open.filter((line) => isDeliveryAfterDueBy(line, dueBy));
+        const assetToShip = (fixedAssetSoLines.data ?? []).some(
+          (line) =>
+            !line.sentComplete &&
+            Number(line.saleQuantity ?? 0) > Number(line.quantitySent ?? 0)
+        );
+        if (open.length > 0 && later.length === open.length && !assetToShip) {
+          const next = later
+            .map((line) => line.promisedDate!.slice(0, 10))
+            .sort()[0];
+          throw new RuleError({
+            message: `No delivery is due by ${dueBy}. The next is due on ${next}.`
+          });
+        }
+      }
 
       const items = await many(
         db,
@@ -15965,6 +16017,45 @@ export async function createDocument(
       let warnings: string[] = [];
 
       await db.transaction().execute(async (trx) => {
+        // The lines were read before this transaction. A schedule change
+        // holds the order's row lock while it rewrites deliveries: wait for
+        // it, then refuse if the lines read are no longer what the order has.
+        await trx
+          .selectFrom("salesOrder")
+          .select("id")
+          .where("id", "=", salesOrderId)
+          .where("companyId", "=", companyId)
+          .forShare()
+          .execute();
+        const readLines = salesOrderLines.data;
+        const currentLines = await trx
+          .selectFrom("salesOrderLine")
+          .select(["id", "promisedDate", "saleQuantity"])
+          .where("salesOrderId", "=", salesOrderId)
+          .where("companyId", "=", companyId)
+          .where("salesOrderLineType", "in", [...schedulableLineTypes])
+          .where("locationId", "=", locationId)
+          .execute();
+        const currentById = new Map(currentLines.map((l) => [l.id, l]));
+        const changed =
+          currentLines.length !== readLines.length ||
+          readLines.some((line) => {
+            const current = currentById.get(line.id);
+            return (
+              !current ||
+              String(current.promisedDate ?? "").slice(0, 10) !==
+                String(line.promisedDate ?? "").slice(0, 10) ||
+              Number(current.saleQuantity ?? 0) !==
+                Number(line.saleQuantity ?? 0)
+            );
+          });
+        if (changed) {
+          throw new RuleError({
+            message:
+              "The order's lines changed while the shipment was made. Ship again."
+          });
+        }
+
         if (hasShipment) {
           // update existing shipment
           await trx
@@ -16033,7 +16124,8 @@ export async function createDocument(
               (line) =>
                 !!line.itemId &&
                 untrackedItemIds.has(line.itemId) &&
-                line.methodType !== "Make to Order"
+                line.methodType !== "Make to Order" &&
+                !isDeliveryAfterDueBy(line, dueBy)
             )
             .map((line) => ({
               itemId: line.itemId!,
@@ -16047,7 +16139,8 @@ export async function createDocument(
           if (
             !salesOrderLine.itemId ||
             !salesOrderLine.saleQuantity ||
-            salesOrderLine.salesOrderLineType === "Service"
+            salesOrderLine.salesOrderLineType === "Service" ||
+            isDeliveryAfterDueBy(salesOrderLine, dueBy)
           ) {
             continue;
           }

@@ -35,6 +35,7 @@ Applies when a loader, action, service function or building block reads or write
 - Catch Kysely errors with `try/catch`; it throws and rolls back.
 - Scope every Kysely statement by `companyId`, and by the parent document id whenever row ids come from the request. The route cannot check which rows the ids name. Scope a link table with no `companyId` through its parent with a subquery.
 - Write each logical change as one set-based statement (`UPDATE … FROM (VALUES …)`, `.in()`, a join), never a per-row `UPDATE` loop.
+- Build a statement with Kysely's query builder, so the compiler checks every table and column: `eb.or([eb.exists(selectFrom(…).whereRef(…)), …])` for "does any record name this row", `updateTable(…).from(values(rows, "v", types))` and `insertInto(…).expression(selectFrom(…).crossJoin(values(…)))` for set-based writes (`values` from `@carbon/database/client`; `writeDeliverySchedule` in `sales.service.ts` uses both). Use raw `sql` only for a part the builder cannot express, and say why in a comment.
 - Reorder rows with `updateSortOrder` (`apps/erp/app/modules/shared/shared.service.ts`) behind a thin per-table wrapper. Publish only the wrappers as service functions; fill `companyId` and `userId` from the context (`ctx.company.id`, `ctx.auditUserId`), never from the input.
 - In raw `sql`, reference a column with `sql.ref(column)`; Kysely's builder already quotes reserved names.
 - Order by createdAt only with a tiebreak (sortOrder, then id): rows one transaction inserts share NOW(), and an UPDATE moves a tied row to the end of the heap.

@@ -76,12 +76,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // what needs the order's or the invoice lines' values follows together, and
   // the originating quote waits for the opportunity.
   const serviceRole = getCarbonServiceRole();
-  const [salesOrder, lines, companySettings, invoiceLines] = await Promise.all([
-    api.sales.getSalesOrder({ salesOrderId: orderId }),
-    api.sales.getSalesOrderLines({ salesOrderId: orderId }),
-    getCompanySettings(serviceRole, companyId),
-    api.sales.getSalesOrderInvoiceLines({ salesOrderId: orderId })
-  ]);
+  const [salesOrder, lines, companySettings, invoiceLines, deliverySchedules] =
+    await Promise.all([
+      api.sales.getSalesOrder({ salesOrderId: orderId }),
+      api.sales.getSalesOrderLines({ salesOrderId: orderId }),
+      getCompanySettings(serviceRole, companyId),
+      api.sales.getSalesOrderInvoiceLines({ salesOrderId: orderId }),
+      api.sales.getSalesOrderDeliverySchedules({ salesOrderId: orderId })
+    ]);
 
   if (salesOrder.error) {
     throw redirect(
@@ -100,24 +102,32 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     )
   ) as string[];
 
-  const [opportunity, customer, invoices, payments, tax] = await Promise.all([
-    api.sales.getOpportunity({
-      opportunityId: salesOrder.data?.opportunityId ?? null
-    }),
-    salesOrder.data?.customerId
-      ? api.sales.getCustomer({ customerId: salesOrder.data.customerId })
-      : null,
-    invoiceIds.length > 0
-      ? api.sales.getSalesOrderInvoicesByIds({ invoiceIds })
-      : null,
-    invoiceIds.length > 0
-      ? api.sales.getSalesOrderInvoicePaymentsByIds({ invoiceIds })
-      : null,
-    resolveSalesDocumentTaxes(client, companyId, {
-      document: "salesOrder",
-      documentId: orderId
-    })
-  ]);
+  const hasDeliverySchedule = (lines.data ?? []).some(
+    (line) => line.deliveryScheduleId
+  );
+  const [opportunity, customer, invoices, payments, tax, shipDueBy] =
+    await Promise.all([
+      api.sales.getOpportunity({
+        opportunityId: salesOrder.data?.opportunityId ?? null
+      }),
+      salesOrder.data?.customerId
+        ? api.sales.getCustomer({ customerId: salesOrder.data.customerId })
+        : null,
+      invoiceIds.length > 0
+        ? api.sales.getSalesOrderInvoicesByIds({ invoiceIds })
+        : null,
+      invoiceIds.length > 0
+        ? api.sales.getSalesOrderInvoicePaymentsByIds({ invoiceIds })
+        : null,
+      resolveSalesDocumentTaxes(client, companyId, {
+        document: "salesOrder",
+        documentId: orderId
+      }),
+      // The default of the Ship dialog, shown only on an order with a schedule.
+      hasDeliverySchedule
+        ? api.sales.getSalesOrderShipDueBy({ salesOrderId: orderId })
+        : null
+    ]);
 
   if (opportunity.error) {
     throw new Error(
@@ -194,6 +204,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return {
     salesOrder: salesOrder.data,
     lines: lines.data ?? [],
+    deliverySchedules: deliverySchedules.data ?? [],
+    shipDueBy: shipDueBy?.data?.dueBy ?? null,
     files: api.sales
       .getOpportunityDocuments({ opportunityId: opportunity.data.id })
       .then(dataOrThrow),

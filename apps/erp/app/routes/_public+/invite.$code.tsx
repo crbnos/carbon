@@ -23,7 +23,7 @@ import { Ratelimit, redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { Heading as _Heading, Button, VStack } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
-import { redirect, redirectExternal } from "@carbon/utils/redirect";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { AnimatePresence, motion } from "motion/react";
 import { nanoid } from "nanoid";
@@ -60,7 +60,22 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     .eq("code", code)
     .single();
 
-  if (!invite.data || invite.data.acceptedAt || invite.data.revokedAt) {
+  if (!invite.data || invite.data.revokedAt) {
+    return { success: false, expired: false, company: null };
+  }
+
+  if (invite.data.acceptedAt) {
+    // Signing in proves the invited address, and /callback accepts a pending
+    // invite for a person with no company. Join answers by returning here
+    // after that acceptance, so continue into the company they joined.
+    const authSession = await getAuthSession(request);
+    if (
+      authSession &&
+      invite.data.email.trim().toLowerCase() ===
+        authSession.email.trim().toLowerCase()
+    ) {
+      throw redirect(path.to.api.link(invite.data.companyId));
+    }
     return { success: false, expired: false, company: null };
   }
 
@@ -92,16 +107,26 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const authSession = await getAuthSession(request);
 
+  // The invite code travels through the inviting company's mailbox and its
+  // backups, so holding it proves nothing about the invited address. Signing
+  // in does: the login page returns here, and /callback accepts the invite
+  // when the person belongs to no company yet.
+  if (!authSession) {
+    throw redirect(
+      `${path.to.login}?redirectTo=${encodeURIComponent(`/invite/${code}`)}`
+    );
+  }
+
   const accept = await acceptInvite(
     serviceRole,
     getDatabaseClient(),
     code,
-    authSession?.email,
+    authSession.email,
     request
   );
   if (accept.error) {
-    // Signed in as someone else: sign them out and reopen the invite, so
-    // accepting it signs in as the invited address.
+    // Signed in as someone else: sign them out and reopen the invite, so the
+    // invited address can sign in.
     if ("code" in accept.error && accept.error.code === "email_mismatch") {
       throw redirect(`/invite/${code}`, {
         headers: await clearAuthCookies(request)
@@ -118,43 +143,24 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   // `acceptInvite` already cleared the invitee's cached claims after its commit.
-  if (authSession) {
-    const { data: companyRecord } = await serviceRole
-      .from("company")
-      .select("companyGroupId")
-      .eq("id", accept.data.companyId)
-      .single();
+  const { data: companyRecord } = await serviceRole
+    .from("company")
+    .select("companyGroupId")
+    .eq("id", accept.data.companyId)
+    .single();
 
-    const sessionCookie = await updateCompanySession(
-      request,
-      accept.data.companyId,
-      companyRecord?.companyGroupId ?? ""
-    );
-    const companyIdCookie = setCompanyId(accept.data.companyId);
-    throw redirect(path.to.authenticatedRoot, {
-      headers: [
-        ["Set-Cookie", sessionCookie],
-        ["Set-Cookie", companyIdCookie]
-      ]
-    });
-  } else {
-    const magicLink = await serviceRole.auth.admin.generateLink({
-      type: "magiclink",
-      email: accept.data.email,
-      options: {
-        redirectTo: `${getAppUrl()}/callback?redirectTo=${encodeURIComponent(
-          path.to.api.link(accept.data.companyId)
-        )}`
-      }
-    });
-    const actionLink = magicLink.data?.properties?.action_link;
-    const init = {
-      headers: [["Set-Cookie", setCompanyId(accept.data.companyId)]]
-    } satisfies ResponseInit;
-    throw actionLink
-      ? redirectExternal(actionLink, init)
-      : redirect(path.to.root, init);
-  }
+  const sessionCookie = await updateCompanySession(
+    request,
+    accept.data.companyId,
+    companyRecord?.companyGroupId ?? ""
+  );
+  const companyIdCookie = setCompanyId(accept.data.companyId);
+  throw redirect(path.to.authenticatedRoot, {
+    headers: [
+      ["Set-Cookie", sessionCookie],
+      ["Set-Cookie", companyIdCookie]
+    ]
+  });
 }
 
 /**
