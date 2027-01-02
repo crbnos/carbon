@@ -21,7 +21,8 @@ export const handle: Handle = {
 
 const source = z.object({
   sourceDocument: zfd.text(z.enum(shipmentSourceDocumentType).optional()),
-  sourceDocumentId: zfd.text(z.string().optional())
+  sourceDocumentId: zfd.text(z.string().optional()),
+  dueBy: zfd.text(z.string().optional())
 });
 
 /** A failed create goes back to the document it started from. */

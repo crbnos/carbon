@@ -6,53 +6,18 @@ import { Permissions } from "@carbon/database/access";
 import { getSalesOrderLinePartNumber } from "@carbon/documents/utils";
 import {
   Button,
-  Count,
-  cn,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuIcon,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   HStack,
   IconButton,
-  Input,
-  InputGroup,
-  InputLeftElement,
-  MENU_ITEM_SHORTCUTS,
-  PrefetchLink,
-  Spinner,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   useDisclosure,
-  useMount,
   VStack
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
-import { formatDate } from "@carbon/utils/date";
 import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useLocale } from "@react-aria/i18n";
-import { Suspense, useState } from "react";
-import {
-  LuCalendarX,
-  LuChevronDown,
-  LuChevronRight,
-  LuCirclePlus,
-  LuEllipsisVertical,
-  LuSearch,
-  LuSettings2,
-  LuTrash,
-  LuTruck
-} from "react-icons/lu";
-import { Await, Link, useParams } from "react-router";
-import {
-  Empty,
-  Hyperlink,
-  ItemThumbnail,
-  MethodIcon,
-  MethodItemTypeIcon
-} from "~/components";
+import { useMemo, useState } from "react";
+import { LuCirclePlus, LuSettings2 } from "react-icons/lu";
+import { useParams } from "react-router";
+import { Empty, ItemThumbnail } from "~/components";
 import type { DragHandleBindings } from "~/components/LineReorder";
 import {
   ReorderableLineList,
@@ -60,80 +25,169 @@ import {
   ReorderEditBar,
   useLineOrderEditMode
 } from "~/components/LineReorder";
-import { LevelLine } from "~/components/TreeView";
-import {
-  useOptimisticLocation,
-  usePermissions,
-  useRealtime,
-  useRouteData,
-  useUser
-} from "~/hooks";
-import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import { Confirm } from "~/components/Modals";
+import { usePermissions, useRealtime, useRouteData, useUser } from "~/hooks";
+import { useResolved } from "~/hooks/useResolved";
 import { isSalesOrderLocked } from "~/modules/sales/sales.models";
+import type { ScheduledLineEntry } from "~/modules/sales/sales.utils";
+import { groupLinesBySchedule } from "~/modules/sales/sales.utils";
 import type {
   Customer,
   SalesOrder,
   SalesOrderLine,
   SalesOrderRelatedItems
 } from "~/modules/sales/types";
-import { itemType } from "~/modules/shared/shared.models";
-import type { ItemType } from "~/modules/shared/types";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
 import { useItems } from "~/stores/items";
-import { usePeople } from "~/stores/people";
 import { path } from "~/utils/path";
 import DeleteSalesOrderLine from "./DeleteSalesOrderLine";
+import type { SalesOrderDeliverySchedule } from "./DeliveryScheduleModal";
+import DeliveryScheduleModal from "./DeliveryScheduleModal";
+import {
+  DeliveryBranch,
+  DeliveryScheduleHeader
+} from "./SalesOrderDeliveryTree";
 import SalesOrderLineForm from "./SalesOrderLineForm";
+import type { SalesOrderLineItemSharedProps } from "./SalesOrderLineItem";
+import SalesOrderLineItem from "./SalesOrderLineItem";
+import type { SalesOrderLineRecords } from "./SalesOrderLineRelatedItems";
 
-// Define types for the related items
-type RelatedItem = {
-  id: string;
-  documentReadableId: string;
-  documentId?: string;
+type SalesOrderRouteData = {
+  salesOrder: SalesOrder;
+  lines: SalesOrderLine[];
+  deliverySchedules: SalesOrderDeliverySchedule[];
+  relatedItems: Promise<SalesOrderRelatedItems>;
+  customer: Customer;
+  resolvedTax: { taxCodeId: string | null; taxPercent: number } | null;
 };
 
-type RelatedItemNode = {
-  key: "jobs" | "shipments";
-  name: string;
-  module: string;
-  children: RelatedItem[];
-};
+/** The line the delivery dialog is for, and the schedule it reschedules. */
+type ScheduleTarget = { lineId: string; scheduleId: string | null };
 
-function getRelatedItems(
-  items: SalesOrderRelatedItems,
-  lineId: string
-): RelatedItemNode[] {
-  return [
-    {
-      key: "jobs",
-      name: "Jobs",
-      module: "production",
-      children:
-        items.jobs
-          ?.filter((job) => job.salesOrderLineId === lineId)
-          .map((job) => ({
-            id: job.id ?? "",
-            documentReadableId: job.jobId ?? "",
-            documentId: job.id ?? ""
-          })) ?? []
-    },
-    {
-      key: "shipments",
-      name: "Shipments",
-      module: "inventory",
-      children: items.shipments
-        .filter((shipment) =>
-          shipment.shipmentLine.some(
-            (line) => line.lineId === lineId && line.shippedQuantity > 0
-          )
-        )
-        .map((shipment) => ({
-          id: shipment.id ?? "",
-          documentReadableId: shipment.shipmentId ?? "",
-          documentId: shipment.id ?? ""
-        }))
+/**
+ * The order's lines as the explorer lists them, and the jobs and shipments
+ * naming each line.
+ */
+function useSalesOrderExplorerData(orderId: string) {
+  const salesOrderData = useRouteData<SalesOrderRouteData>(
+    path.to.salesOrder(orderId)
+  );
+  const relatedItems = useResolved<SalesOrderRelatedItems | null>(
+    salesOrderData?.relatedItems,
+    null,
+    orderId
+  );
+  // The one index of what names a line, by line id: a delivery row's marks
+  // and a line's related items both read it.
+  const recordsByLineId = useMemo(() => {
+    const records = new Map<string, SalesOrderLineRecords>();
+    const recordsOf = (lineId: string) => {
+      const found = records.get(lineId) ?? { jobs: [], shipments: [] };
+      records.set(lineId, found);
+      return found;
+    };
+    for (const job of relatedItems?.jobs ?? []) {
+      if (!job.salesOrderLineId) continue;
+      recordsOf(job.salesOrderLineId).jobs.push({
+        id: job.id,
+        jobId: job.jobId
+      });
     }
-  ];
+    for (const shipment of relatedItems?.shipments ?? []) {
+      for (const shipmentLine of shipment.shipmentLine ?? []) {
+        if (!shipmentLine.lineId) continue;
+        recordsOf(shipmentLine.lineId).shipments.push({
+          id: shipment.id,
+          shipmentId: shipment.shipmentId,
+          status: shipment.status,
+          shippedQuantity: shipmentLine.shippedQuantity
+        });
+      }
+    }
+    return records;
+  }, [relatedItems]);
+
+  const lines = salesOrderData?.lines ?? [];
+  const modelPaths = lines.map((d) => d.modelPath).filter(Boolean);
+  useRealtime(
+    "modelUpload",
+    modelPaths.length ? `modelPath=in.(${modelPaths.join(",")})` : undefined
+  );
+
+  return {
+    salesOrderData,
+    lines,
+    entries: groupLinesBySchedule(lines),
+    schedulesById: new Map(
+      (salesOrderData?.deliverySchedules ?? []).map((schedule) => [
+        schedule.id,
+        schedule
+      ])
+    ),
+    recordsByLineId,
+    isLoadingRecords: relatedItems === null
+  };
+}
+
+/** Schedules folded away by the user; every schedule starts open. */
+function useCollapsedSchedules() {
+  const [collapsedSchedules, setCollapsedSchedules] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const toggleSchedule = (scheduleId: string) =>
+    setCollapsedSchedules((current) => {
+      const next = new Set(current);
+      if (next.has(scheduleId)) next.delete(scheduleId);
+      else next.add(scheduleId);
+      return next;
+    });
+  return { collapsedSchedules, toggleSchedule };
+}
+
+/** The delivery dialog: which line it opens for, and which schedule. */
+function useScheduleTarget(
+  lines: SalesOrderLine[],
+  schedulesById: Map<string, SalesOrderDeliverySchedule>
+) {
+  const disclosure = useDisclosure();
+  const [scheduleTarget, setScheduleTarget] = useState<ScheduleTarget | null>(
+    null
+  );
+
+  const onSchedule = (line: SalesOrderLine) => {
+    setScheduleTarget({ lineId: line.id!, scheduleId: null });
+    disclosure.onOpen();
+  };
+
+  const onReschedule = (line: SalesOrderLine) => {
+    if (!line.deliveryScheduleId) return;
+    setScheduleTarget({
+      lineId: line.id!,
+      scheduleId: line.deliveryScheduleId
+    });
+    disclosure.onOpen();
+  };
+
+  const schedule = scheduleTarget?.scheduleId
+    ? schedulesById.get(scheduleTarget.scheduleId)
+    : undefined;
+  const scheduleLines = schedule
+    ? lines.filter((line) => line.deliveryScheduleId === schedule.id)
+    : undefined;
+  // A reschedule can replace the line the dialog was opened from; the
+  // schedule's other lines still name it.
+  const line = scheduleTarget
+    ? (lines.find((l) => l.id === scheduleTarget.lineId) ?? scheduleLines?.[0])
+    : undefined;
+
+  return {
+    disclosure,
+    onSchedule,
+    onReschedule,
+    schedule,
+    scheduleLines,
+    line
+  };
 }
 
 export default function SalesOrderExplorer() {
@@ -141,13 +195,17 @@ export default function SalesOrderExplorer() {
   const { defaults } = useUser();
   const { orderId } = useParams();
   if (!orderId) throw new Error("Could not find orderId");
-  const salesOrderData = useRouteData<{
-    salesOrder: SalesOrder;
-    lines: SalesOrderLine[];
-    customer: Customer;
-    resolvedTax: { taxCodeId: string | null; taxPercent: number } | null;
-  }>(path.to.salesOrder(orderId));
   const permissions = usePermissions();
+  const {
+    salesOrderData,
+    lines,
+    entries,
+    schedulesById,
+    recordsByLineId,
+    isLoadingRecords
+  } = useSalesOrderExplorerData(orderId);
+  const { collapsedSchedules, toggleSchedule } = useCollapsedSchedules();
+  const scheduleTarget = useScheduleTarget(lines, schedulesById);
 
   const salesOrderLineInitialValues = {
     salesOrderId: orderId,
@@ -174,29 +232,30 @@ export default function SalesOrderExplorer() {
   const newSalesOrderLineDisclosure = useDisclosure();
   const deleteLineDisclosure = useDisclosure();
   const [deleteLine, setDeleteLine] = useState<SalesOrderLine | null>(null);
+  const unscheduleDisclosure = useDisclosure();
+  const [unscheduleId, setUnscheduleId] = useState<string | null>(null);
   const isLocked = isSalesOrderLocked(salesOrderData?.salesOrder?.status);
   const isDisabled = isLocked
     ? true
     : salesOrderData?.salesOrder?.status !== "Draft";
 
-  const modelPaths = (salesOrderData?.lines ?? [])
-    .map((d) => d.modelPath)
-    .filter(Boolean);
-  useRealtime(
-    "modelUpload",
-    modelPaths.length ? `modelPath=in.(${modelPaths.join(",")})` : undefined
-  );
-
-  const onDeleteLine = (line: SalesOrderLine) => {
-    setDeleteLine(line);
-    deleteLineDisclosure.onOpen();
+  const lineItemProps: SalesOrderLineItemSharedProps = {
+    isDisabled,
+    isLocked,
+    isLoadingRecords,
+    onDelete: (line) => {
+      setDeleteLine(line);
+      deleteLineDisclosure.onOpen();
+    },
+    onSchedule: scheduleTarget.onSchedule,
+    onReschedule: scheduleTarget.onReschedule,
+    onUnschedule: (line) => {
+      if (!line.deliveryScheduleId) return;
+      setUnscheduleId(line.deliveryScheduleId);
+      unscheduleDisclosure.onOpen();
+    }
   };
 
-  const onDeleteCancel = () => {
-    deleteLineDisclosure.onClose();
-  };
-
-  const lines = salesOrderData?.lines ?? [];
   const canReorder =
     !isDisabled &&
     permissions.has(Permissions.Sales.SalesOrders.Edit) &&
@@ -229,14 +288,14 @@ export default function SalesOrderExplorer() {
                 )}
               />
             ) : (
-              lines.map((line) => (
-                <SalesOrderLineItem
-                  key={line.id}
-                  isDisabled={isDisabled}
-                  line={line}
-                  onDelete={onDeleteLine}
-                />
-              ))
+              <SalesOrderExplorerLines
+                entries={entries}
+                schedulesById={schedulesById}
+                recordsByLineId={recordsByLineId}
+                collapsedSchedules={collapsedSchedules}
+                onToggleSchedule={toggleSchedule}
+                lineItemProps={lineItemProps}
+              />
             )
           ) : (
             <Empty>
@@ -303,8 +362,93 @@ export default function SalesOrderExplorer() {
         <DeleteSalesOrderLine
           isOpen={deleteLineDisclosure.isOpen}
           line={deleteLine}
-          onCancel={onDeleteCancel}
+          onCancel={deleteLineDisclosure.onClose}
         />
+      )}
+      {scheduleTarget.line && (
+        <DeliveryScheduleModal
+          key={scheduleTarget.schedule?.id ?? scheduleTarget.line.id}
+          open={scheduleTarget.disclosure.isOpen}
+          line={scheduleTarget.line}
+          schedule={scheduleTarget.schedule}
+          scheduleLines={scheduleTarget.scheduleLines}
+          onClose={scheduleTarget.disclosure.onClose}
+        />
+      )}
+      {unscheduleId && (
+        <Confirm
+          action={path.to.deleteSalesOrderDeliverySchedule(
+            orderId,
+            unscheduleId
+          )}
+          isOpen={unscheduleDisclosure.isOpen}
+          title={t`Unschedule Deliveries`}
+          text={t`The deliveries stay on the order as separate lines, with their dates and quantities. Only the schedule that groups them is removed, so the next shipment takes every open line, whatever its date.`}
+          confirmText={t`Unschedule`}
+          onCancel={unscheduleDisclosure.onClose}
+          onSubmit={unscheduleDisclosure.onClose}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * The order's lines in list order: a line on its own, or a schedule's header
+ * with its deliveries hung below it while it is open.
+ */
+function SalesOrderExplorerLines({
+  entries,
+  schedulesById,
+  recordsByLineId,
+  collapsedSchedules,
+  onToggleSchedule,
+  lineItemProps
+}: {
+  entries: ScheduledLineEntry<SalesOrderLine>[];
+  schedulesById: Map<string, SalesOrderDeliverySchedule>;
+  recordsByLineId: Map<string, SalesOrderLineRecords>;
+  collapsedSchedules: ReadonlySet<string>;
+  onToggleSchedule: (scheduleId: string) => void;
+  lineItemProps: SalesOrderLineItemSharedProps;
+}) {
+  return (
+    <>
+      {entries.map((entry) =>
+        entry.type === "line" ? (
+          <SalesOrderLineItem
+            key={entry.line.id}
+            line={entry.line}
+            records={recordsByLineId.get(entry.line.id!)}
+            {...lineItemProps}
+          />
+        ) : (
+          <VStack key={entry.scheduleId} spacing={0}>
+            <DeliveryScheduleHeader
+              schedule={schedulesById.get(entry.scheduleId)}
+              lines={entry.lines}
+              isExpanded={!collapsedSchedules.has(entry.scheduleId)}
+              onToggle={() => onToggleSchedule(entry.scheduleId)}
+            />
+            {!collapsedSchedules.has(entry.scheduleId) &&
+              entry.lines.map((line, index) => (
+                <DeliveryBranch
+                  key={line.id}
+                  isLast={index === entry.lines.length - 1}
+                >
+                  <SalesOrderLineItem
+                    line={line}
+                    records={recordsByLineId.get(line.id!)}
+                    delivery={{
+                      number: index + 1,
+                      count: entry.lines.length
+                    }}
+                    {...lineItemProps}
+                  />
+                </DeliveryBranch>
+              ))}
+          </VStack>
+        )
       )}
     </>
   );
@@ -338,411 +482,5 @@ function SalesOrderLineBody({
         </VStack>
       </HStack>
     </ReorderableRow>
-  );
-}
-
-type SalesOrderLineItemProps = {
-  line: SalesOrderLine;
-  isDisabled: boolean;
-  onDelete: (line: SalesOrderLine) => void;
-};
-
-/**
- * A mark on a line's delivery date check. A spinner while the background
- * capacity check still runs (`Pending`). For a date the check failed: amber
- * while nobody has confirmed it (a converted line), muted once a user saved
- * the line and kept the date, naming that user.
- */
-function DeliveryDateFlag({ line }: { line: SalesOrderLine }) {
-  const { t } = useLingui();
-  const { locale } = useLocale();
-  const [people] = usePeople();
-  if (line.deliveryDateStatus === "Pending") {
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span className="relative z-10 shrink-0 text-muted-foreground">
-            <Spinner
-              className="h-3 w-3"
-              aria-label={t`Checking the delivery date`}
-            />
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>{t`Checking the delivery date…`}</TooltipContent>
-      </Tooltip>
-    );
-  }
-  if (line.deliveryDateStatus !== "Missed") return null;
-  const earliest = formatDate(line.earliestDeliveryDate, undefined, locale);
-  const keptBy = line.deliveryDateOverriddenBy
-    ? (people.find((person) => person.id === line.deliveryDateOverriddenBy)
-        ?.name ?? t`a user`)
-    : null;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          className={cn(
-            "relative z-10 shrink-0",
-            keptBy ? "text-muted-foreground" : "text-amber-500"
-          )}
-        >
-          <LuCalendarX
-            className="h-3.5 w-3.5"
-            aria-label={keptBy ? t`Date kept` : t`Date not confirmed`}
-          />
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>
-        {keptBy
-          ? t`${keptBy} kept this date. The earliest delivery date is ${earliest}.`
-          : t`Date not confirmed. The earliest delivery date is ${earliest}.`}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-function SalesOrderLineItem({
-  line,
-  isDisabled,
-  onDelete
-}: SalesOrderLineItemProps) {
-  const { orderId, lineId } = useParams();
-  if (!orderId) throw new Error("Could not find orderId");
-
-  const [items] = useItems();
-  const permissions = usePermissions();
-  const disclosure = useDisclosure();
-  const location = useOptimisticLocation();
-  const searchDisclosure = useDisclosure();
-  const { t } = useLingui();
-
-  useMount(() => {
-    if (lineId === line.id) {
-      disclosure.onOpen();
-    }
-  });
-
-  const isSelected =
-    location.pathname === path.to.salesOrderLine(orderId, line.id!);
-
-  const lineName =
-    line.salesOrderLineType === "Fixed Asset"
-      ? (line as any).assetReadableId || t`Fixed Asset`
-      : getItemReadableId(items, line.itemId);
-
-  const secondaryText =
-    line.salesOrderLineType === "Fixed Asset"
-      ? (line as any).assetName || line.description
-      : distinctItemText(
-          getItemReadableId(items, line.itemId),
-          line.description
-        );
-
-  return (
-    <VStack spacing={0} className="border-b">
-      <HStack
-        className={cn(
-          "group w-full p-2 items-center hover:bg-accent/30 cursor-pointer relative",
-          isSelected && "bg-accent/60 hover:bg-accent/50"
-        )}
-      >
-        <PrefetchLink
-          to={path.to.salesOrderLine(orderId, line.id!)}
-          className="flex min-w-0 flex-grow outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
-        >
-          <HStack spacing={2} className="flex-grow min-w-0 pr-10">
-            <ItemThumbnail
-              thumbnailPath={line.thumbnailPath}
-              type="Part" // TODO
-            />
-
-            <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
-              <HStack spacing={1} className="min-w-0">
-                <span className="font-semibold line-clamp-1">
-                  {line.salesOrderLineType === "Fixed Asset"
-                    ? (line as any).assetReadableId || "Fixed Asset"
-                    : getSalesOrderLinePartNumber(line)}
-                </span>
-                <DeliveryDateFlag line={line} />
-              </HStack>
-              {secondaryText && (
-                <span className="text-muted-foreground text-xs truncate line-clamp-1">
-                  {secondaryText}
-                </span>
-              )}
-            </VStack>
-          </HStack>
-        </PrefetchLink>
-        <div className="absolute right-2 z-10">
-          <HStack spacing={1}>
-            <IconButton
-              aria-label={
-                disclosure.isOpen
-                  ? t`Hide details for ${lineName}`
-                  : t`Show details for ${lineName}`
-              }
-              aria-expanded={disclosure.isOpen}
-              className={cn(
-                "animate md:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 group-active:opacity-100 data-[state=open]:opacity-100",
-                disclosure.isOpen && "-rotate-180"
-              )}
-              icon={<LuChevronDown />}
-              size="md"
-              variant="solid"
-              onClick={(e) => {
-                e.stopPropagation();
-                disclosure.onToggle();
-              }}
-            />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton
-                  aria-label={t`More actions for ${lineName}`}
-                  className="md:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 group-active:opacity-100 data-[state=open]:opacity-100"
-                  icon={<LuEllipsisVertical />}
-                  size="md"
-                  variant="solid"
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem
-                  shortcut={MENU_ITEM_SHORTCUTS.delete}
-                  destructive
-                  disabled={
-                    isDisabled ||
-                    !permissions.has(Permissions.Sales.SalesOrders.Full)
-                  }
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete(line);
-                  }}
-                >
-                  <DropdownMenuIcon icon={<LuTrash />} />
-                  <Trans>Delete Line</Trans>
-                </DropdownMenuItem>
-                {/* @ts-expect-error */}
-                {itemType.includes(line?.salesOrderLineType ?? "") && (
-                  <DropdownMenuItem
-                    shortcut={MENU_ITEM_SHORTCUTS.view}
-                    asChild
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <Link
-                      to={getLinkToItemDetails(
-                        line.salesOrderLineType as ItemType,
-                        line.itemId!
-                      )}
-                    >
-                      <DropdownMenuIcon
-                        icon={<MethodItemTypeIcon type={"Part"} />}
-                      />
-                      <Trans>View Item Master</Trans>
-                    </Link>
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onClick={searchDisclosure.onOpen}>
-                  <DropdownMenuIcon icon={<LuSearch />} />
-                  <Trans>Search</Trans>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </HStack>
-        </div>
-      </HStack>
-      {disclosure.isOpen && (
-        <VStack className="border-b border-border p-1">
-          <RelatedItems
-            lineId={line.id!}
-            isSearchExpanded={searchDisclosure.isOpen}
-          />
-        </VStack>
-      )}
-    </VStack>
-  );
-}
-
-function RelatedItems({
-  lineId,
-  isSearchExpanded
-}: {
-  lineId: string;
-  isSearchExpanded: boolean;
-}) {
-  const { orderId } = useParams();
-  if (!orderId) throw new Error("Could not find orderId");
-
-  const salesOrderData = useRouteData<{
-    relatedItems: Promise<SalesOrderRelatedItems>;
-  }>(path.to.salesOrder(orderId));
-
-  return (
-    <Suspense
-      fallback={
-        <div className="p-2 text-sm text-muted-foreground">
-          Loading related items...
-        </div>
-      }
-    >
-      <Await resolve={salesOrderData?.relatedItems}>
-        {(relatedItemsData) => {
-          // Process the related items for this specific line
-          // @ts-expect-error
-          const relatedItems = getRelatedItems(relatedItemsData, lineId);
-
-          return (
-            <SalesOrderLineRelatedItems
-              relatedItems={relatedItems}
-              isSearchExpanded={isSearchExpanded}
-            />
-          );
-        }}
-      </Await>
-    </Suspense>
-  );
-}
-
-type SalesOrderLineRelatedItemsProps = {
-  relatedItems: RelatedItemNode[];
-  isSearchExpanded: boolean;
-};
-
-// Component to display related items tree for a sales order line
-function SalesOrderLineRelatedItems({
-  relatedItems,
-  isSearchExpanded
-}: SalesOrderLineRelatedItemsProps) {
-  const { t } = useLingui();
-  const [filterText, setFilterText] = useState("");
-
-  return (
-    <VStack className="w-full p-2">
-      {isSearchExpanded && (
-        <HStack className="w-full pb-2">
-          <InputGroup size="sm" className="flex flex-grow">
-            <InputLeftElement>
-              <LuSearch className="h-4 w-4" />
-            </InputLeftElement>
-            <Input
-              aria-label={t`Search related items`}
-              placeholder={t`Search related items...`}
-              value={filterText}
-              onChange={(e) => setFilterText(e.target.value)}
-            />
-          </InputGroup>
-        </HStack>
-      )}
-      <VStack spacing={0} className="w-full">
-        {relatedItems.map((node) => (
-          <RelatedItemTreeNode
-            key={node.key}
-            node={node}
-            filterText={filterText}
-          />
-        ))}
-      </VStack>
-    </VStack>
-  );
-}
-
-// Component to display a node in the related items tree
-function RelatedItemTreeNode({
-  node,
-  filterText
-}: {
-  node: RelatedItemNode;
-  filterText: string;
-}) {
-  const [isExpanded, setIsExpanded] = useState(true);
-
-  const filteredChildren = node.children.filter((child) =>
-    child.documentReadableId.toLowerCase().includes(filterText.toLowerCase())
-  );
-
-  return (
-    <>
-      <button
-        type="button"
-        aria-expanded={isExpanded}
-        className="flex h-8 cursor-pointer items-center overflow-hidden rounded-sm px-2 gap-2 text-sm hover:bg-accent w-full font-medium"
-        onClick={(e) => {
-          e.stopPropagation();
-          setIsExpanded(!isExpanded);
-        }}
-      >
-        <div className="h-8 w-4 flex items-center justify-center">
-          <LuChevronRight className={cn("size-4", isExpanded && "rotate-90")} />
-        </div>
-        <div className="flex flex-grow items-center justify-between gap-2">
-          <span>{node.name}</span>
-          {filteredChildren.length > 0 && (
-            <Count count={filteredChildren.length} />
-          )}
-        </div>
-      </button>
-      {isExpanded && (
-        <div className="flex flex-col w-full">
-          {filteredChildren.length === 0 ? (
-            <div className="flex h-8 items-center overflow-hidden rounded-sm px-2 gap-4">
-              <LevelLine isSelected={false} />
-              <div className="text-xs text-muted-foreground">
-                No {node.name.toLowerCase()} found
-              </div>
-            </div>
-          ) : (
-            filteredChildren.map((child) => (
-              <RelatedItemLink
-                key={child.id}
-                item={child}
-                nodeType={node.key}
-              />
-            ))
-          )}
-        </div>
-      )}
-    </>
-  );
-}
-
-// Component to display a link to a related item
-function RelatedItemLink({
-  item,
-  nodeType
-}: {
-  item: RelatedItem;
-  nodeType: "jobs" | "shipments";
-}) {
-  const getLinkForItem = (): string => {
-    switch (nodeType) {
-      case "jobs":
-        return item.documentId ? path.to.job(item.documentId) : "#";
-      case "shipments":
-        return item.documentId ? path.to.shipment(item.documentId) : "#";
-      default:
-        return "#";
-    }
-  };
-
-  const getIcon = () => {
-    switch (nodeType) {
-      case "jobs":
-        return <MethodIcon type="Make to Order" />;
-      case "shipments":
-        return <LuTruck className="text-indigo-600" />;
-      default:
-        return null;
-    }
-  };
-
-  return (
-    <Hyperlink
-      to={getLinkForItem()}
-      className="flex h-8 cursor-pointer items-center overflow-hidden rounded-sm px-1 gap-4 text-sm hover:bg-accent w-full font-medium whitespace-nowrap"
-    >
-      <LevelLine isSelected={false} className="mr-2" />
-      <div className="mr-2">{getIcon()}</div>
-      <span className="truncate">{item.documentReadableId}</span>
-    </Hyperlink>
   );
 }

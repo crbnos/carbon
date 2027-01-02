@@ -20,7 +20,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { cva } from "class-variance-authority";
 import type { ComponentType } from "react";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { LuGripVertical } from "react-icons/lu";
 import { Link } from "react-router";
 import type {
@@ -30,6 +30,7 @@ import type {
 } from "~/modules/production/ui/Schedule/Kanban/types";
 import { path } from "~/utils/path";
 import { ItemCard } from "./ItemCard";
+import { VirtualOperationList } from "./VirtualOperationList";
 
 type CardComponentProps<T extends Item> = {
   item: T;
@@ -57,6 +58,8 @@ export function ColumnCard<T extends Item = Item>({
   CardComponent = ItemCard
 }: ColumnCardProps<T>) {
   const { t } = useLingui();
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const { active } = useDndContext();
   const [params] = useUrlParams();
   const currentFilters = params.getAll("filter").filter(Boolean);
   const itemsIds = useMemo(() => {
@@ -175,16 +178,31 @@ export function ColumnCard<T extends Item = Item>({
           />
         )}
       </div>
-      <ScrollArea className="flex-grow">
-        <div className="flex flex-col gap-2 p-2">
+      <ScrollArea className="flex-grow" viewportRef={viewportRef}>
+        <div className={isDateView ? "flex flex-col gap-2 p-2" : "px-2 pt-2"}>
           <SortableContext items={itemsIds}>
-            {items.map((item) => (
-              <CardComponent
-                key={item.id!}
-                item={item}
-                progressByItemId={progressByItemId}
-              />
-            ))}
+            {isDateView ? (
+              items.map((item) => (
+                <CardComponent
+                  key={item.id}
+                  item={item}
+                  progressByItemId={progressByItemId}
+                />
+              ))
+            ) : (
+              <VirtualOperationList
+                ids={itemsIds}
+                activeId={active?.id.toString()}
+                viewportRef={viewportRef}
+              >
+                {(index) => (
+                  <CardComponent
+                    item={items[index]}
+                    progressByItemId={progressByItemId}
+                  />
+                )}
+              </VirtualOperationList>
+            )}
           </SortableContext>
           {items.length === 0 && (
             <div className="flex items-center justify-center rounded-md border border-dashed border-border py-8 text-xs text-muted-foreground">

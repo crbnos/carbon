@@ -2,6 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import {
+  parseVideoEmbed,
+  VIDEO_EMBED_SANDBOX
+} from "@carbon/utils/video-embed";
 import type { JSONContent } from "@tiptap/react";
 import { type ReactNode, useId } from "react";
 import { toRichTextDoc } from "./HTML";
@@ -13,10 +17,6 @@ type RenderMention = (attrs: MentionAttrs) => ReactNode;
 type Mark = NonNullable<JSONContent["marks"]>[number];
 
 const SAFE_HREF = /^(https?:|mailto:|tel:|\/|#)/i;
-// The editor stores video embeds as an HTML string; only the iframe's source
-// is taken from it, and only from these players.
-const EMBED_SRC =
-  /src="(https:\/\/www\.(?:loom\.com|youtube\.com)\/embed\/[\w-]+)"/;
 
 const str = (value: unknown) => (typeof value === "string" ? value : undefined);
 const num = (value: unknown) => (typeof value === "number" ? value : undefined);
@@ -196,14 +196,13 @@ function RichTextNode({
       );
     }
     case "htmlContent": {
-      const src = str(attrs.html)?.match(EMBED_SRC)?.[1];
-      return src ? (
+      const embed = parseVideoEmbed(attrs.html);
+      return embed ? (
         <div className="relative aspect-video">
           <iframe
-            src={src}
-            title={str(attrs.type) ?? "video"}
-            // The players need their own scripts and storage; nothing else.
-            sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+            src={embed.src}
+            title={embed.type}
+            sandbox={VIDEO_EMBED_SANDBOX}
             allowFullScreen
             className="absolute inset-0 size-full rounded-lg"
           />

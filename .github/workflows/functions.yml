@@ -15,8 +15,9 @@ permissions:
 jobs:
   functions:
     name: Deploy Self-Hosted Functions
-    # A fork has none of Carbon's Supabase secrets.
-    if: github.repository == 'crbnos/carbon'
+    # A fork has none of Carbon's Supabase secrets. Its one instance is in
+    # GovCloud, so vars.GOVCLOUD_DEPLOYS pauses it with deploy.yml.
+    if: github.repository == 'crbnos/carbon' && vars.GOVCLOUD_DEPLOYS == 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:

@@ -454,6 +454,10 @@ const QuoteBillOfProcess = ({
   };
 
   const onRemoveItem = (id: string) => onRemoveItems([id]);
+  // Only an unsaved operation blocks another: a saved one stays open after its
+  // first save, and adding the next one just closes it.
+  const isAddingOperation =
+    selectedItemId !== null && selectedItemId in temporaryItems;
   const checkedIds = items
     .filter((item) => item.checked)
     .map((item) => item.id);
@@ -793,7 +797,7 @@ const QuoteBillOfProcess = ({
               variant="secondary"
               isDisabled={
                 !permissions.has(Permissions.Sales.Quotes.Edit) ||
-                selectedItemId !== null ||
+                isAddingOperation ||
                 isDisabled
               }
               onClick={onAddItem}

@@ -152,10 +152,13 @@ async function createOrder(company: Company) {
   return { salesOrderId, lineId, taxCodeId, paymentTermId };
 }
 
-/** Posts a shipment of 4 of the order's 10 brackets. */
-async function shipFour(
+/** Posts a shipment of `quantity` of one order line; the other lines ship
+ *  none. */
+async function ship(
   company: Company,
-  { salesOrderId, lineId }: Awaited<ReturnType<typeof createOrder>>
+  salesOrderId: string,
+  lineId: string,
+  quantity: number
 ) {
   const { db, ctx, companyId, locationId } = company;
   const shipment = unwrap(
@@ -173,7 +176,7 @@ async function shipFour(
     .execute();
   await db
     .updateTable("shipmentLine")
-    .set({ shippedQuantity: 4 })
+    .set({ shippedQuantity: quantity })
     .where("shipmentId", "=", shipment.id)
     .where("lineId", "=", lineId)
     .where("companyId", "=", companyId)
@@ -255,7 +258,7 @@ test("a shipment's invoice bills what it shipped, and the order's then bills the
   as
 }) => {
   const order = await createOrder(company);
-  const shipmentId = await shipFour(company, order);
+  const shipmentId = await ship(company, order.salesOrderId, order.lineId, 4);
   const header = {
     status: "Draft",
     customerId: company.customerId,
@@ -308,6 +311,56 @@ test("a shipment's invoice bills what it shipped, and the order's then bills the
   expect(none).toBeRefused({ category: "validation" });
 });
 
+test("after two shipments' invoices bill 8 of a line's 10, the order's invoice bills the other 2", async ({
+  company,
+  as
+}) => {
+  const order = await createOrder(company);
+  for (const _ of [1, 2]) {
+    const shipmentId = await ship(company, order.salesOrderId, order.lineId, 4);
+    const invoice = unwrap(
+      await createSalesInvoiceFromShipment(as.system(), { shipmentId })
+    );
+    await postInvoice(company, invoice.id!);
+  }
+
+  const rest = unwrap(
+    await createSalesInvoiceFromSalesOrder(as.system(), {
+      salesOrderId: order.salesOrderId
+    })
+  );
+
+  expect(await invoiceOf(company, rest.id!)).toMatchObject({
+    lines: [{ salesOrderLineId: order.lineId, quantity: 2 }]
+  });
+});
+
+test("a shipment of only a line a contract bills makes no invoice", async ({
+  company,
+  as
+}) => {
+  const order = await createOrder(company);
+  const shipmentId = await ship(
+    company,
+    order.salesOrderId,
+    `${company.prefix}-line-contract`,
+    1
+  );
+
+  const result = await createSalesInvoiceFromShipment(as.system(), {
+    shipmentId
+  });
+
+  expect(result).toBeRefused({ category: "validation" });
+  expect(
+    await company.db
+      .selectFrom("salesInvoice")
+      .select("id")
+      .where("companyId", "=", company.companyId)
+      .execute()
+  ).toEqual([]);
+});
+
 test("an order no invoice bills yet is billed whole, its freight included", async ({
   company,
   as
@@ -332,7 +385,12 @@ test("another company's order or shipment is not invoiced", async ({
   as
 }) => {
   const order = await createOrder(otherCompany);
-  const shipmentId = await shipFour(otherCompany, order);
+  const shipmentId = await ship(
+    otherCompany,
+    order.salesOrderId,
+    order.lineId,
+    4
+  );
 
   const results = [
     await createSalesInvoiceFromSalesOrder(as.system(), {

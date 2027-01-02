@@ -76,6 +76,7 @@ import type {
   RuleConditionValue,
   RuleOperator,
   SalesOpportunitySpec,
+  SalesOrderLineSpec,
   SalesReturnLineSpec,
   SalesReturnSpec,
   ServiceJobLineSpec,
@@ -3201,6 +3202,57 @@ export function sales(ctx: ValidationCtx): void {
   };
   const noQuoteReasons = new Set(f.noQuoteReasons);
 
+  // Tier 04 splits a scheduled line into its deliveries, so a shipment or
+  // invoice line (matched to the order by item) cannot name it, and the last
+  // delivery must stay inside the planning horizon too.
+  const checkDeliverySchedule = (
+    where: string,
+    spec: SalesOpportunitySpec,
+    line: SalesOrderLineSpec
+  ): void => {
+    const schedule = line.deliverySchedule;
+    if (!schedule) return;
+    const at = `${where} order line "${line.ref}" deliverySchedule`;
+    if (line.promisedDateOffset === undefined) {
+      fail(`${at}: needs a promisedDateOffset for the first delivery`);
+      return;
+    }
+    if (!Number.isInteger(schedule.deliveries) || schedule.deliveries < 2) {
+      fail(`${at}: deliveries ${schedule.deliveries} is not 2 or more`);
+    }
+    if (
+      !Number.isInteger(line.saleQuantity) ||
+      line.saleQuantity < schedule.deliveries
+    ) {
+      fail(
+        `${at}: saleQuantity ${line.saleQuantity} does not split into ${schedule.deliveries} whole deliveries`
+      );
+    }
+    // Longest step of each frequency, plus the move off a weekend.
+    const maxDaysPerStep = {
+      Week: 7,
+      "2 Weeks": 14,
+      Month: 31,
+      Quarter: 92
+    }[schedule.frequency];
+    const lastOffset =
+      line.promisedDateOffset + maxDaysPerStep * (schedule.deliveries - 1) + 2;
+    if (lastOffset >= HORIZON_DAYS) {
+      fail(
+        `${at}: the last delivery (up to offset ${lastOffset}) is outside the ${HORIZON_DAYS}-day planning horizon`
+      );
+    }
+    const shipped = [
+      ...(spec.shipment?.lines ?? []),
+      ...(spec.invoice?.lines ?? [])
+    ].some((other) => other.item === line.item);
+    if (shipped) {
+      fail(
+        `${at}: a shipment or invoice line names "${line.item}", which the schedule splits`
+      );
+    }
+  };
+
   const checkOpportunity = (
     where: string,
     spec: SalesOpportunitySpec
@@ -3244,6 +3296,7 @@ export function sales(ctx: ValidationCtx): void {
             `${where} order line "${line.ref}": promisedDateOffset ${line.promisedDateOffset} outside the ${HORIZON_DAYS}-day planning horizon`
           );
         }
+        if (line.deliverySchedule) checkDeliverySchedule(where, spec, line);
       }
     }
     if (spec.shipment) {

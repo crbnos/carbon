@@ -95,6 +95,7 @@ export const PAGES = [
     maxLevel: "Full",
     tables: [
       "salesOrder",
+      "salesOrderDeliverySchedule",
       "salesOrderLine",
       "salesOrderPayment",
       "salesOrderShipment",

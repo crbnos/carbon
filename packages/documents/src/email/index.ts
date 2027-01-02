@@ -15,6 +15,7 @@ import QuoteEmail from "./QuoteEmail";
 import SalesInvoiceEmail from "./SalesInvoiceEmail";
 import SalesOrderEmail from "./SalesOrderEmail";
 import ServiceJobEstimateEmail from "./ServiceJobEstimateEmail";
+import SupplierQuoteEmail from "./SupplierQuoteEmail";
 import VerificationEmail from "./VerificationEmail";
 import WeeklyReminderEmail from "./WeeklyReminderEmail";
 import WelcomeEmail from "./WelcomeEmail";
@@ -46,6 +47,7 @@ export {
   SalesInvoiceEmail,
   SalesOrderEmail,
   ServiceJobEstimateEmail,
+  SupplierQuoteEmail,
   VerificationEmail,
   WeeklyReminderEmail,
   WelcomeEmail

@@ -66,6 +66,41 @@ describe("optionalTiptapDoc", () => {
   });
 });
 
+// Stored HTML in an `htmlContent` node ran in the browser of whoever opened it.
+describe("video embeds in a submitted document", () => {
+  const withEmbed = (html: string) => ({
+    type: "doc",
+    content: [
+      ...doc.content,
+      {
+        type: "blockquote",
+        content: [{ type: "htmlContent", attrs: { html, type: "loom" } }]
+      }
+    ]
+  });
+  const loom = '<iframe src="https://www.loom.com/embed/abc"></iframe>';
+  const hostile = withEmbed(`<img src=x onerror="alert(1)">${loom}`);
+
+  it("keeps only the player, however the document is sent", () => {
+    for (const schema of [
+      optionalTiptapDoc,
+      optionalPlainTextDoc,
+      requiredTiptapDoc
+    ]) {
+      expect(schema.parse(hostile)).toEqual(withEmbed(loom));
+      expect(schema.parse(JSON.stringify(hostile))).toEqual(withEmbed(loom));
+    }
+  });
+
+  it("empties an embed that has no allowed player", () => {
+    expect(
+      optionalTiptapDoc.parse(
+        withEmbed('<iframe src="https://evil.test/"></iframe>')
+      ).content[1]
+    ).toEqual({ type: "blockquote", content: [{ type: "paragraph" }] });
+  });
+});
+
 describe("optionalPlainTextDoc", () => {
   // Contract notes are a textarea read back with `TiptapText(…).toString()`: a Markdown
   // list there came back without its numbers, and the next save kept that.

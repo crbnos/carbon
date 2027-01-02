@@ -29,6 +29,7 @@ import {
   LuBookMarked,
   LuCircleCheck,
   LuCirclePlay,
+  LuHistory,
   LuListTodo,
   LuSquareChartGantt,
   LuUserCheck
@@ -835,6 +836,17 @@ const ProductionPlanningTable = ({
                 window.location.href = getLocationPath(selected);
               }}
             />
+            {/* what each run changed, and why: the run log */}
+            <Button
+              asChild
+              variant="ghost"
+              leftIcon={<LuHistory />}
+              className="max-md:hidden"
+            >
+              <Link to={path.to.planningRuns}>
+                <Trans>Run history</Trans>
+              </Link>
+            </Button>
             <mrpFetcher.Form
               method="post"
               action={path.to.api.mrp(locationId)}
@@ -861,18 +873,26 @@ const ProductionPlanningTable = ({
           </div>
         }
         mobileMenuItems={
-          <DropdownMenuItem
-            disabled={mrpFetcher.state !== "idle"}
-            onSelect={() =>
-              mrpFetcher.submit(
-                {},
-                { method: "post", action: path.to.api.mrp(locationId) }
-              )
-            }
-          >
-            <DropdownMenuIcon icon={<LuCirclePlay />} />
-            <Trans>Recalculate</Trans>
-          </DropdownMenuItem>
+          <>
+            <DropdownMenuItem
+              disabled={mrpFetcher.state !== "idle"}
+              onSelect={() =>
+                mrpFetcher.submit(
+                  {},
+                  { method: "post", action: path.to.api.mrp(locationId) }
+                )
+              }
+            >
+              <DropdownMenuIcon icon={<LuCirclePlay />} />
+              <Trans>Recalculate</Trans>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to={path.to.planningRuns}>
+                <DropdownMenuIcon icon={<LuHistory />} />
+                <Trans>Run history</Trans>
+              </Link>
+            </DropdownMenuItem>
+          </>
         }
         renderActions={renderActions}
         renderExpandedRow={renderExpandedRow}

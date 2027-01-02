@@ -2425,3 +2425,12 @@ export const traceabilityCorrectionValidator = z.discriminatedUnion("intent", [
     reason: correctionReason
   })
 ]);
+
+/**
+ * Who reads the MRP run log: Material Planning, from Production or from
+ * Purchasing. One run plans what is made and what is bought.
+ */
+export const planningRunReadersGate = Permissions.some(
+  Permissions.Production.MaterialPlanning.View,
+  Permissions.Purchasing.MaterialPlanning.View
+);

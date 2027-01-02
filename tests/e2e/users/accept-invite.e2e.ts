@@ -25,11 +25,14 @@ test.describe("users.accept-invite", () => {
     await expect(page.getByRole("textbox", { name: "First Name" })).toHaveValue(
       second.entered.firstName ?? ""
     );
-    // The link is spent.
+    // The link is spent: opening it again as its invitee returns them to the
+    // app instead of showing the invite.
     await page.goto(await second.inviteLink());
-    await expect(
-      page.getByRole("heading", { name: "Invalid Invite" })
-    ).toBeVisible();
+    await expect
+      .poll(() => new URL(page.url()).pathname, {
+        message: "the spent invite did not return the invitee to the app"
+      })
+      .toMatch(/^\/x(\/|$)/);
   });
 
   // The inviter sends the invite, and the invitee joins in a browser of their
