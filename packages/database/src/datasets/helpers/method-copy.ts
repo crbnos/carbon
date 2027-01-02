@@ -92,6 +92,7 @@ type SourceMaterial = Row & {
   methodType: string;
   materialMakeMethodId: string | null;
   quantity: string;
+  partsPerUnit: number | null;
   methodOperationId: string | null;
   itemName: string;
   itemTrackingType: string;
@@ -303,7 +304,9 @@ function materialCore(material: SourceMaterial): Row {
     order: material.order,
     description: material.itemName,
     unitOfMeasureCode: material.unitOfMeasureCode,
-    unitCost: material.standardCost ?? 0
+    unitCost: material.standardCost ?? 0,
+    // get-method keeps it, so the quote or job line shows the estimator's count.
+    partsPerUnit: material.partsPerUnit
   };
 }
 

@@ -239,6 +239,9 @@ export type MappedLineRow = {
   lineId: string;
   itemId: string;
   quantity: number | null;
+  /** A line with parts per unit is never unchanged: its count, not Onshape,
+   *  holds the quantity until the push clears it. */
+  partsPerUnit: number | null;
   order: number | null;
   materialMakeMethodId: string | null;
 };
@@ -292,7 +295,7 @@ export async function loadMethodLineOwnership(
       client
         .from("methodMaterial")
         .select(
-          "id, makeMethodId, itemId, itemType, quantity, order, materialMakeMethodId"
+          "id, makeMethodId, itemId, itemType, quantity, partsPerUnit, order, materialMakeMethodId"
         )
         .eq("companyId", companyId)
         .in("makeMethodId", batch)
@@ -373,6 +376,7 @@ export async function loadMethodLineOwnership(
         lineId: line.id,
         itemId: line.itemId,
         quantity: line.quantity,
+        partsPerUnit: line.partsPerUnit,
         order: line.order,
         materialMakeMethodId: line.materialMakeMethodId
       });

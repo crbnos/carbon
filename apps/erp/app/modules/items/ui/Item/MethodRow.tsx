@@ -144,6 +144,7 @@ export function MaterialRowDetails({
   isKit,
   sourcingType,
   quantity,
+  partsPerUnit,
   itemType
 }: {
   /** "Batch" or "Serial"; anything else shows nothing. */
@@ -153,9 +154,13 @@ export function MaterialRowDetails({
   /** Only for items that are bought and made. */
   sourcingType?: string | null;
   quantity: ReactNode;
+  /** How many parts one unit of the material makes; shown in place of the
+   *  quantity it gives. */
+  partsPerUnit?: number | null;
   itemType: string;
 }) {
   const { isPhone } = useViewport();
+  const perUnit = partsPerUnit ? <Trans>{partsPerUnit} per unit</Trans> : null;
   const tracking =
     trackingType === "Batch" || trackingType === "Serial" ? (
       <LabelledIcon
@@ -186,7 +191,7 @@ export function MaterialRowDetails({
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-muted-foreground">
         <span className="font-medium text-foreground tabular-nums">
-          <Trans>Qty {quantity}</Trans>
+          {perUnit ?? <Trans>Qty {quantity}</Trans>}
         </span>
         {method}
         {tracking}
@@ -201,7 +206,7 @@ export function MaterialRowDetails({
       {tracking}
       {method}
       {sourcing}
-      <Badge variant="secondary">{quantity}</Badge>
+      <Badge variant="secondary">{perUnit ?? quantity}</Badge>
       {type}
     </HStack>
   );

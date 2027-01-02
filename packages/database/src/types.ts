@@ -33301,6 +33301,7 @@ export type Database = {
           kit: boolean;
           methodType: Database["public"]["Enums"]["methodType"];
           order: number;
+          partsPerUnit: number | null;
           quantity: number;
           quantityIssued: number | null;
           quantityToIssue: number | null;
@@ -33334,6 +33335,7 @@ export type Database = {
           kit?: boolean;
           methodType?: Database["public"]["Enums"]["methodType"];
           order?: number;
+          partsPerUnit?: number | null;
           quantity?: number;
           quantityIssued?: number | null;
           quantityToIssue?: never;
@@ -33366,6 +33368,7 @@ export type Database = {
           kit?: boolean;
           methodType?: Database["public"]["Enums"]["methodType"];
           order?: number;
+          partsPerUnit?: number | null;
           quantity?: number;
           quantityIssued?: number | null;
           quantityToIssue?: never;
@@ -43240,6 +43243,7 @@ export type Database = {
           methodOperationId: string | null;
           methodType: Database["public"]["Enums"]["methodType"];
           order: number;
+          partsPerUnit: number | null;
           productionQuantity: number | null;
           quantity: number;
           scrapQuantity: number;
@@ -43266,6 +43270,7 @@ export type Database = {
           methodOperationId?: string | null;
           methodType?: Database["public"]["Enums"]["methodType"];
           order?: number;
+          partsPerUnit?: number | null;
           productionQuantity?: never;
           quantity: number;
           scrapQuantity?: number;
@@ -43291,6 +43296,7 @@ export type Database = {
           methodOperationId?: string | null;
           methodType?: Database["public"]["Enums"]["methodType"];
           order?: number;
+          partsPerUnit?: number | null;
           productionQuantity?: never;
           quantity?: number;
           scrapQuantity?: number;
@@ -69530,6 +69536,7 @@ export type Database = {
           kit: boolean;
           methodType: Database["public"]["Enums"]["methodType"];
           order: number;
+          partsPerUnit: number | null;
           productionQuantity: number | null;
           quantity: number;
           quoteId: string;
@@ -69558,6 +69565,7 @@ export type Database = {
           kit?: boolean;
           methodType?: Database["public"]["Enums"]["methodType"];
           order?: number;
+          partsPerUnit?: number | null;
           productionQuantity?: never;
           quantity?: number;
           quoteId: string;
@@ -69585,6 +69593,7 @@ export type Database = {
           kit?: boolean;
           methodType?: Database["public"]["Enums"]["methodType"];
           order?: number;
+          partsPerUnit?: number | null;
           productionQuantity?: never;
           quantity?: number;
           quoteId?: string;
@@ -100051,6 +100060,7 @@ export type Database = {
           kit: boolean;
           methodType: Database["public"]["Enums"]["methodType"];
           order: number;
+          partsPerUnit: number | null;
           quantity: number;
           quantityIssued: number | null;
           quantityToIssue: number | null;
@@ -108209,6 +108219,7 @@ export type Database = {
           kit: boolean;
           methodType: Database["public"]["Enums"]["methodType"];
           order: number;
+          partsPerUnit: number | null;
           productionQuantity: number | null;
           quantity: number;
           quoteId: string;
@@ -116595,6 +116606,7 @@ export type Database = {
           methodType: Database["public"]["Enums"]["methodType"];
           order: number;
           parentMaterialId: string;
+          partsPerUnit: number;
           quantity: number;
           replenishmentSystem: Database["public"]["Enums"]["itemReplenishmentSystem"];
           revision: string;
@@ -116619,6 +116631,7 @@ export type Database = {
           methodType: Database["public"]["Enums"]["methodType"];
           order: number;
           parentMaterialId: string;
+          partsPerUnit: number;
           quantity: number;
           storageUnitId: string;
           unitCost: number;
@@ -117035,6 +117048,7 @@ export type Database = {
           operationId: string;
           order: number;
           parentMaterialId: string;
+          partsPerUnit: number;
           quantity: number;
           replenishmentSystem: Database["public"]["Enums"]["itemReplenishmentSystem"];
           revision: string;
@@ -117715,6 +117729,7 @@ export type Database = {
           methodType: Database["public"]["Enums"]["methodType"];
           order: number;
           parentMaterialId: string;
+          partsPerUnit: number;
           quantity: number;
           quoteId: string;
           quoteLineId: string;
@@ -117743,6 +117758,7 @@ export type Database = {
           methodType: Database["public"]["Enums"]["methodType"];
           order: number;
           parentMaterialId: string;
+          partsPerUnit: number;
           quantity: number;
           quoteId: string;
           quoteLineId: string;

@@ -118,6 +118,7 @@ export const TestRegistry = {
     "purchaseOrder.line",
     "quote",
     "quote.line",
+    "quote.material",
     "rentalAgreement",
     "salesInvoice",
     "salesInvoice.line",

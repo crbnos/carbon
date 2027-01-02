@@ -49,6 +49,7 @@ import { getStripeConnectAccountId } from "@carbon/stripe/send-sales-invoice.ser
 import { colorNames } from "@carbon/utils/color";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage } from "@carbon/utils/errors";
+import { partsPerUnitQuantity } from "@carbon/utils/items";
 import { patchOf } from "@carbon/utils/object";
 import { invoiceAutomationPosts } from "@carbon/utils/rental-invoice-plan";
 import { requireAffected } from "@carbon/utils/require-affected";
@@ -4473,6 +4474,8 @@ export const copyItemMethodToQuoteMaterial = defineServiceFn({
 
 const quoteMaterialInput = z.object({
   ...quoteMaterialValidator.shape,
+  // An API caller clears the count with null, as the methods reference says.
+  partsPerUnit: z.number().int().min(1).nullable().optional(),
   kit: z.boolean().default(false),
   quoteId: z.string(),
   quoteLineId: z.string(),
@@ -4487,6 +4490,8 @@ const quoteMaterialInput = z.object({
  * company's and the line's. A Make to Order material gets the item's method
  * (when that fails the material is kept and `warning` says so). Then the
  * line is repriced.
+ *
+ * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit at the storage scale.
  *
  * @mcp
  */
@@ -4507,6 +4512,7 @@ export const createQuoteMaterial = defineServiceFn({
 
     const inserted = await service.upsertQuoteMaterial(serviceRole, {
       ...material,
+      ...partsPerUnitQuantity(material),
       companyId: ctx.company.id,
       createdBy: ctx.auditUserId,
       customFields
@@ -4562,6 +4568,8 @@ export const createQuoteMaterial = defineServiceFn({
  * company's and the line's. A material never moves to another line. Then the
  * line is repriced.
  *
+ * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit at the storage scale.
+ *
  * @mcp
  */
 export const updateQuoteMaterial = defineServiceFn({
@@ -4584,6 +4592,7 @@ export const updateQuoteMaterial = defineServiceFn({
 
     const updated = await service.upsertQuoteMaterial(ctx.asSystem.supabase, {
       ...material,
+      ...partsPerUnitQuantity(material),
       companyId: ctx.company.id,
       updatedBy: ctx.auditUserId,
       customFields

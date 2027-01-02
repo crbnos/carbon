@@ -67,6 +67,7 @@ import { chunkArray } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
 import { datetime } from "@carbon/utils/datetime";
 import { getErrorMessage } from "@carbon/utils/errors";
+import { partsPerUnitQuantity } from "@carbon/utils/items";
 import { groupBy } from "@carbon/utils/object";
 import { MAX_PHOTO_CAPTURES } from "@carbon/utils/photo-captures";
 import { requireAffected } from "@carbon/utils/require-affected";
@@ -3183,6 +3184,7 @@ const jobMaterialInput = z.object({
   kit: z.boolean(),
   order: z.number().min(0),
   quantity: z.number().min(0),
+  partsPerUnit: z.number().int().min(1).nullable().optional(),
   requiresBatchTracking: z.boolean(),
   requiresSerialTracking: z.boolean(),
   unitCost: z.number().min(0),
@@ -3200,6 +3202,8 @@ const jobMaterialInput = z.object({
  * When the job is already released (not Draft or Planned), the method's
  * requirements and the job's operation dependencies are recalculated; a
  * Draft or Planned job's estimates fill in at release.
+ *
+ * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit at the storage scale.
  *
  * @mcp
  */
@@ -3225,6 +3229,7 @@ export const createJobMaterial = defineServiceFn({
 
     const insert = await service.upsertJobMaterial(system, {
       ...material,
+      ...partsPerUnitQuantity(material),
       companyId,
       createdBy: userId
     });
@@ -3278,6 +3283,8 @@ export const createJobMaterial = defineServiceFn({
  * requirements are recalculated, and for a Make to Order material on an
  * operation the job's operation dependencies too.
  *
+ * @param partsPerUnit - How many parts one unit of the material makes. Carbon sets quantity to 1 / partsPerUnit at the storage scale.
+ *
  * @mcp
  */
 export const updateJobMaterial = defineServiceFn({
@@ -3316,6 +3323,7 @@ export const updateJobMaterial = defineServiceFn({
 
     const update = await service.upsertJobMaterial(system, {
       ...material,
+      ...partsPerUnitQuantity(material),
       id,
       companyId,
       updatedBy: userId

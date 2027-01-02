@@ -52,6 +52,28 @@ is frozen so jobs already running against it don't shift mid-build.
 
 With [strict backflush](/docs/reference/strict-backflush) on, a version cannot be made Active until each material pulled from stock has a **Pull From** storage unit.
 
+## Parts per unit
+
+When one unit of a material makes many parts, such as 72 brackets cut from one sheet, enter that count in **"Parts per unit"** on the bill of materials line. The field is on the material form of an item's method, a quote line and a job. It takes a whole number, 1 or more.
+
+<FieldTable>
+  <Field name="Parts per unit" type="number">How many parts one unit of this item makes. Leave it empty to enter a quantity instead.</Field>
+  <Field name="Quantity" type="number">While **"Parts per unit"** has a value, Carbon sets the quantity to 1 / parts per unit and the field is read-only. Clear **"Parts per unit"** to edit the quantity again.</Field>
+  <Field name="Cost per part" type="number">Shown under **"Unit Cost"** on the quote and job forms: the unit cost divided by parts per unit. Carbon does not store it.</Field>
+</FieldTable>
+
+The line in the bill of materials shows **"72 per unit"** in place of the quantity. Carbon keeps the quantity unrounded, so the material needed stays exact: 130 parts at 26 per unit need exactly 5 units.
+
+<Callout type="note" title="Parts per unit does not round a job up to whole sheets">
+A job that needs 100 parts at 72 per unit needs 1.38889 units of material. Carbon does not round it up to 2 whole sheets.
+</Callout>
+
+When a method is copied to a quote or a job, each line keeps its parts per unit. Three cases drop it and keep the quantity instead:
+
+- The material is superseded, and its successor's conversion factor sets the quantity.
+- A [configuration rule](/docs/reference/configurator) sets the line's quantity.
+- An [Onshape assembly push](/docs/integrations/cad#push-an-assembly) sets the line's quantity from the Onshape bill of materials.
+
 ## Related
 
 <Cards>
@@ -77,4 +99,10 @@ The target item requires configuration, so a plain method copy can't overwrite i
 
 ### "Failed to get make methods"
 The source item for a method copy has no make method to copy from. Create and activate a method on the source item first.
+
+## Parts per unit internals
+
+`partsPerUnit` is a column on `methodMaterial`, `quoteMaterial` and `jobMaterial`: a whole number, 1 or more, or null. The operations `items_createMethodMaterial`, `items_updateMethodMaterial`, `sales_createQuoteMaterial`, `sales_updateQuoteMaterial`, `production_createJobMaterial` and `production_updateJobMaterial` accept it. While it is set, the database trigger `util.set_quantity_from_parts_per_unit` keeps `quantity` at 1 / `partsPerUnit` for every writer, so a quantity written while it is set is replaced. A value of 0 is refused. A line that should carry a hand-entered quantity needs `partsPerUnit` null.
+
+Typed quantities on the quote material form keep 5 decimal places.
 </AgentContext>

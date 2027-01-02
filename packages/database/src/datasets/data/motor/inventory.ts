@@ -36,6 +36,7 @@ export const OPENING_STOCK: OpeningStockSpec[] = [
   { item: "MAT-VARNISH", qty: 22, shelf: "A3-L3" },
   { item: "MAT-AL6061-BAR", qty: 720, shelf: "A3-L2" },
   { item: "MAT-STL-4140", qty: 540, shelf: "A3-L2" },
+  { item: "MAT-STL-4140-12FT", qty: 6, shelf: "A3-L2" },
   { item: "CN-EPOXY-MAG", qty: 4, shelf: "A1-L3" },
   { item: "CN-BRG-GREASE", qty: 12, shelf: "A2-L2" }
 ];

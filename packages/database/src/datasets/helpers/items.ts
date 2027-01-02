@@ -173,6 +173,8 @@ export async function addBomLine(
     methodType?: MethodType;
     kit?: boolean;
     methodOperationId?: string;
+    /** The trigger then sets quantity to 1 / partsPerUnit; we write the same. */
+    partsPerUnit?: number;
   } = {}
 ): Promise<string> {
   const methodType =
@@ -189,7 +191,8 @@ export async function addBomLine(
     materialMakeMethodId: isSubassembly ? componentItem.makeMethodId : null,
     kit: opts.kit ?? false,
     methodOperationId: opts.methodOperationId ?? null,
-    quantity,
+    partsPerUnit: opts.partsPerUnit ?? null,
+    quantity: opts.partsPerUnit ? 1 / opts.partsPerUnit : quantity,
     order
   });
 }

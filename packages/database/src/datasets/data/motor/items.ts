@@ -218,6 +218,16 @@ export const MATERIALS: ItemSpec[] = [
     standardCost: 2.7,
     unitOfMeasureCode: "LB",
     leadTime: 14
+  },
+  {
+    // Bought by the 12 ft length (about 128 lb at the shaft bar's price per pound).
+    readableId: "MAT-STL-4140-12FT",
+    name: "4140 Alloy Steel Shaft Bar 2.000 in, 12 ft",
+    type: "Material",
+    standardCost: 345,
+    unitOfMeasureCode: "EA",
+    leadTime: 14,
+    thumbnail: "MAT-STL-4140"
   }
 ];
 
@@ -433,7 +443,15 @@ export const METHODS: MakeMethodSpec[] = [
   },
   {
     readableId: "SHF-9000",
-    bom: [{ component: "MAT-STL-4140", quantity: 9, order: 1 }],
+    // Sawn from the 12 ft length: seven 20 in blanks, with kerf and facing stock.
+    bom: [
+      {
+        component: "MAT-STL-4140-12FT",
+        quantity: 1 / 7,
+        partsPerUnit: 7,
+        order: 1
+      }
+    ],
     bop: [
       {
         process: "CNC Machining",
@@ -806,6 +824,12 @@ export const SUPPLIER_LINKS: SupplierLinkSpec[] = [
     supplier: "Lakeland Electrical Steel",
     item: "MAT-STL-4140",
     price: 2.7,
+    leadTime: 14
+  },
+  {
+    supplier: "Lakeland Electrical Steel",
+    item: "MAT-STL-4140-12FT",
+    price: 345,
     leadTime: 14
   },
   {

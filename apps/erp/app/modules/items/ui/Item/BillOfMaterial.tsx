@@ -37,7 +37,8 @@ import {
   useViewport
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
-import { getItemReadableId } from "@carbon/utils/items";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { getItemReadableId, partsPerUnitQuantity } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { motion } from "motion/react";
 import { nanoid } from "nanoid";
@@ -68,7 +69,8 @@ import {
   Hidden,
   Item,
   Location,
-  Number,
+  NumberControlled,
+  PartsPerUnit,
   Select,
   StorageUnit,
   Submit,
@@ -176,6 +178,7 @@ const initialMethodMaterial: Omit<Material, "makeMethodId" | "order"> & {
   sourcingType: "Specified" as const,
   description: "",
   quantity: 1,
+  partsPerUnit: undefined,
   unitOfMeasureCode: "EA",
   storageUnitIds: {}
 };
@@ -706,6 +709,7 @@ function MaterialForm({
     methodOperationId: string | undefined;
     methodOperationStepIds?: string[];
     quantity: number;
+    partsPerUnit?: number;
     kit: boolean;
     storageUnitIds: Record<string, string>;
     requiresBatchTracking: boolean;
@@ -726,6 +730,7 @@ function MaterialForm({
       ).methodMaterialStep ?? []
     ).map((s) => s.methodOperationStepId),
     quantity: item.data.quantity ?? 1,
+    partsPerUnit: item.data.partsPerUnit ?? undefined,
     kit: item.data.kit ?? false,
     storageUnitIds: item.data.storageUnitIds ?? {},
     requiresBatchTracking: item.data.item?.itemTrackingType === "Batch",
@@ -780,7 +785,9 @@ function MaterialForm({
     saveDraft({
       itemType: value as MethodItemType,
       itemId: "",
-      description: ""
+      description: "",
+      quantity: 1,
+      partsPerUnit: undefined
     });
 
     setItemData({
@@ -788,6 +795,7 @@ function MaterialForm({
       methodType: "" as "Pull from Inventory",
       sourcingType: "Specified",
       quantity: 1,
+      partsPerUnit: undefined,
       description: "",
       unitOfMeasureCode: "EA",
       kit: false,
@@ -958,11 +966,15 @@ function MaterialForm({
           }
           onTypeChange={onTypeChange}
         />
-        <Number
+        <NumberControlled
           name="quantity"
           label={t`Quantity`}
+          value={partsPerUnitQuantity(itemData).quantity}
+          isReadOnly={itemData.partsPerUnit !== undefined}
+          formatOptions={INPUT_FORMAT.quantity}
           onChange={(quantity) => {
-            if (!globalThis.Number.isNaN(quantity)) saveDraft({ quantity });
+            setItemData((d) => ({ ...d, quantity }));
+            if (!Number.isNaN(quantity)) saveDraft({ quantity });
           }}
           isConfigured={rulesByField.has(key("quantity"))}
           onConfigure={
@@ -977,6 +989,14 @@ function MaterialForm({
                   })
               : undefined
           }
+        />
+        <PartsPerUnit
+          value={itemData.partsPerUnit}
+          quantity={itemData.quantity}
+          onChange={(line) => {
+            setItemData((d) => ({ ...d, ...line }));
+            saveDraft(line);
+          }}
         />
         <UnitOfMeasure
           name="unitOfMeasureCode"
@@ -1430,6 +1450,7 @@ function makeItem(
             : undefined
         }
         quantity={material.quantity}
+        partsPerUnit={material.partsPerUnit}
         itemType={material.itemType}
       />
     ),

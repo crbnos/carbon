@@ -33,7 +33,7 @@ import type {
   OrderSchema,
   SalesPersonSchema
 } from "./schemas";
-import { calculatePromisedDate } from "./utils";
+import { calculatePromisedDate, materialLineFromPartsPerSheet } from "./utils";
 
 const logger = getLogger("ee", "paperless-parts");
 
@@ -589,6 +589,7 @@ export async function getOrCreateMaterial(
   itemId: string;
   unitOfMeasureCode: string;
   quantity: number;
+  partsPerUnit: number | null;
 } | null> {
   if (
     args.input.process?.name?.toLowerCase().includes("laser") ||
@@ -624,10 +625,11 @@ export async function getOrCreateMaterial(
       return null;
     }
 
-    // Use quantity from material properties AI determination, fallback to input quantity
-    const quantity = materialPropertiesResult.quantity
-      ? 1 / materialPropertiesResult.quantity
-      : args.input.quantities?.[0]?.quantity || 1;
+    // The AI value is parts per sheet; without one, the input quantity.
+    const { quantity, partsPerUnit } = materialLineFromPartsPerSheet(
+      materialPropertiesResult.quantity,
+      args.input.quantities?.[0]?.quantity || 1
+    );
 
     let materialQuery = carbon
       .from("material")
@@ -700,7 +702,8 @@ export async function getOrCreateMaterial(
       return {
         itemId: item.data[0]?.id ?? "",
         unitOfMeasureCode: item.data[0]?.unitOfMeasureCode ?? "EA",
-        quantity
+        quantity,
+        partsPerUnit
       };
     } else {
       const readableId = getMaterialId({
@@ -770,7 +773,8 @@ export async function getOrCreateMaterial(
       return {
         itemId: itemInsert.data.id,
         unitOfMeasureCode: itemInsert.data.unitOfMeasureCode ?? "EA",
-        quantity
+        quantity,
+        partsPerUnit
       };
     }
   }
@@ -2092,6 +2096,7 @@ export async function createPartFromComponent(
         itemId: material.itemId,
         itemType: "Material",
         quantity: material.quantity,
+        partsPerUnit: material.partsPerUnit,
         methodType: defaultMethodType,
         companyId,
         createdBy,
@@ -3225,6 +3230,7 @@ export async function insertQuoteLines(
                           comp.material?.name ??
                           "",
                         quantity: materialResult.quantity,
+                        partsPerUnit: materialResult.partsPerUnit,
                         unitCost: 0,
                         unitOfMeasureCode: materialResult.unitOfMeasureCode,
                         order: materialOrder++,

@@ -757,7 +757,13 @@ export const METHODS: MakeMethodSpec[] = [
   {
     readableId: "ANT-BLADE-01",
     bom: [
-      { component: "MAT-CF-PREPREG", quantity: 0.125, order: 1 },
+      // One ply kit lays up eight radomes.
+      {
+        component: "MAT-CF-PREPREG",
+        quantity: 1 / 8,
+        partsPerUnit: 8,
+        order: 1
+      },
       { component: "MAT-KAPTON", quantity: 0.25, order: 2 }
     ],
     bop: [

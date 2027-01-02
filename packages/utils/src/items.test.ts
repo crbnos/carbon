@@ -7,7 +7,9 @@ import {
   distinctItemText,
   isInitialRevision,
   partLinkLabel,
-  resolveItemRefs
+  partsPerUnitQuantity,
+  resolveItemRefs,
+  validPartsPerUnit
 } from "./items";
 
 // An item's first revision is "0", or blank or NULL on older rows; every
@@ -139,5 +141,40 @@ describe("resolveItemRefs", () => {
     expect(resolveItemRefs(["RW-999"], [item("RW-010")]).unknown).toEqual([
       "RW-999"
     ]);
+  });
+});
+
+describe("partsPerUnitQuantity", () => {
+  it("stores 1 / partsPerUnit, unrounded", () => {
+    expect(partsPerUnitQuantity({ quantity: 0.5, partsPerUnit: 72 })).toEqual({
+      quantity: 1 / 72,
+      partsPerUnit: 72
+    });
+  });
+
+  it("keeps the given quantity when there is no parts per unit", () => {
+    expect(partsPerUnitQuantity({ quantity: 0.2 })).toEqual({
+      quantity: 0.2,
+      partsPerUnit: undefined
+    });
+    expect(partsPerUnitQuantity({ quantity: 0.2, partsPerUnit: null })).toEqual(
+      { quantity: 0.2, partsPerUnit: undefined }
+    );
+  });
+
+  it("reads 0, NaN and a value below 1 as no parts per unit", () => {
+    for (const partsPerUnit of [0, Number.NaN, 0.5, -3]) {
+      expect(partsPerUnitQuantity({ quantity: 2, partsPerUnit })).toEqual({
+        quantity: 2,
+        partsPerUnit: undefined
+      });
+    }
+  });
+});
+
+describe("validPartsPerUnit", () => {
+  it("keeps a value of 1 or more", () => {
+    expect(validPartsPerUnit(1)).toBe(1);
+    expect(validPartsPerUnit(72)).toBe(72);
   });
 });

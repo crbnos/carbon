@@ -7,6 +7,37 @@ type Item = {
   readableIdWithRevision: string;
 };
 
+/** A parts per unit a line can store: a value of 1 or more. 0, NaN, a fraction
+ *  below 1, null and undefined are no parts per unit. */
+export function validPartsPerUnit(
+  partsPerUnit: number | null | undefined
+): number | undefined {
+  return partsPerUnit !== null &&
+    partsPerUnit !== undefined &&
+    partsPerUnit >= 1
+    ? partsPerUnit
+    : undefined;
+}
+
+/**
+ * The quantity and parts per unit a material line stores. With parts per unit
+ * (how many parts one unit of the material makes, such as 72 from one sheet),
+ * the quantity is 1 / partsPerUnit, unrounded, so count × quantity stays whole
+ * (numeric-precision.md); without it, the line keeps the quantity it was given. A value below 1 (0, NaN, a fraction) is no
+ * parts per unit. Its SQL twin is the trigger `util.set_quantity_from_parts_per_unit`,
+ * which gives a writer that bypasses this function the same quantity.
+ */
+export function partsPerUnitQuantity(line: {
+  quantity: number;
+  partsPerUnit?: number | null;
+}): { quantity: number; partsPerUnit: number | undefined } {
+  const partsPerUnit = validPartsPerUnit(line.partsPerUnit);
+  return {
+    quantity: partsPerUnit === undefined ? line.quantity : 1 / partsPerUnit,
+    partsPerUnit
+  };
+}
+
 /**
  * Whether a revision is an item's initial one: "0", blank or none. A material
  * size is a revision, so an initial revision is a material with no size.

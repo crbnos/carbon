@@ -171,6 +171,16 @@ export const MATERIALS: ItemSpec[] = [
     leadTime: 14
   },
   {
+    // Bought by the full sheet (about 160 lb of 3 mm galvanized steel).
+    readableId: "MAT-GALV-SHT",
+    name: "Galvanized Steel Sheet 3mm, 1250 x 2500",
+    type: "Material",
+    standardCost: 340,
+    unitOfMeasureCode: "EA",
+    leadTime: 14,
+    thumbnail: "MAT-STEEL-SHT"
+  },
+  {
     readableId: "MAT-CBL-16AWG",
     name: "Shielded Servo Cable 16 AWG",
     type: "Material",
@@ -646,7 +656,9 @@ export const METHODS: MakeMethodSpec[] = [
       { component: "DRV-SRV-400", quantity: 6, order: 1 },
       { component: "PCB-CTRL-R1", quantity: 1, order: 2 },
       { component: "PCB-IO-R1", quantity: 2, order: 3 },
-      { component: "MAT-STEEL-SHT", quantity: 12, order: 4 }
+      { component: "MAT-STEEL-SHT", quantity: 12, order: 4 },
+      // The drive mounting plate: one 1250 x 2500 sheet cuts four 600 x 1200 plates.
+      { component: "MAT-GALV-SHT", quantity: 1 / 4, partsPerUnit: 4, order: 5 }
     ],
     bop: [
       {
@@ -804,6 +816,12 @@ export const SUPPLIER_LINKS: SupplierLinkSpec[] = [
     supplier: "Ironbark Metals",
     item: "MAT-STEEL-SHT",
     price: 1.9,
+    leadTime: 14
+  },
+  {
+    supplier: "Ironbark Metals",
+    item: "MAT-GALV-SHT",
+    price: 340,
     leadTime: 14
   },
   {

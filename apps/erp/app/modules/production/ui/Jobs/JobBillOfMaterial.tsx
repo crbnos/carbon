@@ -32,7 +32,7 @@ import {
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
-import { getItemReadableId } from "@carbon/utils/items";
+import { getItemReadableId, partsPerUnitQuantity } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { motion } from "motion/react";
 import { nanoid } from "nanoid";
@@ -53,12 +53,13 @@ import { useFetchers, useParams } from "react-router";
 import type { z } from "zod";
 import { MethodIcon } from "~/components";
 import {
+  CostPerPart,
   DefaultMethodType,
   Hidden,
   InputControlled,
   Item,
-  Number,
   NumberControlled,
+  PartsPerUnit,
   Select,
   StorageUnit,
   Submit,
@@ -197,6 +198,7 @@ function makeItem(
         methodType={material.methodType}
         isKit={material.kit}
         quantity={material.quantity}
+        partsPerUnit={material.partsPerUnit}
         itemType={material.itemType}
       />
     ),
@@ -216,6 +218,7 @@ const initialMethodMaterial: Omit<Material, "jobMakeMethodId" | "order"> & {
   methodType: "Purchase to Order" as const,
   description: "",
   quantity: 1,
+  partsPerUnit: undefined,
   unitCost: 0,
   unitOfMeasureCode: "EA"
 };
@@ -677,6 +680,7 @@ function MaterialForm({
     unitCost: number;
     unitOfMeasureCode: string;
     quantity: number;
+    partsPerUnit?: number;
     kit: boolean;
     requiresBatchTracking: boolean;
     requiresSerialTracking: boolean;
@@ -694,6 +698,7 @@ function MaterialForm({
     unitCost: item.data.unitCost ?? 0,
     unitOfMeasureCode: item.data.unitOfMeasureCode ?? "EA",
     quantity: item.data.quantity ?? 1,
+    partsPerUnit: item.data.partsPerUnit ?? undefined,
     kit: item.data.kit ?? false,
     requiresBatchTracking: item.data.requiresBatchTracking ?? false,
     requiresSerialTracking: item.data.requiresSerialTracking ?? false,
@@ -709,6 +714,7 @@ function MaterialForm({
       itemId: "",
       methodType: "" as "Pull from Inventory",
       quantity: 1,
+      partsPerUnit: undefined,
       unitCost: 0,
       description: "",
       unitOfMeasureCode: "EA",
@@ -876,7 +882,19 @@ function MaterialForm({
           onTypeChange={onTypeChange}
         />
 
-        <Number name="quantity" label={t`Quantity`} />
+        <NumberControlled
+          name="quantity"
+          label={t`Quantity`}
+          value={partsPerUnitQuantity(itemData).quantity}
+          isReadOnly={itemData.partsPerUnit !== undefined}
+          formatOptions={INPUT_FORMAT.quantity}
+          onChange={(quantity) => setItemData((d) => ({ ...d, quantity }))}
+        />
+        <PartsPerUnit
+          value={itemData.partsPerUnit}
+          quantity={itemData.quantity}
+          onChange={(line) => setItemData((d) => ({ ...d, ...line }))}
+        />
         <UnitOfMeasure
           name="unitOfMeasureCode"
           value={itemData.unitOfMeasureCode}
@@ -897,16 +915,22 @@ function MaterialForm({
           className="col-span-2 max-md:col-span-full"
         />
         {itemData.methodType !== "Make to Order" && (
-          <NumberControlled
-            name="unitCost"
-            label={t`Unit Cost`}
-            value={itemData.unitCost}
-            minValue={0}
-            formatOptions={INPUT_FORMAT.rate(baseCurrency, currencyDecimals)}
-            onChange={(newValue) =>
-              setItemData((d) => ({ ...d, unitCost: newValue }))
-            }
-          />
+          <div className="flex flex-col gap-1">
+            <NumberControlled
+              name="unitCost"
+              label={t`Unit Cost`}
+              value={itemData.unitCost}
+              minValue={0}
+              formatOptions={INPUT_FORMAT.rate(baseCurrency, currencyDecimals)}
+              onChange={(newValue) =>
+                setItemData((d) => ({ ...d, unitCost: newValue }))
+              }
+            />
+            <CostPerPart
+              unitCost={itemData.unitCost}
+              partsPerUnit={itemData.partsPerUnit}
+            />
+          </div>
         )}
       </div>
 

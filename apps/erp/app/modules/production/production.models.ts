@@ -1122,6 +1122,7 @@ const baseMaterialValidator = z.object({
   kit: zfd.text(z.string().optional()).transform((value) => value === "true"),
   order: zfd.numeric(z.number().min(0)),
   quantity: zfd.numeric(z.number().min(0)),
+  partsPerUnit: zfd.numeric(z.number().int().min(1).optional()),
   requiresBatchTracking: zfd.text(
     z.string().transform((val) => val === "true")
   ),

@@ -29,8 +29,13 @@ import {
   useDebounce,
   useDisclosure
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT } from "@carbon/utils/format";
-import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
+import {
+  distinctItemText,
+  getItemReadableId,
+  partsPerUnitQuantity
+} from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { motion } from "motion/react";
 import { nanoid } from "nanoid";
@@ -50,11 +55,13 @@ import { useFetchers, useParams } from "react-router";
 import type { z } from "zod";
 import { MethodIcon } from "~/components";
 import {
+  CostPerPart,
   DefaultMethodType,
   Hidden,
   InputControlled,
   Item,
   NumberControlled,
+  PartsPerUnit,
   Select,
   StorageUnit,
   Submit,
@@ -168,6 +175,7 @@ function makeItem(
         methodType={material.methodType}
         isKit={material.kit}
         quantity={material.quantity}
+        partsPerUnit={material.partsPerUnit}
         itemType={material.itemType}
       />
     ),
@@ -188,6 +196,7 @@ const initialMethodMaterial: Omit<Material, "quoteMakeMethodId" | "order"> & {
   methodType: "Purchase to Order" as const,
   description: "",
   quantity: 1,
+  partsPerUnit: undefined,
   unitCost: 0,
   unitOfMeasureCode: "EA"
 };
@@ -597,6 +606,7 @@ function MaterialForm({
     unitCostSource: "system" | "manual";
     unitOfMeasureCode: string;
     quantity: number;
+    partsPerUnit?: number;
     kit: boolean;
     storageUnitId?: string;
     quoteOperationId?: string;
@@ -611,6 +621,7 @@ function MaterialForm({
     unitCostSource: item.data.unitCostSource === "manual" ? "manual" : "system",
     unitOfMeasureCode: item.data.unitOfMeasureCode ?? "EA",
     quantity: item.data.quantity ?? 1,
+    partsPerUnit: item.data.partsPerUnit ?? undefined,
     kit: item.data.kit ?? false,
     storageUnitId: item.data.storageUnitId,
     quoteOperationId: item.data.quoteOperationId,
@@ -626,6 +637,7 @@ function MaterialForm({
       itemId: "",
       methodType: "Pull from Inventory",
       quantity: 1,
+      partsPerUnit: undefined,
       unitCost: 0,
       unitCostSource: "system",
       description: "",
@@ -754,6 +766,7 @@ function MaterialForm({
       validator={quoteMaterialValidator}
       className="w-full flex flex-col gap-y-4"
       fetcher={methodMaterialFetcher}
+      data-testid={getTestId("form", "quote.material")}
     >
       <div>
         <Hidden name="id" />
@@ -791,8 +804,22 @@ function MaterialForm({
         <NumberControlled
           name="quantity"
           label={t`Quantity`}
-          value={itemData.quantity}
+          value={partsPerUnitQuantity(itemData).quantity}
+          isReadOnly={itemData.partsPerUnit !== undefined}
+          formatOptions={INPUT_FORMAT.quantity}
           onChange={onQuantityChange}
+        />
+        <PartsPerUnit
+          value={itemData.partsPerUnit}
+          quantity={itemData.quantity}
+          onChange={(line) => {
+            setItemData((d) => ({ ...d, partsPerUnit: line.partsPerUnit }));
+            // A new parts per unit is a new quantity, which re-prices a
+            // buy-to-order line. Clearing it keeps the quantity, so no re-price.
+            if (line.partsPerUnit !== undefined) {
+              void onQuantityChange(line.quantity);
+            }
+          }}
         />
         <UnitOfMeasure
           name="unitOfMeasureCode"
@@ -814,20 +841,26 @@ function MaterialForm({
           className="col-span-2 max-md:col-span-full"
         />
         {itemData.methodType !== "Make to Order" && (
-          <NumberControlled
-            name="unitCost"
-            label={t`Unit Cost`}
-            value={itemData.unitCost}
-            minValue={0}
-            formatOptions={INPUT_FORMAT.rate(baseCurrency, currencyDecimals)}
-            onChange={(newValue) =>
-              setItemData((d) => ({
-                ...d,
-                unitCost: newValue,
-                unitCostSource: "manual"
-              }))
-            }
-          />
+          <div className="flex flex-col gap-1">
+            <NumberControlled
+              name="unitCost"
+              label={t`Unit Cost`}
+              value={itemData.unitCost}
+              minValue={0}
+              formatOptions={INPUT_FORMAT.rate(baseCurrency, currencyDecimals)}
+              onChange={(newValue) =>
+                setItemData((d) => ({
+                  ...d,
+                  unitCost: newValue,
+                  unitCostSource: "manual"
+                }))
+              }
+            />
+            <CostPerPart
+              unitCost={itemData.unitCost}
+              partsPerUnit={itemData.partsPerUnit}
+            />
+          </div>
         )}
       </div>
       <div className="border border-border rounded-md shadow-sm p-4 flex flex-col gap-4 w-full">

@@ -32,6 +32,7 @@ export const OPENING_STOCK: OpeningStockSpec[] = [
   { item: "FST-M5-SS", qty: 400, shelf: "A1-L1" },
   { item: "MAT-AL6061-BIL", qty: 488, shelf: "A3-L1" },
   { item: "MAT-STEEL-SHT", qty: 220, shelf: "A3-L1" },
+  { item: "MAT-GALV-SHT", qty: 8, shelf: "A3-L1" },
   { item: "MAT-CBL-16AWG", qty: 800, shelf: "A3-L2" },
   { item: "MAT-CONN-M23", qty: 60, shelf: "A1-L2" },
   { item: "MAT-SOLDER-PST", qty: 4, shelf: "ESD-Cage" },

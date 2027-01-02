@@ -6133,7 +6133,8 @@
         "kit",
         "storageUnitIds",
         "sourcingType",
-        "methodCorrectionId"
+        "methodCorrectionId",
+        "partsPerUnit"
       ]
     },
     {
@@ -7320,7 +7321,8 @@
         "kit",
         "itemScrapPercentage",
         "substitutedFromItemId",
-        "substitutionFactor"
+        "substitutionFactor",
+        "partsPerUnit"
       ]
     },
     {
@@ -8233,7 +8235,8 @@
         "tags",
         "kit",
         "storageUnitId",
-        "unitCostSource"
+        "unitCostSource",
+        "partsPerUnit"
       ]
     },
     {

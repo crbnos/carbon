@@ -36,6 +36,8 @@ Connect with an **API key** and a **webhook signing secret**. The API key authen
 
 Carbon stores imported <Term id="quote">quotes</Term> and <Term id="bom">BOMs</Term> as records that can be converted into <Term id="sales-order">sales orders</Term> and <Term id="job">jobs</Term>.
 
+For a part cut by a laser, plasma or jet process, the import works out how many parts one sheet of the material makes. A whole number, such as 72, becomes the material line's [parts per unit](/docs/reference/methods#parts-per-unit), and the quantity follows from it. Any other value, such as 26.6, is not rounded: the line keeps a plain quantity of 1 / 26.6 and no parts per unit.
+
 ## Related
 
 <Cards>

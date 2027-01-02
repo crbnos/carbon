@@ -421,7 +421,13 @@ export type SupplierLinkSpec = {
 export type BomLineSpec = {
   /** readableId of the component item; resolved through ctx.refs.items */
   component: string;
+  /** Exactly 1 / `partsPerUnit` when that is set: a trigger derives it the same way. */
   quantity: number;
+  /**
+   * How many parts one unit of the component makes (8 panels from one sheet).
+   * A whole number, 1 or more; the line's quantity follows it.
+   */
+  partsPerUnit?: number;
   order: number;
   methodType?: MethodType;
   kit?: boolean;

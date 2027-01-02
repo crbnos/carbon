@@ -5688,9 +5688,12 @@ export async function claimManualMethodLine(
   const now = datetime.timestamp();
   try {
     const mappingId = await db.transaction().execute(async (trx) => {
+      // Onshape now owns the quantity. A kept parts per unit would make the
+      // quantity trigger set it back, so the line drops it.
+      const line = { ...args.update, partsPerUnit: null };
       const updated = await trx
         .updateTable("methodMaterial")
-        .set({ ...args.update, updatedBy: userId, updatedAt: now })
+        .set({ ...line, updatedBy: userId, updatedAt: now })
         .where("id", "=", lineId)
         .where("companyId", "=", companyId)
         .returning("id")
@@ -7506,6 +7509,7 @@ export async function pushOnshapeAssembly(
       if (!reuse) return true;
       if (
         reuse.quantity !== write.quantity ||
+        reuse.partsPerUnit !== null ||
         reuse.order !== order ||
         reuse.materialMakeMethodId !== (childMethod?.id ?? null)
       ) {
@@ -7671,6 +7675,7 @@ export async function pushOnshapeAssembly(
         // Unchanged lines are not written, so the audit log shows no edit.
         const unchanged =
           reuse.quantity === write.quantity &&
+          reuse.partsPerUnit === null &&
           reuse.order === order &&
           reuse.materialMakeMethodId === (childMethod?.id ?? null);
         if (unchanged) {
@@ -7683,6 +7688,9 @@ export async function pushOnshapeAssembly(
           .from("methodMaterial")
           .update({
             quantity: write.quantity,
+            // Onshape owns the quantity. A kept parts per unit would make the
+            // quantity trigger set it back, and every push would rewrite the line.
+            partsPerUnit: null,
             materialMakeMethodId: childMethod?.id ?? null,
             order,
             updatedBy: userId,

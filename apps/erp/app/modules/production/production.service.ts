@@ -19261,6 +19261,9 @@ export type JobCorrectionDefinition = {
     methodType: Database["public"]["Enums"]["methodType"];
     description: string;
     quantity: number;
+    /** The method line's parts per unit. Absent in a snapshot taken before it
+     *  was recorded. */
+    partsPerUnit?: number | null;
     unitOfMeasureCode: string;
     order: number;
     operationKey: string | null;
@@ -19341,6 +19344,7 @@ async function snapshotJobCorrections(
         "methodMaterial.itemType",
         "methodMaterial.methodType",
         "methodMaterial.quantity",
+        "methodMaterial.partsPerUnit",
         "methodMaterial.unitOfMeasureCode",
         "methodMaterial.order",
         "methodMaterial.methodOperationId",
@@ -19464,6 +19468,7 @@ async function snapshotJobCorrections(
           methodType: material.methodType,
           description: material.name,
           quantity: Number(material.quantity),
+          partsPerUnit: material.partsPerUnit,
           unitOfMeasureCode: material.unitOfMeasureCode,
           order: Number(material.order),
           operationKey: material.methodOperationId,
@@ -20157,6 +20162,7 @@ type SaveBackTree = {
     | "kit"
     | "order"
     | "quantity"
+    | "partsPerUnit"
     | "unitOfMeasureCode"
     | "storageUnitId"
   > & { sourceLevelId: string };
@@ -20494,6 +20500,7 @@ async function saveBackMethod(
               methodType: child.data.methodType,
               order: child.data.order,
               quantity: child.data.quantity,
+              partsPerUnit: child.data.partsPerUnit ?? null,
               unitOfMeasureCode: child.data.unitOfMeasureCode,
               storageUnitIds: source.locationId
                 ? { [source.locationId]: child.data.storageUnitId || null }
@@ -20847,6 +20854,19 @@ async function copyConfigurationRules(
       }))
     )
     .execute();
+}
+
+/**
+ * The parts per unit a copied material line keeps. The quantity trigger holds a
+ * line's quantity at 1 / partsPerUnit, so a line whose quantity the copy set
+ * another way (a supersession factor, a configuration rule) drops it: kept, it
+ * would make the trigger undo that quantity.
+ */
+function keptPartsPerUnit(
+  partsPerUnit: number | null | undefined,
+  quantityRescaled: boolean
+): number | null {
+  return quantityRescaled ? null : (partsPerUnit ?? null);
 }
 
 export async function getMethod(
@@ -22170,6 +22190,15 @@ export async function getMethod(
                   ? childTargetQuantity
                   : childTotalWithScrap;
 
+              // A completed supersession scales the quantity by its factor; a
+              // configuration rule's quantity differs from the BOM's default. Exact, not
+              // equals: 0.09091 from a rule is within its tolerance of 1 / 11.
+              const partsPerUnit = keptPartsPerUnit(
+                child.data.partsPerUnit,
+                substitutedFromItemId !== null ||
+                  quantityBeforeSupersession !== child.data.quantity
+              );
+
               return {
                 jobId,
                 jobMakeMethodId: parentJobMakeMethodId!,
@@ -22196,6 +22225,7 @@ export async function getMethod(
                 order: child.data.order,
                 description,
                 quantity,
+                partsPerUnit,
                 scrapQuantity: childScrapQuantity,
                 estimatedQuantity: childEstimatedQuantity,
                 storageUnitId: locationId
@@ -23006,6 +23036,10 @@ export async function getMethod(
                 description:
                   supersession?.description ?? child.data.description,
                 quantity: quantityPerParent,
+                partsPerUnit: keptPartsPerUnit(
+                  child.data.partsPerUnit,
+                  !!supersession
+                ),
                 scrapQuantity: childScrapQuantity,
                 estimatedQuantity: childEstimatedQuantity,
                 requiresBatchTracking:
@@ -23883,6 +23917,12 @@ export async function getMethod(
                 methodType,
                 description,
                 quantity,
+                // A configuration rule's quantity differs from the BOM's default. Exact,
+                // not equals: 0.09091 from a rule is within its tolerance of 1 / 11.
+                partsPerUnit: keptPartsPerUnit(
+                  child.data.partsPerUnit,
+                  quantity !== child.data.quantity
+                ),
                 storageUnitId: quoteLocationId
                   ? // @ts-ignore: storageUnitIds is a dynamic object with location keys
                     (child.data.storageUnitIds?.[quoteLocationId] as string) ||
@@ -24391,6 +24431,7 @@ export async function getMethod(
               order: child.data.order,
               description: child.data.description,
               quantity: child.data.quantity,
+              partsPerUnit: child.data.partsPerUnit ?? null,
               storageUnitId: (child.data as any).storageUnitId || null, // @ts-ignore: storageUnitId field exists in database but types may not be updated
               unitOfMeasureCode: child.data.unitOfMeasureCode,
               unitCost: child.data.unitCost ?? 0,
@@ -24910,6 +24951,12 @@ export async function getMethod(
                         child.data.jobMakeMethodId
                       ]!,
                 quantity: quantityPerParent,
+                // From the tree row, as the quantity is: the two reads differ
+                // if someone edits the line between them.
+                partsPerUnit: keptPartsPerUnit(
+                  child.data.partsPerUnit,
+                  !!supersession
+                ),
                 scrapQuantity: childScrapQuantity,
                 estimatedQuantity: childEstimatedQuantity,
                 itemScrapPercentage,
@@ -26070,6 +26117,10 @@ export async function getMethod(
                         child.data.quoteMakeMethodId
                       ]!,
                 quantity: quantityPerParent,
+                partsPerUnit: keptPartsPerUnit(
+                  child.data.partsPerUnit,
+                  !!supersession
+                ),
                 scrapQuantity: childScrapQuantity,
                 estimatedQuantity: childEstimatedQuantity,
                 itemScrapPercentage,
@@ -26567,6 +26618,7 @@ export async function getMethod(
                         child.data.quoteMakeMethodId
                       ]!,
                 quantity: child.data.quantity,
+                partsPerUnit: child.data.partsPerUnit ?? null,
                 storageUnitId: child.data.storageUnitId,
                 unitOfMeasureCode: child.data.unitOfMeasureCode,
                 unitCost: child.data.unitCost ?? 0, // TODO: get real unit cost
@@ -27157,6 +27209,7 @@ export async function getMethod(
                           child.data.quoteMakeMethodId
                         ]!,
                   quantity: child.data.quantity,
+                  partsPerUnit: child.data.partsPerUnit ?? null,
                   storageUnitId: child.data.storageUnitId,
                   unitCost: child.data.unitCost ?? 0, // TODO: get real unit cost
                   unitCostSource: child.data.unitCostSource ?? "system",
@@ -27708,6 +27761,8 @@ async function swapMadeSubAssembly(opts: {
     .set({
       ...itemFields,
       quantity: (material?.quantity ?? 0) * madeRedirect.factor,
+      // The swap rescales the quantity; see keptPartsPerUnit.
+      partsPerUnit: null,
       estimatedQuantity: targetQuantity,
       scrapQuantity,
       substitutedFromItemId: child.data.itemId,
@@ -27847,6 +27902,8 @@ async function settleConsumeFirstLines(opts: {
       .set({
         ...fields,
         ...quantities,
+        // The swap rescales the quantity; see keptPartsPerUnit.
+        partsPerUnit: null,
         ...provenance
       })
       .where("id", "=", m.id)
@@ -31778,6 +31835,7 @@ async function insertCorrectionOperations(
             methodType: material.methodType,
             description: material.description,
             quantity: material.quantity,
+            partsPerUnit: material.partsPerUnit ?? null,
             estimatedQuantity: material.quantity * input.quantity,
             unitOfMeasureCode: material.unitOfMeasureCode,
             storageUnitId: binByMaterial[index] ?? null,

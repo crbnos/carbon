@@ -20439,6 +20439,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobMaterialWithMakeMethodId.substitutionFactor"
           },
           {
+            $ref: "#/parameters/rowFilter.jobMaterialWithMakeMethodId.partsPerUnit"
+          },
+          {
             $ref: "#/parameters/rowFilter.jobMaterialWithMakeMethodId.storageUnitName"
           },
           {
@@ -22206,6 +22209,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodMaterial.methodCorrectionId"
           },
           {
+            $ref: "#/parameters/rowFilter.methodMaterial.partsPerUnit"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -22334,6 +22340,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodMaterial.methodCorrectionId"
           },
           {
+            $ref: "#/parameters/rowFilter.methodMaterial.partsPerUnit"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -22414,6 +22423,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.methodMaterial.methodCorrectionId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodMaterial.partsPerUnit"
           },
           {
             $ref: "#/parameters/body.methodMaterial"
@@ -23272,6 +23284,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.quoteMaterialWithMakeMethodId.unitCostSource"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quoteMaterialWithMakeMethodId.partsPerUnit"
           },
           {
             $ref: "#/parameters/rowFilter.quoteMaterialWithMakeMethodId.quoteMaterialMakeMethodId"
@@ -64818,6 +64833,9 @@ export default {
             $ref: "#/parameters/rowFilter.quoteMaterial.unitCostSource"
           },
           {
+            $ref: "#/parameters/rowFilter.quoteMaterial.partsPerUnit"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -64952,6 +64970,9 @@ export default {
             $ref: "#/parameters/rowFilter.quoteMaterial.unitCostSource"
           },
           {
+            $ref: "#/parameters/rowFilter.quoteMaterial.partsPerUnit"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -65038,6 +65059,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.quoteMaterial.unitCostSource"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quoteMaterial.partsPerUnit"
           },
           {
             $ref: "#/parameters/body.quoteMaterial"
@@ -94350,6 +94374,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobMaterial.substitutionFactor"
           },
           {
+            $ref: "#/parameters/rowFilter.jobMaterial.partsPerUnit"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -94499,6 +94526,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobMaterial.substitutionFactor"
           },
           {
+            $ref: "#/parameters/rowFilter.jobMaterial.partsPerUnit"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -94600,6 +94630,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.jobMaterial.substitutionFactor"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobMaterial.partsPerUnit"
           },
           {
             $ref: "#/parameters/body.jobMaterial"
@@ -159068,6 +159101,10 @@ export default {
           format: "numeric",
           type: "number"
         },
+        partsPerUnit: {
+          format: "integer",
+          type: "integer"
+        },
         storageUnitName: {
           format: "text",
           type: "string"
@@ -159910,6 +159947,10 @@ export default {
         methodCorrectionId: {
           format: "text",
           type: "string"
+        },
+        partsPerUnit: {
+          format: "integer",
+          type: "integer"
         }
       },
       type: "object"
@@ -160353,6 +160394,10 @@ export default {
         unitCostSource: {
           format: "text",
           type: "string"
+        },
+        partsPerUnit: {
+          format: "integer",
+          type: "integer"
         },
         quoteMaterialMakeMethodId: {
           description: "Note:\nThis is a Primary Key.<pk/>",
@@ -180279,6 +180324,10 @@ export default {
           default: "system",
           format: "text",
           type: "string"
+        },
+        partsPerUnit: {
+          format: "integer",
+          type: "integer"
         }
       },
       type: "object"
@@ -194224,6 +194273,10 @@ export default {
         substitutionFactor: {
           format: "numeric",
           type: "number"
+        },
+        partsPerUnit: {
+          format: "integer",
+          type: "integer"
         }
       },
       type: "object"
@@ -221621,6 +221674,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.jobMaterialWithMakeMethodId.partsPerUnit": {
+      name: "partsPerUnit",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "rowFilter.jobMaterialWithMakeMethodId.storageUnitName": {
       name: "storageUnitName",
       required: false,
@@ -222608,6 +222667,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.methodMaterial.partsPerUnit": {
+      name: "partsPerUnit",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.documentExtraction": {
       name: "documentExtraction",
       description: "documentExtraction",
@@ -223122,6 +223187,12 @@ export default {
     },
     "rowFilter.quoteMaterialWithMakeMethodId.unitCostSource": {
       name: "unitCostSource",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.quoteMaterialWithMakeMethodId.partsPerUnit": {
+      name: "partsPerUnit",
       required: false,
       in: "query",
       type: "string"
@@ -245230,6 +245301,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.quoteMaterial.partsPerUnit": {
+      name: "partsPerUnit",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.customerStatus": {
       name: "customerStatus",
       description: "customerStatus",
@@ -260844,6 +260921,12 @@ export default {
     },
     "rowFilter.jobMaterial.substitutionFactor": {
       name: "substitutionFactor",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobMaterial.partsPerUnit": {
+      name: "partsPerUnit",
       required: false,
       in: "query",
       type: "string"

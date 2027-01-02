@@ -32,6 +32,7 @@ export const OPENING_STOCK: OpeningStockSpec[] = [
   { item: "CYL-HYD-40", qty: 6, shelf: "B2-L3" },
   { item: "MAT-AL6061-BAR", qty: 629, shelf: "Bar-Stock" },
   { item: "MAT-AL5052-SHT", qty: 380, shelf: "Bar-Stock" },
+  { item: "MAT-AL5052-063", qty: 12, shelf: "Bar-Stock" },
   { item: "MAT-SS304-BAR", qty: 260, shelf: "Bar-Stock" },
   { item: "MAT-SS316-PLT", qty: 210, shelf: "Bar-Stock" },
   { item: "MAT-4140-BAR", qty: 340, shelf: "Bar-Stock" },

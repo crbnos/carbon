@@ -22,6 +22,7 @@ Applies to every price, rate, quantity and amount: how it is stored, rounded, sh
 ## Do
 
 - Store internal values at `SCALE` (5): per-unit prices, rates (0–1 fractions), quantities, GL lines, exchange rates. Store settlement values at `currency.decimalPlaces`: document principal, cash and memo totals, document totals and tax. Columns are bare `NUMERIC`, so the code enforces the scale.
+- Store a quantity derived as 1 / a stored whole count unrounded. The count is the exact value, and count × quantity must stay whole: 130 parts at 26 per unit need 5 units, not 4.9998.
 - Take a currency's decimals from `currency.decimalPlaces` (the group-scoped currency configuration), never from a literal or a `= 2` default. It overrides Intl/CLDR.
 - Round only at persist, display and compare. Keep intermediates at full precision; let Postgres compute derived values; accumulate a sum, then round once.
 - Round with `round`, `scrapAllowance`, `applyRate` and `deriveRate`. Derive a rate from an amount only with `deriveRate`. Compare with `equals` / `EPSILON`. Use `round(x, 0, RoundingMode.Up)` for a whole-unit ceiling.
