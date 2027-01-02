@@ -9,6 +9,8 @@ import { Permissions } from "@carbon/database/access";
 import { equals, round } from "@carbon/database/precision";
 import { Combobox, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
+  Alert,
+  AlertDescription,
   Badge,
   Select as CarbonSelect,
   cn,
@@ -91,10 +93,14 @@ import {
   isSalesOrderLocked,
   salesOrderLineValidator
 } from "~/modules/sales/sales.models";
-import { methodTakesConfiguration } from "~/modules/sales/sales.utils";
+import {
+  compareDeliveries,
+  methodTakesConfiguration
+} from "~/modules/sales/sales.utils";
 import type {
   PriceTraceStep,
   SalesOrder,
+  SalesOrderLine,
   SalesOrderLineType
 } from "~/modules/sales/types";
 import { PriceTraceModal } from "~/modules/sales/ui/Pricing/PriceTraceModal";
@@ -117,6 +123,35 @@ type SalesOrderLineFormProps = {
   open?: boolean;
   onClose?: () => void;
 };
+
+/** Says which delivery of its schedule a line is. */
+function DeliveryScheduleNote({
+  lineId,
+  lines
+}: {
+  lineId: string;
+  lines: SalesOrderLine[];
+}) {
+  const scheduleId = lines.find(
+    (line) => line.id === lineId
+  )?.deliveryScheduleId;
+  if (!scheduleId) return null;
+  const deliveries = lines
+    .filter((line) => line.deliveryScheduleId === scheduleId)
+    .toSorted(compareDeliveries);
+  const deliveryNumber = deliveries.findIndex((line) => line.id === lineId) + 1;
+  const deliveryCount = deliveries.length;
+  return (
+    <Alert>
+      <AlertDescription>
+        <Trans>
+          This line is delivery {deliveryNumber} of {deliveryCount} of a
+          delivery schedule. A new quantity keeps the schedule's unit price.
+        </Trans>
+      </AlertDescription>
+    </Alert>
+  );
+}
 
 const SalesOrderLineForm = ({
   initialValues,
@@ -148,6 +183,7 @@ const SalesOrderLineForm = ({
 
   const routeData = useRouteData<{
     salesOrder: SalesOrder;
+    lines: SalesOrderLine[];
     taxDate: string | null;
   }>(path.to.salesOrder(orderId));
   // A picked code's rate on the document's date, not today's.
@@ -156,6 +192,11 @@ const SalesOrderLineForm = ({
 
   const isLocked = isSalesOrderLocked(routeData?.salesOrder?.status);
   const isEditable = !isLocked;
+  // A delivery keeps the price of its schedule: a smaller delivery must not
+  // lose the quantity break of the whole schedule.
+  const isDelivery = !!(routeData?.lines ?? []).find(
+    (line) => line.id === initialValues.id
+  )?.deliveryScheduleId;
 
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
@@ -402,6 +443,7 @@ const SalesOrderLineForm = ({
 
   const onQuantityChange = (qty: number) => {
     setSaleQuantity(qty);
+    if (isDelivery) return;
     setIsPriceResolving(true);
     debouncedQuantityResolve(qty, itemData.unitPrice);
   };
@@ -910,6 +952,13 @@ const SalesOrderLineForm = ({
                         )}
                         <CustomFormFields table="salesOrderLine" />
                       </div>
+
+                      {initialValues.id && (
+                        <DeliveryScheduleNote
+                          lineId={initialValues.id}
+                          lines={routeData?.lines ?? []}
+                        />
+                      )}
 
                       {!isService && (
                         <DeliveryDateCheckAlert

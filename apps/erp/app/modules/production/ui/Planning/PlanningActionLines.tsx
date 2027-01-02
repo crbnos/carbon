@@ -107,7 +107,8 @@ const TYPE_ICONS: Record<PlanningActionType, ReactNode> = {
   Borrow: <LuHandCoins />
 };
 
-const TYPE_ORDER: PlanningActionType[] = [
+/** The action types, most pressing first: how a row orders its badges. */
+export const PLANNING_ACTION_TYPE_ORDER: PlanningActionType[] = [
   "Overdue",
   "Expedite",
   "Cancel",
@@ -223,7 +224,7 @@ export function PlanningActionTypeBadge({
 export function usePlanningActionTypeOptions(kind: "Buy" | "Make") {
   const labels = usePlanningActionTypeLabels();
   return useMemo(() => {
-    const types = TYPE_ORDER.filter((type) =>
+    const types = PLANNING_ACTION_TYPE_ORDER.filter((type) =>
       kind === "Buy" ? type !== "Make" : type !== "Order"
     );
     return types.map((type) => ({
@@ -253,7 +254,7 @@ export function PlanningActionsCell({
   for (const action of open) {
     counts.set(action.type, (counts.get(action.type) ?? 0) + 1);
   }
-  const types = TYPE_ORDER.filter((type) => counts.has(type));
+  const types = PLANNING_ACTION_TYPE_ORDER.filter((type) => counts.has(type));
 
   return (
     <HStack spacing={1} className="flex-nowrap whitespace-nowrap">
@@ -315,7 +316,10 @@ function sortPlanningActions(actions: PlanningAction[]) {
     if (a.status !== b.status) return a.status === "Open" ? -1 : 1;
     if (a.suggestedDate !== b.suggestedDate)
       return a.suggestedDate < b.suggestedDate ? -1 : 1;
-    return TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type);
+    return (
+      PLANNING_ACTION_TYPE_ORDER.indexOf(a.type) -
+      PLANNING_ACTION_TYPE_ORDER.indexOf(b.type)
+    );
   });
 }
 
@@ -578,6 +582,155 @@ function PlanningActionTarget({ action }: { action: PlanningAction }) {
   );
 }
 
+/**
+ * An action in words, as the worklist and the MRP run log both say it:
+ * "Order 530 for Oct 4, 2026", "Expedite job J000013 to Oct 4, 2026". The
+ * caller renders the amount, the date and the order it acts on.
+ * `fromProject` null: a Transfer whose source is not known says neither.
+ */
+export function PlanningActionWords({
+  type,
+  amount,
+  date,
+  target,
+  targetKind,
+  fromProject
+}: {
+  type: PlanningActionType;
+  amount: ReactNode;
+  date: ReactNode;
+  target: ReactNode;
+  targetKind: "plannedOrder" | "job" | "purchaseOrder";
+  fromProject: boolean | null;
+}) {
+  let sentence: ReactNode;
+  switch (type) {
+    case "Order":
+      sentence = (
+        <Trans>
+          Order {amount} for {date}
+        </Trans>
+      );
+      break;
+    case "Make":
+      sentence = (
+        <Trans>
+          Make {amount} for {date}
+        </Trans>
+      );
+      break;
+    case "Expedite":
+      sentence =
+        targetKind === "plannedOrder" ? (
+          <Trans>Expedite planned order to {date}</Trans>
+        ) : targetKind === "job" ? (
+          <Trans>
+            Expedite job {target} to {date}
+          </Trans>
+        ) : (
+          <Trans>
+            Expedite purchase order {target} to {date}
+          </Trans>
+        );
+      break;
+    case "Defer":
+      sentence =
+        targetKind === "plannedOrder" ? (
+          <Trans>Defer planned order to {date}</Trans>
+        ) : targetKind === "job" ? (
+          <Trans>
+            Defer job {target} to {date}
+          </Trans>
+        ) : (
+          <Trans>
+            Defer purchase order {target} to {date}
+          </Trans>
+        );
+      break;
+    case "Increase":
+      sentence =
+        targetKind === "plannedOrder" ? (
+          <Trans>Increase planned order to {amount}</Trans>
+        ) : targetKind === "job" ? (
+          <Trans>
+            Increase job {target} to {amount}
+          </Trans>
+        ) : (
+          <Trans>
+            Increase purchase order {target} to {amount}
+          </Trans>
+        );
+      break;
+    case "Decrease":
+      sentence =
+        targetKind === "plannedOrder" ? (
+          <Trans>Decrease planned order to {amount}</Trans>
+        ) : targetKind === "job" ? (
+          <Trans>
+            Decrease job {target} to {amount}
+          </Trans>
+        ) : (
+          <Trans>
+            Decrease purchase order {target} to {amount}
+          </Trans>
+        );
+      break;
+    case "Cancel":
+      sentence =
+        targetKind === "plannedOrder" ? (
+          <Trans>Cancel planned order</Trans>
+        ) : targetKind === "job" ? (
+          <Trans>Cancel job {target}</Trans>
+        ) : (
+          <Trans>Cancel purchase order {target}</Trans>
+        );
+      break;
+    case "Overdue":
+      sentence =
+        targetKind === "job" ? (
+          <Trans>
+            Job {target} was due {date} and is still needed
+          </Trans>
+        ) : (
+          <Trans>
+            Purchase order {target} was due {date} and is still needed
+          </Trans>
+        );
+      break;
+    case "Release":
+      sentence =
+        targetKind === "job" ? (
+          <Trans>
+            Release job {target} by {date}
+          </Trans>
+        ) : (
+          <Trans>
+            Release purchase order {target} by {date}
+          </Trans>
+        );
+      break;
+    case "Transfer":
+      sentence =
+        fromProject === null ? (
+          <Trans>Transfer {amount}</Trans>
+        ) : fromProject ? (
+          <Trans>Transfer {amount} from another project</Trans>
+        ) : (
+          <Trans>Transfer {amount} from unassigned stock</Trans>
+        );
+      break;
+    case "Borrow":
+      sentence = (
+        <Trans>
+          Borrow {amount} for {date}
+        </Trans>
+      );
+      break;
+  }
+
+  return <>{sentence}</>;
+}
+
 /** One action as a sentence: "Order 530 for Oct 4, 2026", "Expedite purchase
  *  order PO00129 to Oct 4, 2026". The type's icon leads it and carries MRP's
  *  reason as its tooltip. */
@@ -599,125 +752,23 @@ function PlanningActionSentence({
       <DateTime value={action.suggestedDate} variant="date" />
     </span>
   );
-  const target = <PlanningActionTarget action={action} />;
-  // A planned order has no number to link: its sentence names it in words.
-  const isPlannedOrder = Boolean(action.plannedOrderId);
-  const isJob = action.jobId !== null;
-
-  let sentence: ReactNode;
-  switch (action.type) {
-    case "Order":
-      sentence = (
-        <Trans>
-          Order {amount} for {date}
-        </Trans>
-      );
-      break;
-    case "Make":
-      sentence = (
-        <Trans>
-          Make {amount} for {date}
-        </Trans>
-      );
-      break;
-    case "Expedite":
-      sentence = isPlannedOrder ? (
-        <Trans>Expedite planned order to {date}</Trans>
-      ) : isJob ? (
-        <Trans>
-          Expedite job {target} to {date}
-        </Trans>
-      ) : (
-        <Trans>
-          Expedite purchase order {target} to {date}
-        </Trans>
-      );
-      break;
-    case "Defer":
-      sentence = isPlannedOrder ? (
-        <Trans>Defer planned order to {date}</Trans>
-      ) : isJob ? (
-        <Trans>
-          Defer job {target} to {date}
-        </Trans>
-      ) : (
-        <Trans>
-          Defer purchase order {target} to {date}
-        </Trans>
-      );
-      break;
-    case "Increase":
-      sentence = isPlannedOrder ? (
-        <Trans>Increase planned order to {amount}</Trans>
-      ) : isJob ? (
-        <Trans>
-          Increase job {target} to {amount}
-        </Trans>
-      ) : (
-        <Trans>
-          Increase purchase order {target} to {amount}
-        </Trans>
-      );
-      break;
-    case "Decrease":
-      sentence = isPlannedOrder ? (
-        <Trans>Decrease planned order to {amount}</Trans>
-      ) : isJob ? (
-        <Trans>
-          Decrease job {target} to {amount}
-        </Trans>
-      ) : (
-        <Trans>
-          Decrease purchase order {target} to {amount}
-        </Trans>
-      );
-      break;
-    case "Cancel":
-      sentence = isPlannedOrder ? (
-        <Trans>Cancel planned order</Trans>
-      ) : isJob ? (
-        <Trans>Cancel job {target}</Trans>
-      ) : (
-        <Trans>Cancel purchase order {target}</Trans>
-      );
-      break;
-    case "Overdue":
-      sentence = isJob ? (
-        <Trans>
-          Job {target} was due {date} and is still needed
-        </Trans>
-      ) : (
-        <Trans>
-          Purchase order {target} was due {date} and is still needed
-        </Trans>
-      );
-      break;
-    case "Release":
-      sentence = isJob ? (
-        <Trans>
-          Release job {target} by {date}
-        </Trans>
-      ) : (
-        <Trans>
-          Release purchase order {target} by {date}
-        </Trans>
-      );
-      break;
-    case "Transfer":
-      sentence = action.fromProjectId ? (
-        <Trans>Transfer {amount} from another project</Trans>
-      ) : (
-        <Trans>Transfer {amount} from unassigned stock</Trans>
-      );
-      break;
-    case "Borrow":
-      sentence = (
-        <Trans>
-          Borrow {amount} for {date}
-        </Trans>
-      );
-      break;
-  }
+  const sentence = (
+    <PlanningActionWords
+      type={action.type}
+      amount={amount}
+      date={date}
+      target={<PlanningActionTarget action={action} />}
+      targetKind={
+        // A planned order has no number to link: its sentence names it in words.
+        action.plannedOrderId
+          ? "plannedOrder"
+          : action.jobId !== null
+            ? "job"
+            : "purchaseOrder"
+      }
+      fromProject={Boolean(action.fromProjectId)}
+    />
+  );
 
   const icon = (
     <span

@@ -29,7 +29,7 @@
     "@tiptap/pm": "catalog:",
     "libheif-js": "1.23.2",
     "nanoid": "catalog:",
-    "papaparse": "5.3.2",
+    "papaparse": "5.7.2",
     "pdfjs-dist": "5.4.296",
     "unpdf": "1.8.1"
   },

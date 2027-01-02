@@ -29,9 +29,11 @@ permissions:
   id-token: write # the image role's public.ecr.aws login
 
 jobs:
+  # Deploys the `aws` workspaces, all of them in GovCloud. Paused unless
+  # vars.GOVCLOUD_DEPLOYS is 'true'; the caller's run still passes.
   deploy:
     name: Deploy
-    if: inputs.apps
+    if: inputs.apps && vars.GOVCLOUD_DEPLOYS == 'true'
     runs-on: ubuntu-latest
     # One deploy at a time. A newer commit waiting replaces an older one that
     # had not started yet: it deploys the newer images anyway.
@@ -86,26 +88,21 @@ jobs:
 
   # One leg per AWS account (prod and govcloud); each deploys only its own
   # account's workspaces (DEPLOY_AWS_ACCOUNT_ID, read by ci/src/assembler.ts).
+  # The govcloud leg is paused with the apps, by vars.GOVCLOUD_DEPLOYS.
   assembler:
-    name: Deploy assembler (${{ matrix.env.stage }})
+    name: Deploy assembler (${{ matrix.stage }})
     if: inputs.assembler
     runs-on: ubuntu-latest
     concurrency:
-      group: deploy-assembler-${{ matrix.env.stage }}
+      group: deploy-assembler-${{ matrix.stage }}
       cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix:
-        env:
-          - stage: prod
-            access_key_id: ASSEMBLER_AWS_ACCESS_KEY_ID
-            secret_access_key: ASSEMBLER_AWS_SECRET_ACCESS_KEY
-            region: ASSEMBLER_AWS_REGION
-          - stage: govcloud
-            access_key_id: AWS_ACCESS_KEY_ID
-            secret_access_key: AWS_SECRET_ACCESS_KEY
-            region: AWS_REGION
+        stage: ${{ fromJSON(vars.GOVCLOUD_DEPLOYS == 'true' && '["prod","govcloud"]' || '["prod"]') }}
     env:
+      # Prefix of the stage's three AWS secrets: govcloud's have none.
+      SECRET_PREFIX: ${{ matrix.stage == 'prod' && 'ASSEMBLER_' || '' }}
       IMAGE_TAG: ${{ github.sha }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -138,9 +135,9 @@ jobs:
           # Drops the image role's session token, which would otherwise ride
           # along with these keys.
           unset-current-credentials: true
-          aws-access-key-id: ${{ secrets[matrix.env.access_key_id] }}
-          aws-secret-access-key: ${{ secrets[matrix.env.secret_access_key] }}
-          aws-region: ${{ secrets[matrix.env.region] }}
+          aws-access-key-id: ${{ secrets[format('{0}AWS_ACCESS_KEY_ID', env.SECRET_PREFIX)] }}
+          aws-secret-access-key: ${{ secrets[format('{0}AWS_SECRET_ACCESS_KEY', env.SECRET_PREFIX)] }}
+          aws-region: ${{ secrets[format('{0}AWS_REGION', env.SECRET_PREFIX)] }}
 
       - name: Resolve deploy account
         run: echo "DEPLOY_AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)" >> "$GITHUB_ENV"
@@ -180,5 +177,5 @@ jobs:
 
       - name: Deploy
         env:
-          STAGE: ${{ matrix.env.stage }}
+          STAGE: ${{ matrix.stage }}
         run: pnpm --filter ci ci:assembler

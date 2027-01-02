@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261228143826",
+  "schemaVersion": "20261229183322",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-29T03:44:48.833Z",
+  "exportedAt": "2027-01-02T06:28:38.088Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -1231,25 +1231,6 @@
       ]
     },
     {
-      "name": "invite",
-      "rows": 0,
-      "columns": [
-        "id",
-        "code",
-        "email",
-        "permissions",
-        "role",
-        "companyId",
-        "createdBy",
-        "createdAt",
-        "acceptedAt",
-        "revokedAt",
-        "updatedBy",
-        "attestedBy",
-        "attestedAt"
-      ]
-    },
-    {
       "name": "itarCertification",
       "rows": 0,
       "columns": [
@@ -1865,6 +1846,32 @@
         "page",
         "level",
         "convertedFrom",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "planningRun",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "trigger",
+        "triggerReason",
+        "status",
+        "startedAt",
+        "completedAt",
+        "itemCount",
+        "plannedOrdersCreated",
+        "plannedOrdersUpdated",
+        "plannedOrdersDeleted",
+        "planningActionsCreated",
+        "planningActionsUpdated",
+        "planningActionsDeleted",
+        "openActionCount",
+        "errorMessage",
         "createdBy",
         "createdAt",
         "updatedBy",
@@ -4793,6 +4800,22 @@
       ]
     },
     {
+      "name": "salesOrderDeliverySchedule",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "salesOrderId",
+        "frequency",
+        "startDate",
+        "endDate",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
       "name": "salesOrderFavorite",
       "rows": 0,
       "columns": ["salesOrderId", "userId"]
@@ -6490,6 +6513,66 @@
         "exceptionProjectId",
         "priorityRule",
         "active",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "planningRunActionChange",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "planningRunId",
+        "change",
+        "planningActionId",
+        "itemId",
+        "locationId",
+        "planningSegmentId",
+        "type",
+        "status",
+        "suggestedQuantity",
+        "suggestedDate",
+        "latestOrderDate",
+        "supplierId",
+        "plannedOrderId",
+        "jobId",
+        "purchaseOrderLineId",
+        "policyName",
+        "reason",
+        "routine",
+        "fieldChanges",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "planningRunChange",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "planningRunId",
+        "change",
+        "plannedOrderId",
+        "itemId",
+        "locationId",
+        "planningSegmentId",
+        "orderType",
+        "quantity",
+        "scrapQuantity",
+        "dueDate",
+        "releaseDate",
+        "supplierId",
+        "previousQuantity",
+        "previousScrapQuantity",
+        "previousDueDate",
+        "previousReleaseDate",
+        "previousSupplierId",
         "createdBy",
         "createdAt",
         "updatedBy",
@@ -8560,7 +8643,8 @@
         "taxCodeId",
         "partNumberDisplay",
         "customerPartId",
-        "customerPartRevision"
+        "customerPartRevision",
+        "deliveryScheduleId"
       ]
     },
     {
@@ -9891,6 +9975,7 @@
     "companyIntegration",
     "employeePin",
     "integrationConnection",
+    "invite",
     "oauthClient",
     "oauthCode",
     "oauthToken",

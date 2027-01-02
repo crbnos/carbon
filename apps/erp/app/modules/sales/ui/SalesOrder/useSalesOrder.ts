@@ -26,10 +26,13 @@ export const useSalesOrder = () => {
   );
 
   const ship = useCallback(
-    (salesOrder: Pick<SalesOrder, "id">) => {
+    // `dueBy` (YYYY-MM-DD) limits a scheduled order's shipment to the
+    // deliveries due by then; without it the server picks its own default.
+    (salesOrder: Pick<SalesOrder, "id">, dueBy?: string) => {
       const formData = new FormData();
       formData.set("sourceDocument", "Sales Order");
       formData.set("sourceDocumentId", salesOrder.id!);
+      if (dueBy) formData.set("dueBy", dueBy);
       submit(formData, { method: "post", action: path.to.newShipment });
     },
     [submit]

@@ -4,6 +4,7 @@
 
 import { getLogger } from "@carbon/logger";
 import {
+  type AliasedRawBuilder,
   type DatabaseConnection,
   Kysely,
   type KyselyConfig,
@@ -12,6 +13,7 @@ import {
   PostgresDriver,
   PostgresIntrospector,
   PostgresQueryCompiler,
+  sql,
   type Transaction
 } from "kysely";
 import type { KyselifyDatabase } from "kysely-supabase";
@@ -27,6 +29,43 @@ export type KyselyTx = Transaction<KyselyDatabase>;
 export type KyselyDbTx = KyselyDatabase | KyselyTx;
 
 export type { ExpressionBuilder, Kysely } from "kysely";
+
+/** The Postgres type a `values` column is cast to. */
+export type ValuesColumnType =
+  | "text"
+  | "numeric"
+  | "integer"
+  | "boolean"
+  | "date"
+  | "timestamptz";
+
+/**
+ * A `VALUES` list as a table the query builder can update from, join or
+ * insert from: `.updateTable("t").from(values(rows, "v", types))`. Kysely has
+ * no builder for it. Each column is cast to `types[column]`, because Postgres
+ * reads an uncast parameter in `VALUES` as text. Needs at least one row.
+ */
+export function values<R extends Record<string, unknown>, A extends string>(
+  rows: readonly R[],
+  alias: A,
+  types: { [K in keyof R]: ValuesColumnType }
+): AliasedRawBuilder<R, A> {
+  if (rows.length === 0) throw new Error("values() needs at least one row");
+  const columns = Object.keys(types) as (keyof R & string)[];
+  const list = sql.join(
+    rows.map(
+      (row) =>
+        sql`(${sql.join(
+          columns.map(
+            (column) => sql`${row[column]}::${sql.raw(types[column])}`
+          )
+        )})`
+    )
+  );
+  return sql<R>`(VALUES ${list})`.as<A>(
+    sql`${sql.ref(alias)}(${sql.join(columns.map((column) => sql.ref(column)))})`
+  );
+}
 
 /**
  * Runs `fn` in a transaction: the one `db` already is, else a new one. Kysely

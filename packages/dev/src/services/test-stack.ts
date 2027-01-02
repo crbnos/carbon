@@ -396,6 +396,9 @@ async function startOn(
     STORAGE_PUBLIC_PROTO: "http",
     STORAGE_PUBLIC_PORT: String(apiPort),
     SMTP_HOST: "",
+    // GoTrue's own mail (magic links) goes to the run's mailbox server; the
+    // isolated compose file names it local-inbucket.
+    GOTRUE_SMTP_HOST: "local-inbucket",
     // The browser tests set up SAML connections; the auth service signs its
     // requests to an identity provider with a key of the run's own.
     ...(browser ? { SAML_ENABLED: "true", SAML_PRIVATE_KEY: samlKey() } : {})

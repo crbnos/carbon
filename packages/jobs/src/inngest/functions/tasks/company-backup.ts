@@ -158,8 +158,8 @@ export function rewriteStoragePath(
 
 /**
  * The company's access and identity: memberships, employees, roles, every
- * grant (`permission`: roles, people and API keys), invites and integration
- * state. They belong to the source company's users.
+ * grant (`permission`: roles, people and API keys) and integration state.
+ * They belong to the source company's users.
  *
  * In `reseed` mode they are skipped: none of those users come along, so a copy
  * grants nothing, and the importing company already has its admin membership
@@ -169,7 +169,8 @@ export function rewriteStoragePath(
  *
  * An in-place restore must not wipe or reload them: wiping them mid-restore
  * would lock the user out of the company they're restoring. The backup still
- * carries them; the company's live access stays exactly as it was.
+ * carries them; the company's live access stays exactly as it was. (`invite`
+ * is in `SECRET_TABLES` instead: its codes never travel in a backup.)
  */
 const ACCESS_TABLES = [
   "userToCompany",
@@ -178,7 +179,6 @@ const ACCESS_TABLES = [
   // TRANSITIONAL(#1958): the old grant table, until it is dropped.
   "employeeTypePermission",
   "permission",
-  "invite",
   "externalIntegrationMapping"
 ];
 

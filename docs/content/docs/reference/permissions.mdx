@@ -109,12 +109,12 @@ Carbon caches each person's access. Saving a person's overrides clears their cac
 
 ## Inviting people
 
-You do not create passwords for people. You **invite** them by email, and they set up their own sign-in when they accept. Add an employee under **Users → Accounts** with their name, email, employee type and location. Carbon creates their account, records an invite and emails them a link to finish joining.
+You do not create passwords for people. You **invite** them by email; they sign in with their email address and accept the invite to join. Add an employee under **Users → Accounts** with their name, email, employee type and location. Carbon creates their account, records an invite and emails them a link to join.
 
 Because an invite is a real record, each employee has a **status** that comes from it and their account:
 
 <StatusFlow entity="employeeAccount">
-  <Status name="Invited">The invite was sent but not accepted yet. The person cannot sign in until they follow the link.</Status>
+  <Status name="Invited">The invite was sent but not accepted yet. The person joins by signing in with their email and accepting the link.</Status>
   <Status name="Active" accent>The invite was accepted and the account is live. This is the normal working state.</Status>
   <Status name="Inactive" terminal>The account was deactivated, or the invite was revoked before acceptance. No access.</Status>
 </StatusFlow>

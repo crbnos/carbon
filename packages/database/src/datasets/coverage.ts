@@ -231,6 +231,7 @@ export const COVERAGE_FLOORS: Record<string, number> = {
   salesInvoiceLine: 9,
   salesInvoiceShipment: 9,
   salesOrder: 19, // min 24
+  salesOrderDeliverySchedule: 1,
   salesOrderFavorite: 1,
   salesOrderLine: 28, // min 36
   salesOrderPayment: 19, // min 24

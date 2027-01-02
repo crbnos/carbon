@@ -54723,6 +54723,754 @@ export type Database = {
           }
         ];
       };
+      planningRun: {
+        Row: {
+          companyId: string;
+          completedAt: string;
+          createdAt: string;
+          createdBy: string;
+          errorMessage: string | null;
+          id: string;
+          itemCount: number;
+          openActionCount: number | null;
+          plannedOrdersCreated: number;
+          plannedOrdersDeleted: number;
+          plannedOrdersUpdated: number;
+          planningActionsCreated: number;
+          planningActionsDeleted: number;
+          planningActionsUpdated: number;
+          startedAt: string;
+          status: Database["public"]["Enums"]["planningRunStatus"];
+          trigger: Database["public"]["Enums"]["planningRunTrigger"];
+          triggerReason: string | null;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          companyId: string;
+          completedAt: string;
+          createdAt?: string;
+          createdBy: string;
+          errorMessage?: string | null;
+          id?: string;
+          itemCount?: number;
+          openActionCount?: number | null;
+          plannedOrdersCreated?: number;
+          plannedOrdersDeleted?: number;
+          plannedOrdersUpdated?: number;
+          planningActionsCreated?: number;
+          planningActionsDeleted?: number;
+          planningActionsUpdated?: number;
+          startedAt: string;
+          status: Database["public"]["Enums"]["planningRunStatus"];
+          trigger: Database["public"]["Enums"]["planningRunTrigger"];
+          triggerReason?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          companyId?: string;
+          completedAt?: string;
+          createdAt?: string;
+          createdBy?: string;
+          errorMessage?: string | null;
+          id?: string;
+          itemCount?: number;
+          openActionCount?: number | null;
+          plannedOrdersCreated?: number;
+          plannedOrdersDeleted?: number;
+          plannedOrdersUpdated?: number;
+          planningActionsCreated?: number;
+          planningActionsDeleted?: number;
+          planningActionsUpdated?: number;
+          startedAt?: string;
+          status?: Database["public"]["Enums"]["planningRunStatus"];
+          trigger?: Database["public"]["Enums"]["planningRunTrigger"];
+          triggerReason?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "planningRun_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRun_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRun_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "planningRun_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "planningRun_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRun_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRun_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRun_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRun_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "planningRun_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRun_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRun_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRun_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRun_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      planningRunActionChange: {
+        Row: {
+          change: Database["public"]["Enums"]["planningRunChangeType"];
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          fieldChanges: Json | null;
+          id: string;
+          itemId: string;
+          jobId: string | null;
+          latestOrderDate: string | null;
+          locationId: string;
+          plannedOrderId: string | null;
+          planningActionId: string;
+          planningRunId: string;
+          planningSegmentId: string;
+          policyName: string | null;
+          purchaseOrderLineId: string | null;
+          reason: string | null;
+          routine: boolean;
+          status: Database["public"]["Enums"]["planningActionStatus"];
+          suggestedDate: string;
+          suggestedQuantity: number;
+          supplierId: string | null;
+          type: Database["public"]["Enums"]["planningActionType"];
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          change: Database["public"]["Enums"]["planningRunChangeType"];
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          fieldChanges?: Json | null;
+          id?: string;
+          itemId: string;
+          jobId?: string | null;
+          latestOrderDate?: string | null;
+          locationId: string;
+          plannedOrderId?: string | null;
+          planningActionId: string;
+          planningRunId: string;
+          planningSegmentId?: string;
+          policyName?: string | null;
+          purchaseOrderLineId?: string | null;
+          reason?: string | null;
+          routine?: boolean;
+          status: Database["public"]["Enums"]["planningActionStatus"];
+          suggestedDate: string;
+          suggestedQuantity: number;
+          supplierId?: string | null;
+          type: Database["public"]["Enums"]["planningActionType"];
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          change?: Database["public"]["Enums"]["planningRunChangeType"];
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          fieldChanges?: Json | null;
+          id?: string;
+          itemId?: string;
+          jobId?: string | null;
+          latestOrderDate?: string | null;
+          locationId?: string;
+          plannedOrderId?: string | null;
+          planningActionId?: string;
+          planningRunId?: string;
+          planningSegmentId?: string;
+          policyName?: string | null;
+          purchaseOrderLineId?: string | null;
+          reason?: string | null;
+          routine?: boolean;
+          status?: Database["public"]["Enums"]["planningActionStatus"];
+          suggestedDate?: string;
+          suggestedQuantity?: number;
+          supplierId?: string | null;
+          type?: Database["public"]["Enums"]["planningActionType"];
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "planningRunActionChange_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "consumables";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "item";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "parts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "tools";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_locationId_fkey";
+            columns: ["locationId"];
+            isOneToOne: false;
+            referencedRelation: "location";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_planningRunId_fkey";
+            columns: ["planningRunId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "planningRun";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "contractors";
+            referencedColumns: ["supplierId"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "partners";
+            referencedColumns: ["supplierId"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "purchaseOrderSuppliers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "supplier";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "suppliers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunActionChange_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
+      planningRunChange: {
+        Row: {
+          change: Database["public"]["Enums"]["planningRunChangeType"];
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          dueDate: string;
+          id: string;
+          itemId: string;
+          locationId: string;
+          orderType: Database["public"]["Enums"]["plannedOrderType"];
+          plannedOrderId: string;
+          planningRunId: string;
+          planningSegmentId: string;
+          previousDueDate: string | null;
+          previousQuantity: number | null;
+          previousReleaseDate: string | null;
+          previousScrapQuantity: number | null;
+          previousSupplierId: string | null;
+          quantity: number;
+          releaseDate: string;
+          scrapQuantity: number;
+          supplierId: string | null;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          change: Database["public"]["Enums"]["planningRunChangeType"];
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          dueDate: string;
+          id?: string;
+          itemId: string;
+          locationId: string;
+          orderType: Database["public"]["Enums"]["plannedOrderType"];
+          plannedOrderId: string;
+          planningRunId: string;
+          planningSegmentId?: string;
+          previousDueDate?: string | null;
+          previousQuantity?: number | null;
+          previousReleaseDate?: string | null;
+          previousScrapQuantity?: number | null;
+          previousSupplierId?: string | null;
+          quantity: number;
+          releaseDate: string;
+          scrapQuantity?: number;
+          supplierId?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          change?: Database["public"]["Enums"]["planningRunChangeType"];
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          dueDate?: string;
+          id?: string;
+          itemId?: string;
+          locationId?: string;
+          orderType?: Database["public"]["Enums"]["plannedOrderType"];
+          plannedOrderId?: string;
+          planningRunId?: string;
+          planningSegmentId?: string;
+          previousDueDate?: string | null;
+          previousQuantity?: number | null;
+          previousReleaseDate?: string | null;
+          previousScrapQuantity?: number | null;
+          previousSupplierId?: string | null;
+          quantity?: number;
+          releaseDate?: string;
+          scrapQuantity?: number;
+          supplierId?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "planningRunChange_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "planningRunChange_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "planningRunChange_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "planningRunChange_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "consumables";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "item";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "materials";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "parts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_itemId_fkey";
+            columns: ["itemId"];
+            isOneToOne: false;
+            referencedRelation: "tools";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_locationId_fkey";
+            columns: ["locationId"];
+            isOneToOne: false;
+            referencedRelation: "location";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_planningRunId_fkey";
+            columns: ["planningRunId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "planningRun";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "planningRunChange_previousSupplierId_fkey";
+            columns: ["previousSupplierId"];
+            isOneToOne: false;
+            referencedRelation: "contractors";
+            referencedColumns: ["supplierId"];
+          },
+          {
+            foreignKeyName: "planningRunChange_previousSupplierId_fkey";
+            columns: ["previousSupplierId"];
+            isOneToOne: false;
+            referencedRelation: "partners";
+            referencedColumns: ["supplierId"];
+          },
+          {
+            foreignKeyName: "planningRunChange_previousSupplierId_fkey";
+            columns: ["previousSupplierId"];
+            isOneToOne: false;
+            referencedRelation: "purchaseOrderSuppliers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_previousSupplierId_fkey";
+            columns: ["previousSupplierId"];
+            isOneToOne: false;
+            referencedRelation: "supplier";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_previousSupplierId_fkey";
+            columns: ["previousSupplierId"];
+            isOneToOne: false;
+            referencedRelation: "suppliers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "contractors";
+            referencedColumns: ["supplierId"];
+          },
+          {
+            foreignKeyName: "planningRunChange_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "partners";
+            referencedColumns: ["supplierId"];
+          },
+          {
+            foreignKeyName: "planningRunChange_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "purchaseOrderSuppliers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "supplier";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_supplierId_fkey";
+            columns: ["supplierId"];
+            isOneToOne: false;
+            referencedRelation: "suppliers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "planningRunChange_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
       pricingRule: {
         Row: {
           active: boolean;
@@ -76519,6 +77267,166 @@ export type Database = {
           }
         ];
       };
+      salesOrderDeliverySchedule: {
+        Row: {
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          endDate: string | null;
+          frequency: Database["public"]["Enums"]["deliveryScheduleFrequency"];
+          id: string;
+          salesOrderId: string;
+          startDate: string;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          endDate?: string | null;
+          frequency: Database["public"]["Enums"]["deliveryScheduleFrequency"];
+          id?: string;
+          salesOrderId: string;
+          startDate: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          endDate?: string | null;
+          frequency?: Database["public"]["Enums"]["deliveryScheduleFrequency"];
+          id?: string;
+          salesOrderId?: string;
+          startDate?: string;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_salesOrderId_fkey";
+            columns: ["salesOrderId"];
+            isOneToOne: false;
+            referencedRelation: "salesOrder";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_salesOrderId_fkey";
+            columns: ["salesOrderId"];
+            isOneToOne: false;
+            referencedRelation: "salesOrderLocations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_salesOrderId_fkey";
+            columns: ["salesOrderId"];
+            isOneToOne: false;
+            referencedRelation: "salesOrders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "salesOrderDeliverySchedule_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
       salesOrderFavorite: {
         Row: {
           salesOrderId: string;
@@ -76617,6 +77525,7 @@ export type Database = {
           deliveryDateStatus:
             | Database["public"]["Enums"]["deliveryDateStatus"]
             | null;
+          deliveryScheduleId: string | null;
           description: string | null;
           earliestDeliveryDate: string | null;
           exchangeRate: number | null;
@@ -76685,6 +77594,7 @@ export type Database = {
           deliveryDateStatus?:
             | Database["public"]["Enums"]["deliveryDateStatus"]
             | null;
+          deliveryScheduleId?: string | null;
           description?: string | null;
           earliestDeliveryDate?: string | null;
           exchangeRate?: number | null;
@@ -76752,6 +77662,7 @@ export type Database = {
           deliveryDateStatus?:
             | Database["public"]["Enums"]["deliveryDateStatus"]
             | null;
+          deliveryScheduleId?: string | null;
           description?: string | null;
           earliestDeliveryDate?: string | null;
           exchangeRate?: number | null;
@@ -76893,6 +77804,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "userDefaults";
             referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "salesOrderLine_deliveryScheduleId_fkey";
+            columns: ["deliveryScheduleId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "salesOrderDeliverySchedule";
+            referencedColumns: ["id", "companyId"];
           },
           {
             foreignKeyName: "salesOrderLine_itemId_fkey";
@@ -110218,6 +111136,7 @@ export type Database = {
           deliveryDateStatus:
             | Database["public"]["Enums"]["deliveryDateStatus"]
             | null;
+          deliveryScheduleId: string | null;
           description: string | null;
           earliestDeliveryDate: string | null;
           exchangeRate: number | null;
@@ -110369,6 +111288,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "userDefaults";
             referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "salesOrderLine_deliveryScheduleId_fkey";
+            columns: ["deliveryScheduleId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "salesOrderDeliverySchedule";
+            referencedColumns: ["id", "companyId"];
           },
           {
             foreignKeyName: "salesOrderLine_itemId_fkey";
@@ -119788,6 +120714,7 @@ export type Database = {
       deliveryDateConstraint: "Lead Time" | "Stock" | "Capacity";
       deliveryDateControl: "None" | "Lead Time" | "Stock" | "Capacity";
       deliveryDateStatus: "Met" | "Missed" | "Pending";
+      deliveryScheduleFrequency: "Week" | "2 Weeks" | "Month" | "Quarter";
       demandForecastSourceType:
         | "Job Material"
         | "Sales Order"
@@ -120381,6 +121308,9 @@ export type Database = {
         | "Overdue";
       planningGroupExcessRule: "Common Stock" | "Exception Project";
       planningGroupPriorityRule: "Earliest Need" | "Project Priority";
+      planningRunChangeType: "Created" | "Updated" | "Deleted";
+      planningRunStatus: "Succeeded" | "Skipped" | "Failed";
+      planningRunTrigger: "Cron" | "Manual" | "Replan" | "Document";
       pricingRuleAmountType: "Percentage" | "Fixed";
       pricingRuleType: "Discount" | "Markup" | "Configuration";
       procedureStatus: "Draft" | "Active" | "Archived";

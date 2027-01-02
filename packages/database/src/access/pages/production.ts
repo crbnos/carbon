@@ -89,6 +89,9 @@ export const PAGES = [
     tables: [
       "planningAction",
       "plannedOrder",
+      "planningRun",
+      "planningRunChange",
+      "planningRunActionChange",
       "demandForecast",
       "demandForecastSource",
       "supplyForecast",
@@ -103,7 +106,7 @@ export const PAGES = [
       demandActual: ["inventory.quantities"],
       supplyActual: ["inventory.quantities"]
     },
-    paths: ["/x/production/planning"]
+    paths: ["/x/production/planning", "/x/production/planning-runs"]
   },
   {
     id: "production.resourcePlanning",

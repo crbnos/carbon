@@ -8,7 +8,7 @@ The helpers Carbon's browser tests are written with, the test ids the app shares
 cd packages/testing && pnpm exec vitest list
 ```
 
-- These tests cover `TestFormInput`, the test areas a change reaches (`src/areas.ts`), the app image tags (`src/app-image.ts`), the results table (`src/results-table.ts`) and the integration report (`src/vitest-results.ts`). No test in `tests/integration/` covers this package.
+- These tests cover `TestFormInput`, the test areas a change reaches (`src/areas.ts`), the app image tags (`src/app-image.ts`), the results table (`src/results-table.ts`), the integration report (`src/vitest-results.ts`) and the Realtime lines of the `network` attachment (`src/realtime-frames.ts`). No test in `tests/integration/` covers this package.
 - `app.goto` to the page already open drops what the last visit left open, on a slow computer too: `tests/e2e/shared/page-reopen.e2e.ts`.
 - The helpers are exercised by the browser flows in `tests/e2e/`. CI runs them only when asked: a `/e2e` comment on a PR, or Run workflow for main (`.github/workflows/browser-tests.yml`).
 - The test id rules are a check and a lint rule, with their own tests: `ci/checks/src/conformance/ui/unused-test-id.ts` and `ci/checks/src/oxlint/rules/no-literal-test-id.ts`.
@@ -22,7 +22,7 @@ cd packages/testing && pnpm exec vitest list
 - A picker given `any` picks one of its own options, and `ui.save` returns what it picked.
 - A browser dialog (confirm, alert) the app opens fails the test (`page` in `src/helpers.ts`).
 - `app.goto` waits for a save in flight to finish, then moves through the app's own router, closing the last page's toasts first; it loads the page in full when the page is not the app yet, the path is another app's (a path is the ERP's), the router did not get there, or it showed the same route for another record (`createApp`, `nothingSaving`, `openInApp` in `src/ui.ts`).
-- A wait for the page to be idle that runs out says what kept it busy (`appBusyWith`); a failed test's requests are its `network` attachment (`src/helpers.ts`).
+- A wait for the page to be idle that runs out says what kept it busy (`appBusyWith`); a failed test's requests and Realtime frames (joins, their answers, closes, broadcasts) are its `network` attachment (`src/helpers.ts`).
 - A control's name given as a string matches the whole name, case-sensitively, icon glyphs allowed (`byName` in `src/ui.ts`); a page's text is read as drawn (`textOf`).
 
 ## Where to start reading

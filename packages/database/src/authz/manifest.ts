@@ -1341,6 +1341,25 @@ export const manifest = {
     update: false,
     delete: false
   }),
+  // The MRP run log. Read-only through the API: `runMrp` writes it (Kysely)
+  // once at the end of every run.
+  planningRun: company({
+    create: false,
+    update: false,
+    delete: false
+  }),
+  // The planned orders each logged run changed; written with its run's row.
+  planningRunChange: company({
+    create: false,
+    update: false,
+    delete: false
+  }),
+  // The planning actions each logged run changed; written with its run's row.
+  planningRunActionChange: company({
+    create: false,
+    update: false,
+    delete: false
+  }),
   // Read-only through the API. MRP writes it (Kysely) and the planning routes
   // change it with the service role after their own checks; an API write could
   // point an action's jobId / purchaseOrderLineId at another company's row
@@ -1723,6 +1742,7 @@ export const manifest = {
   }),
   salesInvoiceShipment: company(),
   salesOrder: company(),
+  salesOrderDeliverySchedule: company(),
   salesOrderFavorite: policies({
     select: owner("userId"),
     insert: owner("userId"),

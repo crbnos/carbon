@@ -26,6 +26,8 @@ cd apps/erp && pnpm exec vitest list app/components/Table/infiniteRowsStore
 ```
 
 - What the triggers send, who may join a topic, and what `table_changes_since` answers: `tests/integration/sql/realtime-broadcast.test.sql`.
+- How a page's live lists recover a change they were never sent (a late first join, a channel the server closed): `tests/e2e/shared/live-list.e2e.ts`.
+- A browser test's `network` attachment lists Realtime's frames: which channels joined, were refused or closed, and which broadcasts arrived.
 - Verify a live page by changing the row while the page is open, not by reading the subscription code.
 
 ## Rules no test proves yet
@@ -59,7 +61,7 @@ cd apps/erp && pnpm exec vitest list app/components/Table/infiniteRowsStore
 - Topic — `company:<companyId>:<table>`, `company:<companyId>:reference`, or `user:<userId>:<table>`. Private: an employee may join a company topic, a user their own user topic. The policy is checked once, at join.
 - Parents — each foreign key `<name>Id` column of the changed rows, old and new values, so a row moved to another parent reaches both pages. A column with more than 20 values is left out. A missing answer means "may concern me".
 - Ancestor hop — a parent added through another table (a production event carries `jobId`). The hops are the `ancestors` constant in `broadcast_table_changes.sql`; `REALTIME_ANCESTOR_COLUMNS` types them.
-- Live list — a picker's whole list (`useItems`, `useCustomers`, …) kept in the query cache and on the device, patched by broadcasts, caught up by the change log.
+- Live list — a picker's whole list (`useItems`, `useCustomers`, …) kept in the query cache and on the device, patched by broadcasts, caught up by the change log: when the page loads, once its channels have joined, and after a reconnect.
 - Change log — `tableChange`, an UNLOGGED table written by `log_table_changes`, read only through `table_changes_since`. Its cursor is a transaction id, not a row id or a time: a sequence value is taken before commit and would skip a late commit.
 - Reset — the log's answer when the cursor is missing, too old, or from before a crash emptied the log. The client then fetches the whole list.
 - Stored list — company data on a device. It is removed for another company or user, at login, and after 24 hours unwritten (`STORED_LIST_MAX_AGE_MS`).

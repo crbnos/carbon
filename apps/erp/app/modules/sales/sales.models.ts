@@ -58,6 +58,8 @@ import {
   hasContactNameOrEmail
 } from "~/types/validators";
 import {
+  deliveryScheduleFrequencies,
+  MAX_DELIVERIES,
   priceOverrideScopeError,
   pricingRuleConfigurationPriceValidator
 } from "./sales.utils";
@@ -3269,4 +3271,83 @@ export const contractFromSalesOrderValidator = contractFromSalesOrderFields
 
 export const customerContractInvoiceAutomationValidator = z.object({
   invoiceAutomation: z.enum(inheritableInvoiceAutomations).nullable()
+});
+
+// Delivery schedules: one sales order line split into dated delivery lines.
+
+const deliveryDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Enter a date" });
+
+/** The deliveries a schedule writes, in date order: one line each. */
+export const deliveryRowsSchema = z
+  .array(
+    z.object({
+      date: deliveryDate,
+      quantity: z.number().positive({ message: "Enter a quantity above zero" })
+    })
+  )
+  .min(1, { message: "Add a delivery" })
+  .max(MAX_DELIVERIES, {
+    message: `A delivery schedule has at most ${MAX_DELIVERIES} deliveries`
+  });
+
+/** The input of `scheduleSalesOrderLineDeliveries` and
+ *  `rescheduleSalesOrderDeliveries`: how the rows were generated, and the
+ *  rows as the user left them. */
+export const deliveryScheduleInput = z.object({
+  frequency: z.enum(deliveryScheduleFrequencies),
+  startDate: deliveryDate,
+  endDate: deliveryDate.optional(),
+  rows: deliveryRowsSchema,
+  acknowledged: z.boolean().optional()
+});
+
+/** The Schedule deliveries dialog: the rows arrive as JSON and must sum to
+ *  the total quantity. */
+export const deliveryScheduleFormValidator = z
+  .object({
+    salesOrderLineId: zfd.text(z.string().optional()),
+    deliveryScheduleId: zfd.text(z.string().optional()),
+    frequency: z.enum(deliveryScheduleFrequencies, {
+      error: "Frequency is required"
+    }),
+    startDate: zfd.text(deliveryDate),
+    endBy: z.enum(["date", "count"]),
+    endDate: zfd.text(deliveryDate.optional()),
+    count: zfd.numeric(z.number().int().optional()),
+    totalQuantity: zfd.numeric(
+      z.number().positive({ message: "Enter a quantity above zero" })
+    ),
+    rows: jsonField(deliveryRowsSchema, "Invalid deliveries"),
+    acknowledged: zfd.checkbox({ trueValue: "true" })
+  })
+  .superRefine((value, ctx) => {
+    if (value.endBy === "date" && !value.endDate) {
+      ctx.addIssue({
+        code: "custom",
+        message: "End date is required",
+        path: ["endDate"]
+      });
+    }
+    if (value.endBy === "count" && value.count === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Number of deliveries is required",
+        path: ["count"]
+      });
+    }
+    const scheduled = value.rows.reduce((sum, row) => sum + row.quantity, 0);
+    if (!equals(scheduled, value.totalQuantity)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "The deliveries must add up to the total quantity",
+        path: ["rows"]
+      });
+    }
+  });
+
+/** The Ship dialog of an order with a delivery schedule. */
+export const shipDueByValidator = z.object({
+  dueBy: zfd.text(deliveryDate.optional())
 });
