@@ -27,6 +27,8 @@ import {
 import { bankReconciliationFormValidator } from "~/modules/accounting/accounting.models";
 import { path } from "~/utils/path";
 
+const FORM_ID = "bank-reconciliation-form";
+
 type BankReconciliationFormProps = {
   accounts: { value: string; label: string }[];
   open: boolean;
@@ -55,19 +57,20 @@ export default function BankReconciliationForm({
       }}
     >
       <DrawerContent>
-        <ValidatedForm
-          validator={bankReconciliationFormValidator}
-          method="post"
-          action={path.to.newBankReconciliation}
-          defaultValues={{ bankAccountId: selected?.value ?? "" }}
-          className="flex flex-col h-full"
-        >
-          <DrawerHeader>
-            <DrawerTitle>
-              <Trans>New Bank Reconciliation</Trans>
-            </DrawerTitle>
-          </DrawerHeader>
-          <DrawerBody>
+        <DrawerHeader>
+          <DrawerTitle>
+            <Trans>New Bank Reconciliation</Trans>
+          </DrawerTitle>
+        </DrawerHeader>
+        <DrawerBody>
+          <ValidatedForm
+            id={FORM_ID}
+            validator={bankReconciliationFormValidator}
+            method="post"
+            action={path.to.newBankReconciliation}
+            defaultValues={{ bankAccountId: selected?.value ?? "" }}
+            className="w-full"
+          >
             <VStack spacing={4}>
               <Combobox
                 name="bankAccountId"
@@ -91,20 +94,19 @@ export default function BankReconciliationForm({
                 formatOptions={INPUT_FORMAT.money(currency, decimals)}
               />
             </VStack>
-          </DrawerBody>
-          <DrawerFooter>
-            <Submit
-              isDisabled={
-                !accounts.length ||
-                !permissions.has(
-                  Permissions.Accounting.BankReconciliation.Create
-                )
-              }
-            >
-              <Trans>Start Reconciliation</Trans>
-            </Submit>
-          </DrawerFooter>
-        </ValidatedForm>
+          </ValidatedForm>
+        </DrawerBody>
+        <DrawerFooter>
+          <Submit
+            formId={FORM_ID}
+            isDisabled={
+              !accounts.length ||
+              !permissions.has(Permissions.Accounting.BankReconciliation.Create)
+            }
+          >
+            <Trans>Start Reconciliation</Trans>
+          </Submit>
+        </DrawerFooter>
       </DrawerContent>
     </Drawer>
   );

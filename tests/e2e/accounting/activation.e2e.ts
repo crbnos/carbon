@@ -72,9 +72,12 @@ test.describe("accounting.activation", () => {
     await ui.sees("Operating");
 
     const [year, month, day] = inDays(0).split("-");
-    const upload = async (amount: number) => {
-      await app.goto("/x/accounting/bank-accounts/import");
-      await dialog.attach("Upload statement", {
+    const drawer = page.getByRole("dialog");
+    const warning = drawer.getByRole("status").filter({
+      hasText: /Only the last four digits matched/
+    });
+    const preview = async (button: string, amount: number) => {
+      await dialog.attach(button, {
         name: "deposit.csv",
         mimeType: "text/csv",
         buffer: Buffer.from(
@@ -83,12 +86,14 @@ test.describe("accounting.activation", () => {
       });
       await dialog.type("Account Number or IBAN", "Account");
       await dialog.press("Preview");
+      await expect(warning).toBeVisible();
       await dialog.sees(
-        /Only the last four digits matched/,
         /New transactions.*1/,
         "First new transactions",
         new RegExp(String(amount))
       );
+    };
+    const importStatement = async () => {
       const commit = page.getByRole("button", {
         name: "Import Statement",
         exact: true
@@ -102,13 +107,35 @@ test.describe("accounting.activation", () => {
       await dialog.press("Import Statement", { saves: true });
       await ui.sees("Operating");
     };
-    await upload(450);
+    // A rejected file and its replacement should show feedback at the same inset.
+    await app.goto("/x/accounting/bank-accounts/import");
+    await dialog.attach("Upload statement", {
+      name: "ambiguous.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(`Date,Amount,Amount\n${month}/${day}/${year},1,2\n`)
+    });
+    await dialog.press("Preview");
+    const error = drawer.getByRole("alert");
+    await expect(error).toContainText("Duplicate CSV column");
+    const errorBox = await error.boundingBox();
+    if (!errorBox) throw new Error("The statement error is not visible");
+
+    await preview("Replace statement", 450);
+    await expect(error).toHaveCount(0);
+    expect(await warning.boundingBox()).toMatchObject({
+      x: errorBox.x,
+      width: errorBox.width
+    });
+    await importStatement();
+
     await app.goto("/x/accounting/bank-accounts/import");
     await dialog.press("Undo a statement import");
     await dialog.press("Undo Import");
     await ui.press("Remove Import", { saves: true });
     await ui.sees("Operating");
-    await upload(500);
+    await app.goto("/x/accounting/bank-accounts/import");
+    await preview("Upload statement", 500);
+    await importStatement();
 
     await app.goto("/x/settings/company");
     await ui.sees("A company bank register has an opening balance or activity");

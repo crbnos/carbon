@@ -35,6 +35,8 @@ import type { BankAccount } from "~/modules/accounting/types";
 import { useAccountsById } from "~/modules/accounting/ui/Activation/ActivationSteps";
 import { path } from "~/utils/path";
 
+const FORM_ID = "bank-account-form";
+
 type BankAccountFormProps = {
   account?: BankAccount;
   open: boolean;
@@ -78,36 +80,37 @@ export default function BankAccountForm({
       }}
     >
       <DrawerContent>
-        <ValidatedForm
-          validator={bankAccountFormValidator}
-          method="post"
-          action={
-            account
-              ? path.to.companyBankAccount(account.id)
-              : path.to.newCompanyBankAccount
-          }
-          defaultValues={{
-            name: account?.name ?? "",
-            glAccountId: account?.glAccountId ?? "",
-            currencyCode,
-            institutionName: account?.institutionName ?? "",
-            accountNumberLast4: account?.accountNumberLast4 ?? "",
-            openingStatementDate: account?.openingStatementDate ?? "",
-            openingStatementBalance: account?.openingStatementBalance ?? 0,
-            reconciliationRequired: account?.reconciliationRequired ?? true
-          }}
-          className="flex flex-col h-full"
-        >
-          <DrawerHeader>
-            <DrawerTitle>
-              {account ? (
-                <Trans>Edit Bank Account</Trans>
-              ) : (
-                <Trans>New Bank Account</Trans>
-              )}
-            </DrawerTitle>
-          </DrawerHeader>
-          <DrawerBody>
+        <DrawerHeader>
+          <DrawerTitle>
+            {account ? (
+              <Trans>Edit Bank Account</Trans>
+            ) : (
+              <Trans>New Bank Account</Trans>
+            )}
+          </DrawerTitle>
+        </DrawerHeader>
+        <DrawerBody>
+          <ValidatedForm
+            id={FORM_ID}
+            validator={bankAccountFormValidator}
+            method="post"
+            action={
+              account
+                ? path.to.companyBankAccount(account.id)
+                : path.to.newCompanyBankAccount
+            }
+            defaultValues={{
+              name: account?.name ?? "",
+              glAccountId: account?.glAccountId ?? "",
+              currencyCode,
+              institutionName: account?.institutionName ?? "",
+              accountNumberLast4: account?.accountNumberLast4 ?? "",
+              openingStatementDate: account?.openingStatementDate ?? "",
+              openingStatementBalance: account?.openingStatementBalance ?? 0,
+              reconciliationRequired: account?.reconciliationRequired ?? true
+            }}
+            className="w-full"
+          >
             <VStack spacing={4}>
               <Input name="name" label={t`Name`} />
               <Combobox
@@ -151,13 +154,13 @@ export default function BankAccountForm({
                 bordered
               />
             </VStack>
-          </DrawerBody>
-          <DrawerFooter>
-            <Submit isDisabled={!canSave || !options.length}>
-              <Trans>Save</Trans>
-            </Submit>
-          </DrawerFooter>
-        </ValidatedForm>
+          </ValidatedForm>
+        </DrawerBody>
+        <DrawerFooter>
+          <Submit formId={FORM_ID} isDisabled={!canSave || !options.length}>
+            <Trans>Save</Trans>
+          </Submit>
+        </DrawerFooter>
       </DrawerContent>
     </Drawer>
   );

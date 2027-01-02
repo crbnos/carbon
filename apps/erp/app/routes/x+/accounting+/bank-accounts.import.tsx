@@ -93,6 +93,7 @@ export async function action(args: ActionFunctionArgs) {
 
 type RemovableImport = Awaited<ReturnType<typeof loader>>[number];
 
+const FORM_ID = "bank-statement-import-form";
 const formats = bankStatementFormValidator.shape.format.options;
 const formatNames = {
   CSV: "CSV",
@@ -285,39 +286,39 @@ export default function ImportBankStatementRoute() {
       }}
     >
       <DrawerContent>
-        {/* Form errors render first. Keep them below the drawer's close button. */}
         <DrawerHeader>
           <DrawerTitle>
             <Trans>Import Bank Statement</Trans>
           </DrawerTitle>
         </DrawerHeader>
-        <ValidatedForm
-          validator={bankStatementFormValidator}
-          method="post"
-          action={path.to.importBankStatement}
-          fetcher={fetcher}
-          onSubmit={({ bankAccountId, format, csvMapping, content }) => {
-            if (file)
-              setDraft({
-                name: file.name,
-                input: { bankAccountId, format, csvMapping, content }
-              });
-          }}
-          defaultValues={
-            draft?.input ?? {
-              bankAccountId: defaultBankId,
-              format: "CSV",
-              csvMapping: {
-                dateColumn: "Date",
-                amountColumn: "Amount",
-                amountSignConvention: "standard",
-                dateFormat: "MDY"
+        <DrawerBody>
+          <ValidatedForm
+            id={FORM_ID}
+            validator={bankStatementFormValidator}
+            method="post"
+            action={path.to.importBankStatement}
+            fetcher={fetcher}
+            onSubmit={({ bankAccountId, format, csvMapping, content }) => {
+              if (file)
+                setDraft({
+                  name: file.name,
+                  input: { bankAccountId, format, csvMapping, content }
+                });
+            }}
+            defaultValues={
+              draft?.input ?? {
+                bankAccountId: defaultBankId,
+                format: "CSV",
+                csvMapping: {
+                  dateColumn: "Date",
+                  amountColumn: "Amount",
+                  amountSignConvention: "standard",
+                  dateFormat: "MDY"
+                }
               }
             }
-          }
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          <DrawerBody>
+            className="w-full"
+          >
             <Hidden name="intent" value={review ? "import" : "preview"} />
             <input type="hidden" name="content" value={file?.content ?? ""} />
             <fieldset hidden={!!review} disabled={fetcher.isPending}>
@@ -365,37 +366,38 @@ export default function ImportBankStatementRoute() {
                 onReviewed={(reviewed) => setReview({ ...review, reviewed })}
               />
             )}
-          </DrawerBody>
-          <DrawerFooter>
-            {review && (
-              <Button
-                type="button"
-                variant="secondary"
-                isDisabled={fetcher.isPending}
-                onClick={() => {
-                  fetcher.reset();
-                  setReview(null);
-                }}
-              >
-                <Trans>Back</Trans>
-              </Button>
-            )}
-            <Submit
-              isDisabled={
-                !permissions.has(
-                  Permissions.Accounting.BankReconciliation.Create
-                ) ||
-                !banks.length ||
-                !file ||
-                reading ||
-                fetcher.isPending ||
-                (!!review && !review.reviewed)
-              }
+          </ValidatedForm>
+        </DrawerBody>
+        <DrawerFooter>
+          {review && (
+            <Button
+              type="button"
+              variant="secondary"
+              isDisabled={fetcher.isPending}
+              onClick={() => {
+                fetcher.reset();
+                setReview(null);
+              }}
             >
-              {review ? t`Import Statement` : t`Preview`}
-            </Submit>
-          </DrawerFooter>
-        </ValidatedForm>
+              <Trans>Back</Trans>
+            </Button>
+          )}
+          <Submit
+            formId={FORM_ID}
+            isDisabled={
+              !permissions.has(
+                Permissions.Accounting.BankReconciliation.Create
+              ) ||
+              !banks.length ||
+              !file ||
+              reading ||
+              fetcher.isPending ||
+              (!!review && !review.reviewed)
+            }
+          >
+            {review ? t`Import Statement` : t`Preview`}
+          </Submit>
+        </DrawerFooter>
         {undo.item && (
           <Confirm
             key={undo.key}
